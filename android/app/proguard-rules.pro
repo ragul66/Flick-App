@@ -8,3 +8,7 @@
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
 # Add any project specific keep options here:
+
+# WebRTC (react-native-webrtc) is called from native code: keep its classes in release builds
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**

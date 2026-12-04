@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1061075655304",
+    "project_id": "thinkfeed-e83dd",
+    "storage_bucket": "thinkfeed-e83dd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1061075655304:android:704b7274750eb5a8555d3d",
+        "android_client_info": {
+          "package_name": "com.Pocket"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBybOROVkiEg0eYmWC_i_QDB0eyTh7n29o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

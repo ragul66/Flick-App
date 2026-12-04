@@ -1,4 +1,6 @@
 # Resolve react_native_pods.rb with node to allow for hoisting
+$RNFirebaseDisableSPM = true
+use_modular_headers!
 require Pod::Executable.execute_command('node', ['-p',
   'require.resolve(
     "react-native/scripts/react_native_pods.rb",
@@ -11,10 +13,10 @@ prepare_react_native_project!
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
   Pod::UI.puts "Configuring Pod with #{linkage}ally linked Frameworks".green
-  use_frameworks! :linkage => linkage.to_sym
+  use_frameworks! :linkage => :static
 end
 
-target 'Apptesting' do
+target 'Pocket' do
   config = use_native_modules!
 
   use_react_native!(
@@ -30,5 +32,15 @@ target 'Apptesting' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+
+    # Xcode 27 builds nothing older than iOS 15: lift pods (and their resource bundles) that
+    # still ask for older versions to the app's own minimum
+    installer.pods_project.targets.each do |t|
+      t.build_configurations.each do |c|
+        if c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 15.1
+          c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
+        end
+      end
+    end
   end
 end

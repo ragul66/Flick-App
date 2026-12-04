@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="splash_yellow">#E11D48</color>
+    <!-- Flick for lovers: rose launch screen (name kept so the styles stay unchanged) -->
+    <color name="splash_rose">#E11D48</color>
+    <color name="primary_dark">#121212</color>
+</resources>

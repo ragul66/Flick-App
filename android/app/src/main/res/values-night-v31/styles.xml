@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Android 12+ Night mode theme: maintain rose splash screen on startup -->
+    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
+        <item name="android:windowBackground">@drawable/splash_background</item>
+        <item name="android:statusBarColor">@color/splash_yellow</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Android 12+ Splash Screen Attributes in Night Mode -->
+        <item name="android:windowSplashScreenBackground">@color/splash_yellow</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/flick_splash_mark</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/splash_yellow</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+</resources>

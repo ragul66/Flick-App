@@ -1,0 +1,357 @@
+/**
+ * Moments: our shared scrapbook.
+ *   On this day   a photo from our chat sent on this date in an earlier year (else our latest one)
+ *   Our story     milestones we add together (kept on the server, so both phones show the same)
+ *   Photos        everything we've shared in our chat, newest first
+ * Status updates (the old Updates tab) open from the header.
+ */
+
+import React, { useCallback, useMemo, useState } from 'react';
+import { FlatList, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFocusEffect } from '@react-navigation/native';
+
+import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { tabBarClearance } from '../components/tabBarLayout';
+import { FadeIn, PressScale } from '../components/motion';
+import { DateField, LoveSheet } from '../components/LoveBits';
+import CustomIcon from '../components/CustomIcon';
+import { couple as coupleStore, formatDay, partnerChat, partnerFirstName, useCouple } from '../services/couple';
+import { localStorageService } from '../services/localStorage';
+import { fillChatHistorySometimes } from '../services/historyFill';
+import { resolveImageUrl } from './chat/chatHelpers';
+import { makeStyles as makeUsStyles } from './UsScreen';
+
+const DOT_COLORS = ['#E11D48', '#B45309', '#7C3AED', '#0F766E', '#BE185D'];
+
+const parseMeta = (meta) => {
+  if (!meta) return null;
+  if (typeof meta === 'object') return meta;
+  try {
+    return JSON.parse(meta);
+  } catch (_) {
+    return null;
+  }
+};
+
+/** Photos in our chat, newest first: [{ id, uri, ts, caption, mine }] */
+function photosOf(list) {
+  const out = [];
+  for (const m of list || []) {
+    const meta = parseMeta(m.metadata);
+    if (!meta || m.is_deleted || m.deleted || meta.is_flash || meta.view_once) continue;
+    const isImage = meta.type === 'image' || (meta.media_url && !meta.type && !String(meta.media_url).includes('/audio/'));
+    if (!isImage) continue;
+    const uri = resolveImageUrl(meta.media_url || meta.uri);
+    if (!uri) continue;
+    out.push({ id: String(m.id), uri, ts: m.ts || 0, caption: meta.caption || '', mine: m.sender === 'me' });
+  }
+  return out.sort((a, b) => b.ts - a.ts);
+}
+
+export default function MomentsScreen({ navigation }) {
+  const { theme } = usePreferences();
+  const styles = useThemedStyles(makeStyles);
+  const us = useThemedStyles(makeUsStyles);
+  const insets = useSafeAreaInsets();
+  const { couple } = useCouple();
+  const paired = couple.status === 'paired';
+  const [photos, setPhotos] = useState([]);
+  const [showAll, setShowAll] = useState(false);
+  const [viewer, setViewer] = useState(null);
+  const [editing, setEditing] = useState(null); // milestone being added / edited
+
+  const partnerId = couple.partner?.id;
+  // Every photo saved from our chat (not only the newest messages). The chat's whole history is
+  // fetched from the server now and then, so photos from far back are here without scrolling the
+  // chat to them, and stay.
+  useFocusEffect(
+    useCallback(() => {
+      if (!partnerId) return undefined;
+      let alive = true;
+      const load = () =>
+        localStorageService
+          .getMediaMessagesLocal(partnerId)
+          .then((list) => alive && setPhotos(photosOf(list)))
+          .catch(() => {});
+      load();
+      fillChatHistorySometimes(partnerId).then((res) => res?.added && load());
+      return () => {
+        alive = false;
+      };
+    }, [partnerId])
+  );
+
+  const memory = useMemo(() => {
+    const now = new Date();
+    const sameDay = photos.find((p) => {
+      const d = new Date(p.ts);
+      return d.getMonth() === now.getMonth() && d.getDate() === now.getDate() && d.getFullYear() < now.getFullYear();
+    });
+    if (sameDay) {
+      const years = now.getFullYear() - new Date(sameDay.ts).getFullYear();
+      return { ...sameDay, label: `On this day · ${years} ${years === 1 ? 'year' : 'years'} ago` };
+    }
+    return photos[0] ? { ...photos[0], label: 'Our latest photo' } : null;
+  }, [photos]);
+
+  const story = useMemo(() => {
+    const items = (couple.milestones || []).map((m) => ({ ...m, editable: true }));
+    if (couple.anniversary) items.push({ id: '_first', title: 'Our first day', date: couple.anniversary });
+    if (couple.paired_at) items.push({ id: '_paired', title: 'Paired on Flick', date: couple.paired_at.slice(0, 10) });
+    return items.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
+  }, [couple.milestones, couple.anniversary, couple.paired_at]);
+
+  const shown = showAll ? photos : photos.slice(0, 9);
+
+  return (
+    <SafeAreaView style={us.container} edges={['top']}>
+      <StatusBar backgroundColor={theme.canvas} barStyle={theme.statusBar} />
+      <ScrollView contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + 24 }]} showsVerticalScrollIndicator={false}>
+        <View style={us.topBar}>
+          <Text style={styles.title} accessibilityRole="header">
+            Moments
+          </Text>
+          <View style={styles.actions}>
+            <PressScale style={us.roundBtn} onPress={() => navigation.navigate('Updates')} accessibilityRole="button" accessibilityLabel="Status updates">
+              <CustomIcon name="status" size={20} color={theme.text} />
+            </PressScale>
+            {paired && (
+              <PressScale
+                style={styles.addBtn}
+                onPress={() => setEditing({ id: null, title: '', date: null, note: '' })}
+                accessibilityRole="button"
+                accessibilityLabel="Add a moment to our story"
+              >
+                <Text style={styles.addBtnText}>+ Add</Text>
+              </PressScale>
+            )}
+          </View>
+        </View>
+
+        {!paired ? (
+          <View style={[us.card, us.cardRaised, { alignItems: 'center' }]}>
+            <Text style={styles.emptyEmoji}>📸</Text>
+            <Text style={styles.emptyTitle}>Your story starts here</Text>
+            <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person on the Us tab. Your photos and milestones will gather here.</Text>
+            <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('Us')} accessibilityRole="button">
+              <Text style={us.primaryBtnText}>Go to Us</Text>
+            </PressScale>
+          </View>
+        ) : (
+          <>
+            {/* ---- on this day ---- */}
+            <FadeIn>
+              <View style={[us.card, us.cardRaised, styles.memoryCard]}>
+                {memory ? (
+                  <Pressable onPress={() => setViewer(memory)} accessibilityRole="imagebutton" accessibilityLabel={memory.label}>
+                    <Image source={{ uri: memory.uri }} style={styles.memoryImg} resizeMode="cover" />
+                    <View style={styles.memoryBadge}>
+                      <Text style={styles.memoryBadgeText}>{memory.label}</Text>
+                    </View>
+                  </Pressable>
+                ) : (
+                  <View style={[styles.memoryImg, styles.memoryEmpty]}>
+                    <Text style={styles.emptyEmoji}>💌</Text>
+                    <Text style={[us.hint, { textAlign: 'center', marginTop: 4 }]}>
+                      Share a photo in your chat and it will live here.
+                    </Text>
+                  </View>
+                )}
+                <View style={styles.memoryFoot}>
+                  <Text style={styles.memoryCaption} numberOfLines={1}>
+                    {memory?.caption || (memory ? formatDay(new Date(memory.ts).toISOString().slice(0, 10)) : 'Our memories')}
+                  </Text>
+                  <PressScale
+                    style={styles.heartBtn}
+                    onPress={() => navigation.navigate('ChatDetail', { chat: partnerChat(couple) })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open chat with ${partnerFirstName(couple)}`}
+                  >
+                    <Text style={styles.heartBtnText}>♥</Text>
+                  </PressScale>
+                </View>
+              </View>
+            </FadeIn>
+
+            {/* ---- our story ---- */}
+            <Text style={us.sectionTitle}>Our story</Text>
+            {story.length === 0 ? (
+              <Text style={us.hint}>Add your first date, first trip or the day you said “I love you”.</Text>
+            ) : (
+              <View style={styles.timeline}>
+                {story.map((m, i) => (
+                  <Pressable
+                    key={m.id}
+                    style={styles.storyItem}
+                    onPress={m.editable ? () => setEditing(m) : undefined}
+                    disabled={!m.editable}
+                    accessibilityRole={m.editable ? 'button' : 'text'}
+                    accessibilityLabel={`${m.title}${m.date ? `, ${formatDay(m.date)}` : ''}`}
+                  >
+                    <View style={styles.rail}>
+                      <View style={[styles.dot, { backgroundColor: DOT_COLORS[i % DOT_COLORS.length] }]} />
+                      {i < story.length - 1 && <View style={styles.line} />}
+                    </View>
+                    <View style={styles.storyText}>
+                      <Text style={styles.storyTitle}>{m.title}</Text>
+                      <Text style={us.statusSub}>{[m.date ? formatDay(m.date) : null, m.note].filter(Boolean).join(' · ')}</Text>
+                    </View>
+                  </Pressable>
+                ))}
+              </View>
+            )}
+
+            {/* ---- photos ---- */}
+            <View style={styles.photosHead}>
+              <Text style={[us.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>Shared photos</Text>
+              {photos.length > 9 && (
+                <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={10} accessibilityRole="button">
+                  <Text style={styles.seeAll}>{showAll ? 'Show less' : `See all ${photos.length}`}</Text>
+                </Pressable>
+              )}
+            </View>
+            {photos.length === 0 ? (
+              <Text style={us.hint}>Photos you send each other show up here.</Text>
+            ) : (
+              <FlatList
+                data={shown}
+                numColumns={3}
+                scrollEnabled={false}
+                keyExtractor={(p) => p.id}
+                columnWrapperStyle={styles.gridRow}
+                renderItem={({ item, index }) => (
+                  <Pressable style={[styles.gridCell, index % 3 !== 2 && styles.gridGap]} onPress={() => setViewer(item)} accessibilityRole="imagebutton" accessibilityLabel={item.caption || 'Photo'}>
+                    <Image source={{ uri: item.uri }} style={styles.gridImg} resizeMode="cover" />
+                  </Pressable>
+                )}
+              />
+            )}
+          </>
+        )}
+      </ScrollView>
+
+      <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)} statusBarTranslucent>
+        <Pressable style={styles.viewer} onPress={() => setViewer(null)} accessibilityLabel="Close photo">
+          {viewer && <Image source={{ uri: viewer.uri }} style={styles.viewerImg} resizeMode="contain" />}
+          {!!viewer?.caption && <Text style={styles.viewerCaption}>{viewer.caption}</Text>}
+        </Pressable>
+      </Modal>
+
+      <MilestoneSheet milestone={editing} couple={couple} onClose={() => setEditing(null)} />
+    </SafeAreaView>
+  );
+}
+
+function MilestoneSheet({ milestone, couple, onClose }) {
+  const { theme } = usePreferences();
+  const us = useThemedStyles(makeUsStyles);
+  const [title, setTitle] = useState('');
+  const [date, setDate] = useState(null);
+  const [note, setNote] = useState('');
+  const [error, setError] = useState('');
+  const editing = !!milestone?.id;
+
+  React.useEffect(() => {
+    if (milestone) {
+      setTitle(milestone.title || '');
+      setDate(milestone.date || null);
+      setNote(milestone.note || '');
+      setError('');
+    }
+  }, [milestone]);
+
+  const save = async (remove = false) => {
+    const list = (couple.milestones || []).filter((m) => m.id !== milestone.id);
+    if (!remove) list.push({ id: milestone.id || `m${Date.now().toString(36)}`, title: title.trim(), date, note: note.trim() || null });
+    const res = await coupleStore.update({ milestones: list });
+    if (res.error) setError(res.error);
+    else onClose();
+  };
+
+  return (
+    <LoveSheet visible={!!milestone} title={editing ? 'Edit moment' : 'Add to our story'} onClose={onClose}>
+      <Text style={[us.label, { marginTop: 0 }]}>What happened?</Text>
+      <TextInput
+        value={title}
+        onChangeText={setTitle}
+        placeholder="First date, first trip…"
+        placeholderTextColor={theme.placeholder}
+        maxLength={80}
+        style={us.input}
+        accessibilityLabel="What happened"
+      />
+      <Text style={us.label}>When?</Text>
+      <DateField value={date} onChange={setDate} style={us.input} accessibilityLabel="When" />
+      <Text style={us.label}>A little note (optional)</Text>
+      <TextInput
+        value={note}
+        onChangeText={setNote}
+        placeholder="Marina beach, cold coffee…"
+        placeholderTextColor={theme.placeholder}
+        maxLength={120}
+        style={us.input}
+        accessibilityLabel="Note"
+      />
+      {!!error && <Text style={us.errorText}>{error}</Text>}
+      <PressScale style={[us.bigBtn, !title.trim() && us.btnDisabled]} disabled={!title.trim()} onPress={() => save(false)} accessibilityRole="button">
+        <Text style={us.bigBtnText}>Save</Text>
+      </PressScale>
+      {editing && (
+        <Pressable onPress={() => save(true)} style={{ alignSelf: 'center', padding: 14 }} accessibilityRole="button">
+          <Text style={[us.errorText, { marginTop: 0 }]}>Remove from our story</Text>
+        </Pressable>
+      )}
+    </LoveSheet>
+  );
+}
+
+const makeStyles = (t) =>
+  StyleSheet.create({
+    title: { fontFamily: FONTS.heavy, fontSize: 28, color: t.text },
+    actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    addBtn: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: t.brand, justifyContent: 'center' },
+    addBtnText: { fontFamily: FONTS.heavy, fontSize: 15, color: t.brandText },
+
+    memoryCard: { padding: 12 },
+    memoryImg: { width: '100%', height: 190, borderRadius: 16, backgroundColor: t.brandPale },
+    memoryEmpty: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+    memoryBadge: {
+      position: 'absolute',
+      left: 10,
+      top: 10,
+      height: 28,
+      paddingHorizontal: 12,
+      borderRadius: 14,
+      backgroundColor: t.surface,
+      justifyContent: 'center',
+    },
+    memoryBadgeText: { fontFamily: FONTS.heavy, fontSize: 12, color: t.brandStrong },
+    memoryFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10 },
+    memoryCaption: { fontFamily: FONTS.hand, fontSize: 24, color: t.text, flex: 1, marginRight: 10 },
+    heartBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: t.brandSoft, alignItems: 'center', justifyContent: 'center' },
+    heartBtnText: { fontSize: 18, color: t.brand },
+
+    emptyEmoji: { fontSize: 34 },
+    emptyTitle: { fontFamily: FONTS.heavy, fontSize: 18, color: t.text, marginTop: 6 },
+
+    timeline: { marginTop: 2 },
+    storyItem: { flexDirection: 'row', minHeight: 56 },
+    rail: { width: 22, alignItems: 'center' },
+    dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 4, borderColor: t.brandSoft },
+    line: { flex: 1, width: 2, backgroundColor: t.border, marginVertical: 2 },
+    storyText: { flex: 1, marginLeft: 14, paddingBottom: 14 },
+    storyTitle: { fontFamily: FONTS.heavy, fontSize: 15.5, color: t.text },
+
+    photosHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 22, marginBottom: 10 },
+    seeAll: { fontFamily: FONTS.heavy, fontSize: 14, color: t.brandStrong },
+    gridRow: { marginBottom: 8 },
+    gridCell: { width: '32%', aspectRatio: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: t.brandPale },
+    gridGap: { marginRight: '2%' },
+    gridImg: { width: '100%', height: '100%' },
+
+    viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', alignItems: 'center', justifyContent: 'center' },
+    viewerImg: { width: '100%', height: '80%' },
+    viewerCaption: { fontFamily: FONTS.hand, fontSize: 24, color: '#FFFFFF', marginTop: 12, paddingHorizontal: 24, textAlign: 'center' },
+  });
