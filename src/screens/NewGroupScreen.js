@@ -40,6 +40,8 @@ import {
 } from '../services/contactSync';
 import { appAlert } from '../services/dialog';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 const MAX_NAME = 60;
 
@@ -571,8 +573,8 @@ const makeStyles = t =>
       paddingVertical: 10,
     },
     headerBtn: { padding: 8, marginRight: 6 },
-    headerTitle: { fontSize: 18, fontWeight: '800', color: t.headerText },
-    headerSub: { fontSize: 12.5, color: t.headerMuted, marginTop: 1 },
+    headerTitle: { ...TYPE.title, color: t.headerText },
+    headerSub: { fontSize: 12.5, fontFamily: FONTS.regular, color: t.headerMuted, marginTop: 1 },
 
     searchWrap: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 6 },
     searchBar: {
@@ -583,7 +585,7 @@ const makeStyles = t =>
       paddingHorizontal: 12,
       height: 44,
     },
-    searchInput: { flex: 1, color: t.text, fontSize: 15, paddingVertical: 0 },
+    searchInput: { flex: 1, color: t.text, fontSize: 15, fontFamily: FONTS.regular, paddingVertical: 0 },
 
     chipsScroll: { flexGrow: 0 },
     chipsRow: { paddingHorizontal: 12, paddingVertical: 8 },
@@ -601,7 +603,7 @@ const makeStyles = t =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    selChipName: { fontSize: 12, color: t.text, marginTop: 4, maxWidth: 60 },
+    selChipName: { fontSize: 12, fontFamily: FONTS.regular, color: t.text, marginTop: 4, maxWidth: 60 },
 
     personRow: {
       flexDirection: 'row',
@@ -610,8 +612,8 @@ const makeStyles = t =>
       paddingVertical: 10,
     },
     personRowPressed: { backgroundColor: t.surfaceAlt },
-    personName: { fontSize: 16, fontWeight: '700', color: t.text },
-    personSub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    personName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    personSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
     checkBadge: {
       position: 'absolute',
       right: -2,
@@ -651,17 +653,17 @@ const makeStyles = t =>
       justifyContent: 'center',
       marginRight: 14,
     },
-    lookupText: { fontSize: 15.5, fontWeight: '700', color: t.text, flex: 1 },
+    lookupText: { fontSize: 15.5, fontFamily: FONTS.bold, color: t.text, flex: 1 },
 
     empty: { alignItems: 'center', paddingTop: 60, paddingHorizontal: 32 },
     emptyTitle: {
       fontSize: 16,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       color: t.text,
       marginTop: 12,
     },
     emptyText: {
-      fontSize: 13.5,
+      fontSize: 13.5, fontFamily: FONTS.regular,
       color: t.muted,
       textAlign: 'center',
       marginTop: 6,
@@ -694,7 +696,7 @@ const makeStyles = t =>
       justifyContent: 'center',
       marginTop: 8,
     },
-    bigIconText: { fontSize: 38, fontWeight: '800', color: '#FFFFFF' },
+    bigIconText: { fontSize: 38, fontFamily: FONTS.heavy, color: '#FFFFFF' },
     swatches: {
       flexDirection: 'row',
       justifyContent: 'center',
@@ -713,7 +715,7 @@ const makeStyles = t =>
     swatchActive: { borderWidth: 3, borderColor: t.text },
     label: {
       fontSize: 12.5,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       color: t.muted,
       letterSpacing: 0.4,
       textTransform: 'uppercase',
@@ -726,11 +728,11 @@ const makeStyles = t =>
       borderBottomColor: t.brand,
       paddingBottom: 4,
     },
-    nameInput: { flex: 1, fontSize: 18, color: t.text, paddingVertical: 6 },
-    counter: { fontSize: 12, color: t.muted, marginLeft: 8 },
+    nameInput: { flex: 1, fontSize: 18, fontFamily: FONTS.regular, color: t.text, paddingVertical: 6 },
+    counter: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginLeft: 8 },
     memberWrap: { flexDirection: 'row', flexWrap: 'wrap' },
     memberChip: { alignItems: 'center', width: 64, marginBottom: 12 },
-    memberChipName: { fontSize: 12, color: t.text, marginTop: 4, maxWidth: 60 },
+    memberChipName: { fontSize: 12, fontFamily: FONTS.regular, color: t.text, marginTop: 4, maxWidth: 60 },
 
     bottomBar: {
       paddingHorizontal: 20,
@@ -748,5 +750,5 @@ const makeStyles = t =>
       justifyContent: 'center',
     },
     primaryBtnDisabled: { opacity: 0.5 },
-    primaryBtnText: { fontSize: 16, fontWeight: '800', color: t.brandText },
+    primaryBtnText: { fontSize: 16, fontFamily: FONTS.heavy, color: t.brandText },
   });

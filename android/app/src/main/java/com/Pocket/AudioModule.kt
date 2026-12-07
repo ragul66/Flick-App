@@ -193,7 +193,7 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
                 targetSource = tempAudioFile.absolutePath
             } else if (targetSource.startsWith("/uploads/") || targetSource.startsWith("uploads/")) {
                 val cleanUploadPath = if (targetSource.startsWith("/")) targetSource else "/$targetSource"
-                targetSource = "https://pocket-backend-production-0fa43272.up.railway.app$cleanUploadPath"
+                targetSource = "https://pocket-backend-production-e8ee10fd.up.railway.app$cleanUploadPath"
             }
 
             mediaPlayer = MediaPlayer().apply {

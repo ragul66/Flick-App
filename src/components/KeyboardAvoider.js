@@ -31,6 +31,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  */
 const MEASURES = Platform.OS === 'ios' || (Platform.OS === 'android' && Platform.Version >= 35);
 
+/**
+ * True where this view does the avoiding itself (iOS, Android 15+). Where it's false (Android 14 and
+ * older) the window shrinks for the keyboard instead, so content under it must drop its own
+ * bottom safe-area padding while the keyboard is open.
+ */
+export const KEYBOARD_MEASURED = MEASURES;
+
 // iOS reports the keyboard before it moves; Android only once it's there
 const SHOW = Platform.OS === 'ios' ? 'keyboardWillChangeFrame' : 'keyboardDidShow';
 const HIDE = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';

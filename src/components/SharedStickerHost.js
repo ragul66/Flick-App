@@ -13,6 +13,7 @@ import { appAlert } from '../services/dialog';
 import { takeSharedImages } from '../services/shareIntent';
 import { addStickerFromAsset } from '../services/stickers';
 import { stickerMetadata, stickerText } from '../data/stickers';
+import { FONTS } from '../theme/fonts';
 
 export default function SharedStickerHost({ onSendToChat }) {
   const theme = useTheme();
@@ -137,16 +138,16 @@ export default function SharedStickerHost({ onSendToChat }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 19, fontWeight: '800' },
-  sub: { fontSize: 13, marginTop: 4, marginBottom: 14 },
+  title: { fontSize: 19, fontFamily: FONTS.heavy },
+  sub: { fontSize: 13, fontFamily: FONTS.regular, marginTop: 4, marginBottom: 14 },
   previews: { paddingBottom: 16 },
   preview: { width: 120, height: 120, borderRadius: 18, marginRight: 10, alignItems: 'center', justifyContent: 'center' },
   previewImg: { width: 104, height: 104 },
   primary: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
-  primaryText: { fontSize: 15, fontWeight: '800' },
+  primaryText: { fontSize: 15, fontFamily: FONTS.heavy },
   secondary: { height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, marginTop: 10 },
-  secondaryText: { fontSize: 15, fontWeight: '800' },
+  secondaryText: { fontSize: 15, fontFamily: FONTS.heavy },
   cancel: { height: 44, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  cancelText: { fontSize: 15, fontWeight: '700' },
-  done: { fontSize: 16, fontWeight: '800', textAlign: 'center', paddingVertical: 18 },
+  cancelText: { fontSize: 15, fontFamily: FONTS.bold },
+  done: { fontSize: 16, fontFamily: FONTS.heavy, textAlign: 'center', paddingVertical: 18 },
 });

@@ -31,6 +31,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
+import { SIZE, SPACE } from '../theme/theme';
 import { tabBarClearance } from '../components/tabBarLayout';
 import { PressScale, FadeIn } from '../components/motion';
 import { CoupleAvatars, DateField, HEART_PATH, HeartbeatDot, LoveSheet } from '../components/LoveBits';
@@ -750,8 +751,9 @@ function ChatIcon({ color }) {
 export const makeStyles = (t) =>
   StyleSheet.create({
     container: { flex: 1, backgroundColor: t.canvas },
-    scroll: { paddingHorizontal: 20, paddingTop: 8 },
-    topBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    // the same 16pt edge and 56pt title bar as Chats and Calls
+    scroll: { paddingHorizontal: SPACE.lg },
+    topBar: { height: SIZE.header, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     wordmark: { fontFamily: FONTS.hand, fontSize: 38, color: t.brand, includeFontPadding: false },
     roundBtn: {
       width: 44,
@@ -881,7 +883,7 @@ export const makeStyles = (t) =>
       shadowOffset: { width: 0, height: 4 },
       elevation: 2,
     },
-    signalEmoji: { fontSize: 26 },
+    signalEmoji: { fontSize: 26, fontFamily: FONTS.regular },
     signalLabel: { fontFamily: FONTS.bold, fontSize: 12, color: t.muted, marginTop: 6 },
 
     /* countdown */
@@ -953,6 +955,6 @@ export const makeStyles = (t) =>
       backgroundColor: t.surfaceAlt,
     },
     moodOptionOn: { backgroundColor: t.brandSoft, borderWidth: 1.5, borderColor: t.brand },
-    moodEmoji: { fontSize: 26 },
+    moodEmoji: { fontSize: 26, fontFamily: FONTS.regular },
     moodLabel: { fontFamily: FONTS.bold, fontSize: 12, color: t.text, marginTop: 4, textAlign: 'center' },
   });

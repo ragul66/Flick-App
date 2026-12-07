@@ -9,7 +9,7 @@ import {
   Animated,
   Easing,
   Vibration,
-  Dimensions,
+  useWindowDimensions,
   Image,
   StatusBar,
   AppState,
@@ -55,6 +55,7 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import LoveBurstHost from './src/components/LoveBurst';
 import { tabBarBottom } from './src/components/tabBarLayout';
 import { FONTS } from './src/theme/fonts';
+import { RADIUS, SPACE, TYPE } from './src/theme/theme';
 import { PreferencesProvider, usePreferences, useTheme, getPreferences, BRAND } from './src/theme/ThemeProvider';
 import {
   loadPersistedAuthSession,
@@ -125,16 +126,12 @@ const COLORS = {
   danger: '#EF4444',
 };
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
 // Floating pill navigation bar with breathing room on both sides
 const TAB_COUNT = 5;
-const TAB_PADDING_H = 8;
-const TAB_ITEM_WIDTH = Math.min(
-  Math.floor((SCREEN_WIDTH - 40 - TAB_PADDING_H * 2) / TAB_COUNT),
-  62
-);
-const TAB_BAR_WIDTH = TAB_ITEM_WIDTH * TAB_COUNT + TAB_PADDING_H * 2;
+const TAB_PADDING_H = SPACE.sm;
+// Follows the window (rotation, split screen, foldables) instead of the size at launch
+const tabItemWidth = (windowWidth: number) =>
+  Math.min(Math.floor((windowWidth - 2 * (SPACE.lg + SPACE.xs) - TAB_PADDING_H * 2) / TAB_COUNT), 62);
 
 // Ionicons: [open tab, other tabs]
 const TAB_ICONS: Record<string, [string, string]> = {
@@ -370,7 +367,9 @@ function TabBadge({ count }: { count: number }) {
 
   return (
     <Animated.View style={[styles.badge, { borderColor: theme.tabBar, transform: [{ scale: pop }] }]}>
-      <Text style={styles.badgeText}>{count > 99 ? '99+' : count}</Text>
+      <Text style={styles.badgeText} allowFontScaling={false}>
+        {count > 99 ? '99+' : count}
+      </Text>
     </Animated.View>
   );
 }
@@ -384,6 +383,7 @@ function AnimatedTabItem({
   inactiveColor,
   iconName,
   badge,
+  width,
 }: any) {
   const scaleAnim = useRef(new Animated.Value(isFocused ? 1.05 : 0.95)).current;
   const opacityAnim = useRef(new Animated.Value(isFocused ? 1 : 0.65)).current;
@@ -426,7 +426,7 @@ function AnimatedTabItem({
       onLongPress={onLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
-      style={styles.tabButton}
+      style={[styles.tabButton, { width }]}
       activeOpacity={1}
     >
       <Animated.View
@@ -442,6 +442,8 @@ function AnimatedTabItem({
             { color: isFocused ? activeColor : inactiveColor, fontFamily: isFocused ? FONTS.heavy : FONTS.semibold },
           ]}
           numberOfLines={1}
+          // the bar has a fixed height: labels grow a little with the system font size, not without limit
+          maxFontSizeMultiplier={1.2}
         >
           {route.name}
         </Text>
@@ -453,6 +455,7 @@ function AnimatedTabItem({
 function FloatingTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const itemWidth = tabItemWidth(useWindowDimensions().width);
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
   const [unreadChats, setUnreadChats] = useState(0);
   const slideAnim = useRef(new Animated.Value(state.index)).current;
@@ -570,7 +573,7 @@ function FloatingTabBar({ state, navigation }: any) {
 
   const translateX = slideAnim.interpolate({
     inputRange: state.routes.map((_: any, i: number) => i),
-    outputRange: state.routes.map((_: any, i: number) => i * TAB_ITEM_WIDTH),
+    outputRange: state.routes.map((_: any, i: number) => i * itemWidth),
   });
 
   const bottomInset = tabBarBottom(insets);
@@ -592,7 +595,12 @@ function FloatingTabBar({ state, navigation }: any) {
       <View
         style={[
           styles.tabBarPill,
-          { backgroundColor: theme.tabBar, borderColor: theme.tabBarBorder, shadowOpacity: theme.dark ? 0.35 : 0.1 },
+          {
+            width: itemWidth * TAB_COUNT + TAB_PADDING_H * 2,
+            backgroundColor: theme.tabBar,
+            borderColor: theme.tabBarBorder,
+            shadowOpacity: theme.dark ? 0.35 : 0.1,
+          },
         ]}
       >
         <GlassSheen radius={36} strength={theme.dark ? 0.12 : 0.6} />
@@ -600,6 +608,7 @@ function FloatingTabBar({ state, navigation }: any) {
           style={[
             styles.activeIndicator,
             {
+              width: itemWidth,
               transform: [
                 { translateX },
                 { scaleX: stretchAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.4] }) },
@@ -609,7 +618,6 @@ function FloatingTabBar({ state, navigation }: any) {
           ]}
         >
           <View style={[styles.activePillBackground, { backgroundColor: theme.dark ? `${theme.brand}2E` : theme.brandSoft }]} />
-          <View style={[styles.activeDot, { backgroundColor: theme.dark ? theme.brand : theme.brandStrong }]} />
         </Animated.View>
 
         {state.routes.map((route: any, index: number) => {
@@ -641,6 +649,7 @@ function FloatingTabBar({ state, navigation }: any) {
               inactiveColor={inactiveColor}
               iconName={TAB_ICONS[route.name] || TAB_ICONS.Chats}
               badge={route.name === 'Chats' ? unreadChats : 0}
+              width={itemWidth}
             />
           );
         })}
@@ -1121,8 +1130,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderRadius: 36,
     paddingHorizontal: TAB_PADDING_H,
-    paddingVertical: 6,
-    width: TAB_BAR_WIDTH,
+    paddingVertical: SPACE.xs,
     height: 64,
     borderWidth: 1,
     borderColor: 'rgba(0, 0, 0, 0.05)',
@@ -1135,7 +1143,6 @@ const styles = StyleSheet.create({
   activeIndicator: {
     position: 'absolute',
     left: TAB_PADDING_H,
-    width: TAB_ITEM_WIDTH,
     height: 52,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1148,30 +1155,28 @@ const styles = StyleSheet.create({
     bottom: 0,
     borderRadius: 26,
   },
-  activeDot: { position: 'absolute', bottom: 3, width: 4, height: 4, borderRadius: 2 },
   tabButton: {
-    width: TAB_ITEM_WIDTH,
     alignItems: 'center',
     justifyContent: 'center',
     height: 52,
     zIndex: 1,
   },
   tabContent: { alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { fontSize: 10, marginTop: 2, letterSpacing: 0.1 },
+  tabLabel: { ...TYPE.micro, marginTop: SPACE.xxs },
   badge: {
     position: 'absolute',
-    top: -6,
-    right: -11,
-    minWidth: 17,
-    height: 17,
-    borderRadius: 9,
-    paddingHorizontal: 4,
+    top: -SPACE.sm + SPACE.xxs,
+    right: -SPACE.md,
+    minWidth: SPACE.lg + SPACE.xxs,
+    height: SPACE.lg + SPACE.xxs,
+    borderRadius: RADIUS.pill,
+    paddingHorizontal: SPACE.xs,
     backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
     borderColor: '#FFFFFF',
   },
-  badgeText: { color: COLORS.ink, fontSize: 9.5, fontWeight: '800' },
+  badgeText: { ...TYPE.micro, color: COLORS.ink, fontFamily: FONTS.heavy },
 
 });

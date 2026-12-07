@@ -9,7 +9,6 @@ import {
   StatusBar,
   Modal,
   RefreshControl,
-  Image,
   Animated,
   Easing,
   BackHandler,
@@ -26,7 +25,10 @@ import { requestAppPermissions } from '../services/permissions';
 import { refreshContactsIfStale } from '../services/contactSync';
 import { localStorageService } from '../services/localStorage';
 import { syncEngine, applyConversationDelta, isRemovedAgentChat } from '../services/syncEngine';
-import { useTheme, useThemedStyles, usePreferences, BRAND, avatarTint } from '../theme/ThemeProvider';
+import { useTheme, useThemedStyles, usePreferences, BRAND } from '../theme/ThemeProvider';
+import { FW, RADIUS, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
+import Avatar from '../components/Avatar';
+import EmptyState from '../components/EmptyState';
 import { PressScale, FadeIn } from '../components/motion';
 import { serverDate, formatListTime, parseServerTime, parseListTime } from '../services/time';
 import { appAlert } from '../services/dialog';
@@ -35,12 +37,15 @@ import KeyboardAvoider from '../components/KeyboardAvoider';
 import GlassBackdrop from '../components/GlassBackdrop';
 import useConnection from '../components/useConnection';
 import { partnerChat, partnerName, useCouple } from '../services/couple';
-import { FONTS } from '../theme/fonts';
 
 /* ----------------------------- Config ----------------------------- */
 
 const DISCONNECTED_FALLBACK_POLL_MS = 60000;
+const ROW_HEIGHT = SIZE.avatarLg + SPACE.md * 2; // a chat row: avatar plus its vertical padding
 const PRESENCE_REFRESH_MS = 15000;
+
+// The chips are 36pt tall: a little extra above and below makes them 44pt to tap
+const FILTER_HIT_SLOP = { top: 4, bottom: 4 };
 
 const FILTERS = [
   { key: 'all', label: 'All' },
@@ -112,13 +117,6 @@ const cleanPreview = (raw) =>
     .replace(/^\s*[*-]\s+/gm, '• ')
     .replace(/\*/g, '');
 
-const getInitials = (name) => {
-  const t = (name || '').trim();
-  if (!t) return 'FK';
-  const parts = t.split(/\s+/);
-  return parts.length >= 2 ? (parts[0][0] + parts[1][0]).toUpperCase() : t.slice(0, 2).toUpperCase();
-};
-
 const nowIso = (ts) => (parseServerTime(ts) || new Date()).toISOString();
 
 // A live message the last sync already counted (it arrived while the sync was in flight)
@@ -131,31 +129,22 @@ const alreadyCounted = (chat, ts) => {
 
 /* ------------------------- Small UI components ------------------------- */
 
-function Avatar({ chat, size = 52 }) {
-  const styles = useThemedStyles(makeStyles);
-  const theme = useTheme();
-  const color = chat.avatarColor || chat.avatar_color || BRAND;
-  const url = chat.avatar_url || chat.avatarUrl;
-  const tint = avatarTint(color, theme.dark);
-  const box = { width: size, height: size, borderRadius: size / 2, backgroundColor: tint.bg };
-
+/** A chat's avatar: the shared Avatar fed from a conversation record. */
+function ChatAvatar({ chat, size = SIZE.avatarLg }) {
   return (
-    <View style={[styles.avatarBase, box]}>
-      {url ? (
-        <Image source={{ uri: url }} style={{ width: size, height: size }} />
-      ) : (
-        <Text style={{ fontSize: size * 0.33, fontWeight: '800', color: tint.fg }}>
-          {chat.avatar || getInitials(chat.name || chat.username)}
-        </Text>
-      )}
-    </View>
+    <Avatar
+      name={chat.name || chat.username}
+      initials={chat.avatar || undefined}
+      color={chat.avatarColor || chat.avatar_color || BRAND}
+      url={chat.avatar_url || chat.avatarUrl}
+      size={size}
+    />
   );
 }
 
 // Grey placeholder rows shown while the first load is in progress.
 function SkeletonList() {
   const styles = useThemedStyles(makeStyles);
-  const theme = useTheme();
   const pulse = useRef(new Animated.Value(0.4)).current;
 
   useEffect(() => {
@@ -170,19 +159,21 @@ function SkeletonList() {
   }, [pulse]);
 
   return (
-    <Animated.View style={{ opacity: pulse }}>
+    <Animated.View style={{ opacity: pulse }} accessibilityLabel="Loading chats">
       {Array.from({ length: 8 }).map((_, i) => (
         <View key={i} style={styles.chatRow}>
-          <View style={[styles.avatarBase, { width: 52, height: 52, borderRadius: 26, backgroundColor: theme.border, marginRight: 14 }]} />
-          <View style={{ flex: 1 }}>
-            <View style={[styles.skelLine, { width: `${45 + ((i * 13) % 30)}%`, height: 14 }]} />
-            <View style={[styles.skelLine, { width: `${60 + ((i * 7) % 25)}%`, height: 11, marginTop: 9 }]} />
+          <View style={styles.skelAvatar} />
+          <View style={styles.chatContent}>
+            <View style={[styles.skelLine, styles.skelName, { width: `${45 + ((i * 13) % 30)}%` }]} />
+            <View style={[styles.skelLine, styles.skelPreview, { width: `${60 + ((i * 7) % 25)}%` }]} />
           </View>
         </View>
       ))}
     </Animated.View>
   );
 }
+
+const PIN_AVATAR = SIZE.avatarLg; // inside a 3pt rose ring with a 3pt gap
 
 /**
  * My person, pinned above every other chat (Flick for lovers): bigger, with a rose ring, and
@@ -213,7 +204,6 @@ function PartnerPin({ couple, chat, onOpen }) {
   const row = chat || partnerChat(couple);
   const unread = (chat?.unread || 0) > 0;
   const last = cleanPreview(chat?.last_message || chat?.lastMessage || 'Say something sweet 💕');
-  const tint = avatarTint(partner.avatar_color || theme.brand, theme.dark);
   const avatarUrl = partner.avatar_url ? getResolvedAvatarUrl(partner.avatar_url) : null;
 
   return (
@@ -225,13 +215,7 @@ function PartnerPin({ couple, chat, onOpen }) {
       accessibilityLabel={`Open chat with ${partnerName(couple)}${unread ? `, ${chat.unread} unread` : ''}`}
     >
       <View style={styles.pinAvatarRing}>
-        {avatarUrl ? (
-          <Image source={{ uri: avatarUrl }} style={styles.pinAvatar} />
-        ) : (
-          <View style={[styles.pinAvatar, { backgroundColor: tint.bg }]}>
-            <Text style={[styles.pinInitials, { color: tint.fg }]}>{getInitials(partner.name)}</Text>
-          </View>
-        )}
+        <Avatar name={partner.name} color={partner.avatar_color || theme.brand} url={avatarUrl} size={PIN_AVATAR} />
         <View style={styles.pinHeart}>
           <Text style={styles.pinHeartText}>♥</Text>
         </View>
@@ -265,44 +249,35 @@ function ListSeparator() {
   return <View style={styles.separator} />;
 }
 
-function EmptyState({ query, filter, onStartChat }) {
-  const styles = useThemedStyles(makeStyles);
-  const theme = useTheme();
-  let icon = 'message-square';
-  let title = 'No chats yet';
-  let text = 'Start a chat with a friend or teammate to get going.';
-  let showButton = true;
-
-  if (query) {
-    icon = 'search';
-    title = 'No chats found';
-    text = `Nothing matched “${query}”.`;
-    showButton = false;
-  } else if (filter === 'unread') {
-    icon = 'check';
-    title = 'You’re all caught up';
-    text = 'No unread conversations right now.';
-    showButton = false;
-  } else if (filter === 'online') {
-    title = 'No one is online';
-    text = 'Friends who are online will show up here.';
-    showButton = false;
+/** What the list shows when it has no rows: nothing yet, nothing matched, or the first load failed. */
+function ListEmpty({ query, filter, failed, onStartChat, onRetry }) {
+  if (failed) {
+    return (
+      <EmptyState
+        tone="danger"
+        icon="wifi-off"
+        title="Couldn’t load your chats"
+        text="Check your connection and try again."
+        actionLabel="Try again"
+        actionIcon="refresh-cw"
+        onAction={onRetry}
+      />
+    );
   }
-
+  if (query) return <EmptyState icon="search" title="No chats found" text={`Nothing matched “${query}”.`} />;
+  if (filter === 'unread') return <EmptyState icon="check" title="You’re all caught up" text="No unread conversations right now." />;
+  if (filter === 'online') {
+    return <EmptyState icon="users" title="No one is online" text="People who are online right now show up here." />;
+  }
   return (
-    <FadeIn style={styles.emptyContainer}>
-      <View style={styles.emptyIconCircle}>
-        <CustomIcon name={icon} size={32} color={theme.brand} />
-      </View>
-      <Text style={styles.emptyTitle}>{title}</Text>
-      <Text style={styles.emptySubtitle}>{text}</Text>
-      {showButton && (
-        <PressScale style={styles.startChatBtn} onPress={onStartChat}>
-          <CustomIcon name="plus" size={18} color={theme.brandText} style={{ marginRight: 6 }} />
-          <Text style={styles.startChatBtnText}>Start new chat</Text>
-        </PressScale>
-      )}
-    </FadeIn>
+    <EmptyState
+      icon="message-square"
+      title="No chats yet"
+      text="Say hello to someone special. Your conversations will show up here."
+      actionLabel="Start a chat"
+      actionIcon="plus"
+      onAction={onStartChat}
+    />
   );
 }
 
@@ -313,7 +288,7 @@ function ArchivedRow({ count, unread, onOpen }) {
   return (
     <Pressable style={({ pressed }) => [styles.archivedRow, pressed && styles.chatRowPressed]} onPress={onOpen}>
       <View style={styles.archivedIcon}>
-        <CustomIcon name="archive" size={20} color={theme.textSecondary} />
+        <CustomIcon name="archive" size={SIZE.icon} color={theme.textSecondary} />
       </View>
       <Text style={styles.archivedLabel}>Archived</Text>
       <Text style={[styles.archivedCount, unread > 0 && styles.timeTextUnread]}>{unread > 0 ? unread : count}</Text>
@@ -341,7 +316,7 @@ const ChatRow = React.memo(function ChatRow({ item, onOpen, onPeek, onSelect, se
       delayLongPress={250}
     >
       <Pressable style={styles.avatarWrap} onPress={() => (selecting ? onSelect(item) : onPeek(item))} hitSlop={6}>
-        <Avatar chat={item} size={52} />
+        <ChatAvatar chat={item} />
         {selected && (
           <View style={styles.selectedCheck}>
             <CustomIcon name="check" size={13} color={theme.brandText} />
@@ -398,6 +373,7 @@ export default function ChatListScreen({ navigation }) {
   const [filter, setFilter] = useState('all');
   const [menuVisible, setMenuVisible] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [syncFailed, setSyncFailed] = useState(false); // last sync couldn't reach the server
   const [refreshing, setRefreshing] = useState(false);
   const [peekChat, setPeekChat] = useState(null);
   const [selectedIds, setSelectedIds] = useState([]); // chats picked with a long press
@@ -466,18 +442,24 @@ export default function ChatListScreen({ navigation }) {
       const { user } = getAuthSession();
       const cached = await localStorageService.getConversationListLocal(user?.id);
       // Online dots are live state: never restore them from storage (the server snapshot sets them)
-      if (cached && cached.length > 0) setChats(withoutAgentChat(cached).map((c) => ({ ...c, online: false })));
+      if (cached && cached.length > 0) {
+        setChats(withoutAgentChat(cached).map((c) => ({ ...c, online: false })));
+        // Saved chats show right away; the sync fills in changes silently
+        setLoading(false);
+      }
     } catch (_) {}
-    // Show the list right away (saved chats, or the empty state on a first run);
-    // the sync fills it in silently instead of keeping a loader up on a slow network
-    setLoading(false);
+    // Nothing saved (first run): the skeleton stays until the first sync answers, so the
+    // empty state never flashes before chats arrive
   }, []);
 
   const triggerSync = useCallback(async (forceFull = false) => {
     try {
-      await syncEngine.syncConversations({ forceFullSync: forceFull });
+      const res = await syncEngine.syncConversations({ forceFullSync: forceFull });
+      // The engine reports a network failure instead of throwing (and keeps the saved list)
+      setSyncFailed(res?.success === false && res.reason !== 'unauthenticated');
     } catch (e) {
       console.warn('[ChatListScreen] Sync error:', e);
+      setSyncFailed(true);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -711,6 +693,12 @@ export default function ChatListScreen({ navigation }) {
     triggerSync(false);
   };
 
+  const retrySync = useCallback(() => {
+    setSyncFailed(false);
+    setLoading(true);
+    triggerSync(false);
+  }, [triggerSync]);
+
   /* ---- Navigation helpers ---- */
 
   const openChat = useCallback(
@@ -868,14 +856,21 @@ export default function ChatListScreen({ navigation }) {
     return () => clearTimeout(t);
   }, [loading]);
 
-  // Plain element (no inline component function), rendered by <EmptyState /> above.
-  const emptyElement = (
-    <EmptyState
+  // My person's card already fills an otherwise empty main list
+  const pinOnly = showHero && !!partnerId;
+  // Only an empty list on first run is an error: saved chats stay usable offline
+  const loadFailed = syncFailed && chats.length === 0;
+  const emptyElement = pinOnly && !loadFailed ? null : (
+    <ListEmpty
       query={searchQuery.trim()}
       filter={filter}
+      failed={loadFailed}
       onStartChat={openNewChat}
+      onRetry={retrySync}
     />
   );
+  // The empty state has its own "Start a chat" button: no second one floating below it
+  const emptyCta = !loading && !loadFailed && rows.length === 0 && showHero && !pinOnly;
 
   // Created once instead of on every render.
   const fabScale = useMemo(
@@ -887,6 +882,17 @@ export default function ChatListScreen({ navigation }) {
     Animated.spring(fabPress, { toValue: v, friction: 6, tension: 200, useNativeDriver: true }).start();
 
   const peekOnline = peekChat ? !!peekChat.online : false;
+  const peekStatus = !peekChat
+    ? ''
+    : isGroupChat(peekChat)
+      ? peekChat.is_member === false
+        ? 'You’re no longer a member'
+        : `Group · ${peekChat.member_count || 0} members`
+      : peekOnline
+        ? 'Online now'
+        : prefs.lastSeen === 'nobody'
+          ? '' // I hide mine, so I don't see others' either
+          : formatLastSeen(peekChat.last_seen);
 
   /* ----------------------------- Render ----------------------------- */
 
@@ -900,7 +906,7 @@ export default function ChatListScreen({ navigation }) {
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <TouchableOpacity style={styles.headerBack} onPress={() => setSelectedIds([])} accessibilityLabel="Cancel selection">
-              <CustomIcon name="x" size={22} color={theme.heroText} />
+              <CustomIcon name="x" size={SIZE.iconLg} color={theme.heroText} />
             </TouchableOpacity>
             <Text style={styles.headerSubTitle}>{selectedIds.length}</Text>
           </View>
@@ -910,14 +916,14 @@ export default function ChatListScreen({ navigation }) {
             activeOpacity={0.7}
             accessibilityLabel={showArchived ? 'Unarchive' : 'Archive'}
           >
-            <CustomIcon name="archive" size={20} color={theme.heroText} />
+            <CustomIcon name="archive" size={SIZE.icon} color={theme.heroText} />
           </TouchableOpacity>
         </View>
       ) : showArchived ? (
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <TouchableOpacity style={styles.headerBack} onPress={() => setShowArchived(false)} accessibilityLabel="Back to chats">
-              <CustomIcon name="arrow-left" size={22} color={theme.heroText} />
+              <CustomIcon name="arrow-left" size={SIZE.iconLg} color={theme.heroText} />
             </TouchableOpacity>
             <Text style={styles.headerSubTitle}>Archived</Text>
           </View>
@@ -934,14 +940,14 @@ export default function ChatListScreen({ navigation }) {
             )}
           </View>
           <PressScale style={styles.iconBtn} scaleTo={0.9} onPress={() => setMenuVisible(true)} accessibilityLabel="More options">
-            <CustomIcon name="more-vertical" size={20} color={theme.heroText} />
+            <CustomIcon name="more-vertical" size={SIZE.icon} color={theme.heroText} />
           </PressScale>
         </View>
       )}
 
       <View style={styles.searchWrap}>
         <View style={styles.searchBar}>
-          <CustomIcon name="search" size={18} color={theme.heroMuted} style={{ marginRight: 10 }} />
+          <CustomIcon name="search" size={SIZE.icon - 2} color={theme.heroMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
             placeholder="Search chats or phone numbers"
@@ -950,10 +956,11 @@ export default function ChatListScreen({ navigation }) {
             onChangeText={setSearchQuery}
             returnKeyType="search"
             autoCorrect={false}
+            accessibilityLabel="Search chats"
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={8}>
-              <CustomIcon name="x" size={18} color={theme.muted} />
+            <TouchableOpacity style={styles.searchClear} onPress={() => setSearchQuery('')} accessibilityLabel="Clear search">
+              <CustomIcon name="x" size={SIZE.icon - 2} color={theme.muted} />
             </TouchableOpacity>
           )}
         </View>
@@ -972,11 +979,19 @@ export default function ChatListScreen({ navigation }) {
                 scaleTo={0.94}
                 style={[styles.filterChip, active && styles.filterChipActive]}
                 onPress={() => setFilter(f.key)}
+                hitSlop={FILTER_HIT_SLOP}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={count > 0 ? `${f.label}, ${count}` : f.label}
               >
-                <Text style={[styles.filterText, active && styles.filterTextActive]}>
-                  {f.label}
-                  {count > 0 ? `  ${count}` : ''}
-                </Text>
+                <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
+                {count > 0 && (
+                  <View style={[styles.filterCount, active && styles.filterCountActive]}>
+                    <Text style={[styles.filterCountText, active && styles.filterCountTextActive]}>
+                      {count > 99 ? '99+' : count}
+                    </Text>
+                  </View>
+                )}
               </PressScale>
             );
           })}
@@ -989,9 +1004,9 @@ export default function ChatListScreen({ navigation }) {
             data={rows}
             renderItem={renderChatItem}
             extraData={[groupTyping, selectedIds]}
-            estimatedItemSize={76}
+            estimatedItemSize={ROW_HEIGHT}
             keyExtractor={(item, index) => String(item.id || item.phone_number || index)}
-            contentContainerStyle={{ paddingBottom: tabBarClearance(insets) + FAB_GAP + 76 }}
+            contentContainerStyle={{ paddingBottom: tabBarClearance(insets) + FAB_GAP + SIZE.fab + SPACE.lg }}
             ListHeaderComponent={
               showArchived ? (
                 <Text style={styles.archivedNote}>These chats stay archived when new messages arrive.</Text>
@@ -1028,33 +1043,39 @@ export default function ChatListScreen({ navigation }) {
       </KeyboardAvoider>
 
       {!!snack && (
-        <View style={[styles.snack, { bottom: tabBarClearance(insets) + FAB_GAP + 72 }]}>
+        <FadeIn offset={8} duration={160} style={[styles.snack, { bottom: tabBarClearance(insets) + FAB_GAP + SIZE.fab + SPACE.lg }]}>
           <Text style={styles.snackText}>{snack.text}</Text>
           {!!snack.undo && (
             <TouchableOpacity
+              style={styles.snackUndo}
               onPress={() => {
                 const undo = snack.undo;
                 setSnack(null);
                 undo();
               }}
+              accessibilityRole="button"
             >
-              <Text style={styles.snackUndo}>Undo</Text>
+              <Text style={styles.snackUndoText}>Undo</Text>
             </TouchableOpacity>
           )}
-        </View>
+        </FadeIn>
       )}
 
-      {/* Floating button */}
-      <Animated.View style={[styles.fabWrap, { bottom: tabBarClearance(insets) + FAB_GAP }, fabStyle]}>
-        <Pressable
-          style={styles.fab}
-          onPress={openNewChat}
-          onPressIn={() => animateFab(0.92)}
-          onPressOut={() => animateFab(1)}
-        >
-          <CustomIcon name="message-square" size={24} color={theme.brandText} />
-        </Pressable>
-      </Animated.View>
+      {/* Floating button (hidden while the empty state shows its own "Start a chat") */}
+      {!emptyCta && (
+        <Animated.View style={[styles.fabWrap, { bottom: tabBarClearance(insets) + FAB_GAP }, fabStyle]}>
+          <Pressable
+            style={styles.fab}
+            onPress={openNewChat}
+            onPressIn={() => animateFab(0.92)}
+            onPressOut={() => animateFab(1)}
+            accessibilityRole="button"
+            accessibilityLabel="New chat"
+          >
+            <CustomIcon name="message-square" size={SIZE.iconLg} color={theme.brandText} />
+          </Pressable>
+        </Animated.View>
+      )}
 
       {/* ---------------- Contact peek sheet ---------------- */}
       <Modal visible={!!peekChat} transparent animationType="fade" onRequestClose={() => setPeekChat(null)}>
@@ -1063,7 +1084,7 @@ export default function ChatListScreen({ navigation }) {
           {peekChat && (
             <View style={styles.peekCard}>
               <View style={styles.peekAvatarWrap}>
-                <Avatar chat={peekChat} size={92} />
+                <ChatAvatar chat={peekChat} size={SIZE.avatarXl} />
                 {peekOnline && <View style={[styles.onlineBadge, styles.peekOnline]} />}
               </View>
               <Text style={styles.peekName} numberOfLines={1}>
@@ -1072,17 +1093,7 @@ export default function ChatListScreen({ navigation }) {
               {!isGroupChat(peekChat) && !!peekChat.phone_number && (
                 <Text style={styles.peekPhone}>{peekChat.phone_number}</Text>
               )}
-              <Text style={[styles.peekStatus, peekOnline && styles.peekStatusOnline]}>
-                {isGroupChat(peekChat)
-                  ? peekChat.is_member === false
-                    ? 'You’re no longer a member'
-                    : `Group · ${peekChat.member_count || 0} members`
-                  : peekOnline
-                    ? 'Online now'
-                    : prefs.lastSeen === 'nobody'
-                      ? '' // I hide mine, so I don't see others' either
-                      : formatLastSeen(peekChat.last_seen)}
-              </Text>
+              {!!peekStatus && <Text style={[styles.peekStatus, peekOnline && styles.peekStatusOnline]}>{peekStatus}</Text>}
               {!!peekChat.quote && (
                 <Text style={styles.peekQuote} numberOfLines={3}>
                   “{peekChat.quote}”
@@ -1097,7 +1108,7 @@ export default function ChatListScreen({ navigation }) {
                   openChat(c);
                 }}
               >
-                <CustomIcon name="message-square" size={17} color={theme.brandText} style={{ marginRight: 8 }} />
+                <CustomIcon name="message-square" size={SIZE.iconSm + 1} color={theme.brandText} style={styles.peekPrimaryIcon} />
                 <Text style={styles.peekPrimaryText}>Message</Text>
               </PressScale>
 
@@ -1121,26 +1132,26 @@ export default function ChatListScreen({ navigation }) {
       {/* ---------------- Overflow menu ---------------- */}
       <Modal visible={menuVisible} transparent animationType="fade" onRequestClose={() => setMenuVisible(false)}>
         <Pressable style={styles.menuOverlay} onPress={() => setMenuVisible(false)}>
-          <View style={[styles.menuCard, { top: insets.top + 52 }]}>
+          <View style={[styles.menuCard, { top: insets.top + SIZE.header }]}>
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('new_group')}>
-              <CustomIcon name="users" size={16} color={theme.text} style={styles.menuIcon} />
+              <CustomIcon name="users" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
               <Text style={styles.menuText}>New group</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('linked_devices')}>
-              <CustomIcon name="monitor" size={16} color={theme.text} style={styles.menuIcon} />
+              <CustomIcon name="monitor" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
               <Text style={styles.menuText}>Linked devices</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('refresh')}>
-              <CustomIcon name="refresh-cw" size={16} color={theme.text} style={styles.menuIcon} />
+              <CustomIcon name="refresh-cw" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
               <Text style={styles.menuText}>Sync contacts</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('settings')}>
-              <CustomIcon name="settings" size={16} color={theme.text} style={styles.menuIcon} />
+              <CustomIcon name="settings" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
               <Text style={styles.menuText}>Settings</Text>
             </TouchableOpacity>
             <View style={styles.menuDivider} />
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('logout')}>
-              <CustomIcon name="log-out" size={16} color={theme.danger} style={styles.menuIcon} />
+              <CustomIcon name="log-out" size={SIZE.iconSm} color={theme.danger} style={styles.menuIcon} />
               <Text style={[styles.menuText, styles.menuTextDanger]}>Log out</Text>
             </TouchableOpacity>
           </View>
@@ -1156,307 +1167,333 @@ export default function ChatListScreen({ navigation }) {
 const makeStyles = (t) => {
   const top = t.hero;
   const onTop = t.heroText;
+  const type = t.type; // follows the in-app text size
 
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: top },
 
     /* Header */
     header: {
-      height: 56,
+      height: SIZE.header,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      paddingHorizontal: 20,
+      paddingHorizontal: SPACE.lg,
     },
-    titleRow: { flexDirection: 'row', alignItems: 'center' },
-    headerTitle: { color: onTop, fontSize: 28, fontFamily: FONTS.heavy, letterSpacing: -0.2 },
-
-    /* my person, pinned (Flick for lovers) */
-    pin: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      marginHorizontal: 14,
-      marginTop: 4,
-      marginBottom: 10,
-      padding: 14,
-      borderRadius: 24,
-      backgroundColor: t.surface,
-      borderWidth: 1.5,
-      borderColor: t.dark ? t.border : '#FBCFDA',
-      shadowColor: t.brand,
-      shadowOpacity: t.dark ? 0 : 0.12,
-      shadowRadius: 16,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 3,
-    },
-    pinAvatarRing: { width: 64, height: 64, borderRadius: 32, borderWidth: 3, borderColor: t.brand, padding: 3 },
-    pinAvatar: { width: '100%', height: '100%', borderRadius: 30, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    pinInitials: { fontFamily: FONTS.heavy, fontSize: 20 },
-    pinHeart: {
-      position: 'absolute',
-      right: -4,
-      bottom: -4,
-      width: 24,
-      height: 24,
-      borderRadius: 12,
-      backgroundColor: t.brand,
-      borderWidth: 2,
-      borderColor: t.surface,
+    titleRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+    headerTitle: { ...TYPE.largeTitle, color: onTop },
+    headerSubTitle: { ...TYPE.title, color: onTop },
+    headerBack: {
+      width: SIZE.hit,
+      height: SIZE.hit,
       alignItems: 'center',
       justifyContent: 'center',
+      marginLeft: -SPACE.md,
+      marginRight: SPACE.xs,
     },
-    pinHeartText: { color: t.brandText, fontSize: 11, lineHeight: 13 },
-    pinBody: { flex: 1, marginLeft: 14, gap: 3 },
-    pinName: { fontFamily: FONTS.heavy, fontSize: 18, color: t.text, flexShrink: 1, marginRight: 8 },
-    pinTime: { fontFamily: FONTS.bold, fontSize: 12, color: t.brandStrong },
-    pinLast: { fontFamily: FONTS.semibold, fontSize: 14, color: t.muted },
-    pinTyping: { color: t.brandStrong, fontFamily: FONTS.bold },
-    pinTag: { fontFamily: FONTS.regular, fontSize: 12, color: t.muted },
-    pinBadge: {
-      minWidth: 22,
-      height: 22,
-      borderRadius: 11,
-      paddingHorizontal: 6,
-      backgroundColor: t.brand,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    pinBadgeText: { fontFamily: FONTS.heavy, fontSize: 12, color: t.brandText },
-    titleDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: t.dark ? t.brand : t.heroText, marginLeft: 3, marginTop: 11 },
     iconBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
+      width: SIZE.hit,
+      height: SIZE.hit,
+      borderRadius: RADIUS.pill,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.heroField,
       borderWidth: 1,
       borderColor: t.heroBorder,
     },
-    searchWrap: { paddingHorizontal: 16, paddingBottom: 12 },
-    searchBar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      height: 46,
-      borderRadius: 16,
-      paddingHorizontal: 14,
-      backgroundColor: t.heroField,
-      borderWidth: 1,
-      borderColor: t.heroBorder,
-    },
-    searchInput: { flex: 1, fontSize: 15, color: t.heroText, fontWeight: '500', paddingVertical: 0 },
-
-    /* Body */
-    listContainer: {
-      flex: 1,
-      backgroundColor: t.surface,
-      borderTopLeftRadius: 28,
-      borderTopRightRadius: 28,
-      overflow: 'hidden',
-    },
-    filterRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 8 },
-    filterChip: {
-      paddingHorizontal: 16,
-      paddingVertical: 8,
-      borderRadius: 18,
-      backgroundColor: t.surfaceAlt,
-    },
-    filterChipActive: { backgroundColor: t.brand },
-    filterText: { fontSize: 13.5, fontWeight: '700', color: t.textSecondary },
-    filterTextActive: { color: t.brandText },
-
-    /* Rows */
-    chatRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16 },
-    chatRowPressed: { backgroundColor: t.surfaceAlt },
-    chatRowSelected: { backgroundColor: t.brandSoft },
-    selectedCheck: {
-      position: 'absolute',
-      right: -2,
-      bottom: -2,
-      width: 22,
-      height: 22,
-      borderRadius: 11,
-      backgroundColor: t.brand,
-      borderWidth: 2,
-      borderColor: t.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    headerBack: { padding: 6, marginRight: 10, marginLeft: -6 },
-    headerSubTitle: { color: onTop, fontSize: 21, fontWeight: '800' },
     connectingPill: {
       flexDirection: 'row',
       alignItems: 'center',
-      marginLeft: 12,
-      paddingHorizontal: 10,
-      paddingVertical: 5,
-      borderRadius: 14,
+      marginLeft: SPACE.md,
+      paddingHorizontal: SPACE.sm,
+      paddingVertical: SPACE.xs,
+      borderRadius: RADIUS.pill,
       backgroundColor: t.heroField,
       borderWidth: 1,
       borderColor: t.heroBorder,
     },
-    connectingSpinner: { transform: [{ scale: 0.7 }], marginRight: 2 },
-    connectingText: { color: onTop, fontSize: 12.5, fontWeight: '700' },
-    archivedRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingHorizontal: 16 },
-    archivedIcon: { width: 52, alignItems: 'center', marginRight: 14 },
-    archivedLabel: { flex: 1, fontSize: 16, fontWeight: '700', color: t.text },
-    archivedCount: { fontSize: 13, fontWeight: '700', color: t.muted },
-    archivedNote: { textAlign: 'center', color: t.muted, fontSize: 13, paddingVertical: 12, paddingHorizontal: 24 },
-    snack: {
-      position: 'absolute',
-      left: 16,
-      right: 16,
+    connectingSpinner: { transform: [{ scale: 0.7 }], marginRight: SPACE.xxs },
+    connectingText: { ...TYPE.caption, ...FW.bold, color: onTop },
+
+    /* Search */
+    searchWrap: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md },
+    searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: t.inverseSurface,
-      borderRadius: 14,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      elevation: 6,
+      height: SIZE.input,
+      borderRadius: RADIUS.lg,
+      paddingHorizontal: SPACE.md,
+      backgroundColor: t.heroField,
+      borderWidth: 1,
+      borderColor: t.heroBorder,
     },
-    snackText: { flex: 1, color: t.inverseText, fontSize: 14 },
-    snackUndo: { color: t.brand, fontWeight: '800', fontSize: 14, marginLeft: 12 },
-    avatarBase: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-    avatarWrap: { width: 52, height: 52, marginRight: 14 },
+    searchIcon: { marginRight: SPACE.sm },
+    // no lineHeight: a single-line TextInput clips its text with one on Android
+    searchInput: { flex: 1, fontSize: TYPE.body.fontSize, ...FW.semibold, color: t.heroText, paddingVertical: 0 },
+    searchClear: {
+      width: SIZE.hit,
+      height: SIZE.hit,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: -SPACE.md,
+    },
+
+    /* List card and filter chips */
+    listContainer: {
+      flex: 1,
+      backgroundColor: t.surface,
+      borderTopLeftRadius: RADIUS.xxl,
+      borderTopRightRadius: RADIUS.xxl,
+      overflow: 'hidden',
+    },
+    filterRow: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.sm },
+    filterChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: SIZE.hit - SPACE.sm,
+      paddingHorizontal: SPACE.lg,
+      borderRadius: RADIUS.pill,
+      backgroundColor: t.surfaceAlt,
+    },
+    filterChipActive: { backgroundColor: t.brand },
+    filterText: { ...TYPE.footnote, ...FW.bold, color: t.textSecondary },
+    filterTextActive: { color: t.brandText },
+    filterCount: {
+      minWidth: SPACE.lg + SPACE.xxs,
+      height: SPACE.lg + SPACE.xxs,
+      marginLeft: SPACE.xs + SPACE.xxs,
+      paddingHorizontal: SPACE.xs,
+      borderRadius: RADIUS.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.brand,
+    },
+    filterCountActive: { backgroundColor: t.brandText },
+    filterCountText: { ...TYPE.micro, ...FW.heavy, color: t.brandText },
+    filterCountTextActive: { color: t.brand },
+
+    /* My person, pinned (Flick for lovers) */
+    pin: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: SPACE.md,
+      marginTop: SPACE.xs,
+      marginBottom: SPACE.sm,
+      padding: SPACE.lg,
+      borderRadius: RADIUS.xl,
+      backgroundColor: t.surface,
+      borderWidth: 1.5,
+      borderColor: t.partnerBorder,
+      ...SHADOW.md(t),
+    },
+    pinAvatarRing: { borderRadius: RADIUS.pill, borderWidth: 3, borderColor: t.brand, padding: SPACE.xxs },
+    pinHeart: {
+      position: 'absolute',
+      right: -SPACE.xs,
+      bottom: -SPACE.xs,
+      width: SIZE.iconLg,
+      height: SIZE.iconLg,
+      borderRadius: RADIUS.pill,
+      backgroundColor: t.brand,
+      borderWidth: 2,
+      borderColor: t.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pinHeartText: { ...TYPE.micro, ...FW.regular, color: t.brandText },
+    pinBody: { flex: 1, marginLeft: SPACE.md, gap: SPACE.xxs },
+    pinName: { ...type.headline, ...FW.heavy, color: t.text, flexShrink: 1, marginRight: SPACE.sm },
+    pinTime: { ...TYPE.caption, ...FW.bold, color: t.brandStrong },
+    pinLast: { ...type.subhead, ...FW.semibold, color: t.muted },
+    pinTyping: { ...FW.bold, color: t.brandStrong },
+    pinTag: { ...TYPE.caption, ...FW.regular, color: t.muted },
+    pinBadge: {
+      minWidth: SIZE.badge,
+      height: SIZE.badge,
+      borderRadius: RADIUS.pill,
+      paddingHorizontal: SPACE.xs + SPACE.xxs,
+      backgroundColor: t.brand,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pinBadgeText: { ...TYPE.caption, ...FW.heavy, color: t.brandText },
+
+    /* Rows */
+    chatRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg },
+    chatRowPressed: { backgroundColor: t.surfaceAlt },
+    chatRowSelected: { backgroundColor: t.brandSoft },
+    avatarWrap: { width: SIZE.avatarLg, height: SIZE.avatarLg, marginRight: SPACE.md },
+    selectedCheck: {
+      position: 'absolute',
+      right: -SPACE.xxs,
+      bottom: -SPACE.xxs,
+      width: SIZE.badge,
+      height: SIZE.badge,
+      borderRadius: RADIUS.pill,
+      backgroundColor: t.brand,
+      borderWidth: 2,
+      borderColor: t.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     onlineBadge: {
       position: 'absolute',
       bottom: 1,
       right: 1,
-      width: 14,
-      height: 14,
-      borderRadius: 7,
+      width: SIZE.presence,
+      height: SIZE.presence,
+      borderRadius: RADIUS.pill,
       backgroundColor: t.online,
       borderWidth: 2,
       borderColor: t.surface,
     },
-    chatContent: { flex: 1, justifyContent: 'center' },
-    topLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
-    nameWithBadgeRow: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: 8 },
-    contactName: { fontSize: t.fs(16), fontWeight: '700', color: t.text, flexShrink: 1 },
-    timeText: { fontSize: 11.5, color: t.muted, fontWeight: '500' },
-    timeTextUnread: { color: t.dark ? t.brand : t.text, fontWeight: '800' },
-    bottomLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    lastMessage: { fontSize: t.fs(13.5), color: t.muted, flex: 1, marginRight: 8 },
-    lastMessageUnread: { color: t.text, fontWeight: '600' },
-    lastMessageTyping: { color: t.success, fontWeight: '600', fontStyle: 'italic' },
     groupBadge: {
       position: 'absolute',
-      right: -1,
-      bottom: -1,
-      width: 20,
-      height: 20,
-      borderRadius: 10,
+      right: -SPACE.xxs,
+      bottom: -SPACE.xxs,
+      width: SIZE.icon,
+      height: SIZE.icon,
+      borderRadius: RADIUS.pill,
       backgroundColor: t.surfaceAlt,
       borderWidth: 2,
       borderColor: t.surface,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    chatContent: { flex: 1, justifyContent: 'center' },
+    topLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: SPACE.xxs },
+    nameWithBadgeRow: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: SPACE.sm },
+    contactName: { ...type.callout, color: t.text, flexShrink: 1 },
+    timeText: { ...TYPE.caption, color: t.muted },
+    timeTextUnread: { ...FW.heavy, color: t.dark ? t.brand : t.text },
+    bottomLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    lastMessage: { ...type.subhead, color: t.muted, flex: 1, marginRight: SPACE.sm },
+    lastMessageUnread: { ...FW.semibold, color: t.text },
+    lastMessageTyping: { ...FW.semibold, color: t.success, fontStyle: 'italic' },
     unreadBadge: {
       backgroundColor: t.brand,
-      borderRadius: 11,
-      paddingHorizontal: 7,
-      minWidth: 22,
-      height: 22,
+      borderRadius: RADIUS.pill,
+      paddingHorizontal: SPACE.xs + SPACE.xxs,
+      minWidth: SIZE.badge,
+      height: SIZE.badge,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    unreadText: { color: t.brandText, fontSize: 11.5, fontWeight: '800' },
-    separator: { height: 1, backgroundColor: t.divider, marginLeft: 82 },
-    skelLine: { borderRadius: 7, backgroundColor: t.border },
+    unreadText: { ...TYPE.micro, ...FW.heavy, color: t.brandText },
+    // starts under the names, not the avatars
+    separator: { height: 1, backgroundColor: t.divider, marginLeft: SPACE.lg + SIZE.avatarLg + SPACE.md },
 
-    /* Empty */
-    emptyContainer: { alignItems: 'center', paddingHorizontal: 36, paddingTop: 48 },
-    emptyIconCircle: {
-      width: 76,
-      height: 76,
-      borderRadius: 38,
-      backgroundColor: t.brandSoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginBottom: 16,
+    /* Loading placeholders */
+    skelAvatar: {
+      width: SIZE.avatarLg,
+      height: SIZE.avatarLg,
+      borderRadius: RADIUS.pill,
+      backgroundColor: t.border,
+      marginRight: SPACE.md,
     },
-    emptyTitle: { fontSize: 20, fontWeight: '800', color: t.text, marginBottom: 8 },
-    emptySubtitle: { fontSize: 14, color: t.muted, textAlign: 'center', lineHeight: 20, marginBottom: 20 },
-    startChatBtn: {
+    skelLine: { borderRadius: RADIUS.sm, backgroundColor: t.border },
+    skelName: { height: SPACE.md + SPACE.xxs },
+    skelPreview: { height: SPACE.md, marginTop: SPACE.sm },
+
+    /* Archived */
+    archivedRow: { flexDirection: 'row', alignItems: 'center', minHeight: SIZE.hit + SPACE.md, paddingHorizontal: SPACE.lg },
+    archivedIcon: { width: SIZE.avatarLg, alignItems: 'center', marginRight: SPACE.md },
+    archivedLabel: { ...type.callout, flex: 1, color: t.text },
+    archivedCount: { ...TYPE.footnote, ...FW.bold, color: t.muted },
+    archivedNote: {
+      ...TYPE.footnote,
+      textAlign: 'center',
+      color: t.muted,
+      paddingVertical: SPACE.md,
+      paddingHorizontal: SPACE.xl,
+    },
+
+    /* Undo snackbar */
+    snack: {
+      position: 'absolute',
+      left: SPACE.lg,
+      right: SPACE.lg,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: t.brand,
-      paddingHorizontal: 22,
-      paddingVertical: 13,
-      borderRadius: 24,
-      elevation: 3,
+      minHeight: SIZE.input,
+      paddingLeft: SPACE.lg,
+      paddingRight: SPACE.xs,
+      borderRadius: RADIUS.md,
+      backgroundColor: t.inverseSurface,
+      ...SHADOW.lg(t),
     },
-    startChatBtnText: { color: t.brandText, fontWeight: '800', fontSize: 14.5 },
+    snackText: { ...TYPE.subhead, flex: 1, color: t.inverseText, paddingVertical: SPACE.md },
+    snackUndo: { minHeight: SIZE.hit, paddingHorizontal: SPACE.md, justifyContent: 'center' },
+    snackUndoText: { ...TYPE.subhead, ...FW.heavy, color: t.brand },
 
     /* FAB */
-    fabWrap: { position: 'absolute', right: 20 },
+    fabWrap: { position: 'absolute', right: SPACE.lg },
     fab: {
-      width: 58,
-      height: 58,
-      borderRadius: 29,
+      width: SIZE.fab,
+      height: SIZE.fab,
+      borderRadius: RADIUS.pill,
       backgroundColor: t.brand,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: t.dark ? '#000000' : '#B07A00',
-      shadowOffset: { width: 0, height: 6 },
-      shadowOpacity: t.dark ? 0.4 : 0.3,
-      shadowRadius: 12,
-      elevation: 8,
+      ...SHADOW.lg(t),
     },
 
     /* Peek card */
-    peekWrap: { flex: 1, backgroundColor: t.overlay, alignItems: 'center', justifyContent: 'center', padding: 28 },
+    peekWrap: { flex: 1, backgroundColor: t.overlay, alignItems: 'center', justifyContent: 'center', padding: SPACE.xl },
     peekCard: {
       width: '100%',
       maxWidth: 340,
       backgroundColor: t.elevated,
-      borderRadius: 28,
+      borderRadius: RADIUS.xxl,
       alignItems: 'center',
-      paddingHorizontal: 24,
-      paddingTop: 28,
-      paddingBottom: 22,
+      paddingHorizontal: SPACE.xl,
+      paddingTop: SPACE.xl,
+      paddingBottom: SPACE.lg,
     },
-    peekAvatarWrap: { marginBottom: 14 },
-    peekOnline: { width: 20, height: 20, borderRadius: 10, bottom: 2, right: 2, borderWidth: 3, borderColor: t.elevated },
-    peekName: { fontSize: 21, fontWeight: '800', color: t.text },
-    peekPhone: { fontSize: 14, color: t.muted, marginTop: 3, fontWeight: '500' },
-    peekStatus: { fontSize: 13.5, color: t.muted, marginTop: 6, fontWeight: '600' },
+    peekAvatarWrap: { marginBottom: SPACE.md },
+    peekOnline: {
+      width: SIZE.icon,
+      height: SIZE.icon,
+      bottom: SPACE.xxs,
+      right: SPACE.xxs,
+      borderWidth: 3,
+      borderColor: t.elevated,
+    },
+    peekName: { ...TYPE.title, color: t.text },
+    peekPhone: { ...TYPE.subhead, ...FW.semibold, color: t.muted, marginTop: SPACE.xxs },
+    peekStatus: { ...TYPE.footnote, ...FW.semibold, color: t.muted, marginTop: SPACE.xs },
     peekStatusOnline: { color: t.success },
-    peekQuote: { fontSize: 14, color: t.textSecondary, textAlign: 'center', lineHeight: 20, marginTop: 14 },
+    peekQuote: { ...TYPE.subhead, color: t.textSecondary, textAlign: 'center', marginTop: SPACE.md },
     peekPrimary: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       alignSelf: 'stretch',
       backgroundColor: t.brand,
-      height: 50,
-      borderRadius: 16,
-      marginTop: 22,
+      height: SIZE.button,
+      borderRadius: RADIUS.lg,
+      marginTop: SPACE.xl,
     },
-    peekPrimaryText: { fontSize: 15.5, fontWeight: '800', color: t.brandText },
-    peekSecondary: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 12, marginTop: 4 },
-    peekSecondaryText: { fontSize: 14.5, fontWeight: '700', color: t.muted },
+    peekPrimaryIcon: { marginRight: SPACE.sm },
+    peekPrimaryText: { ...TYPE.body, ...FW.heavy, color: t.brandText },
+    peekSecondary: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', minHeight: SIZE.hit, marginTop: SPACE.xs },
+    peekSecondaryText: { ...TYPE.subhead, ...FW.bold, color: t.muted },
 
     /* Overflow menu (lighter dim than full modals) */
-    menuOverlay: { flex: 1, backgroundColor: t.dark ? 'rgba(0,0,0,0.35)' : 'rgba(15,17,21,0.18)' },
+    menuOverlay: { flex: 1, backgroundColor: t.menuScrim },
     menuCard: {
       position: 'absolute',
-      right: 16,
+      right: SPACE.lg,
       width: 190,
       backgroundColor: t.elevated,
-      borderRadius: 16,
-      paddingVertical: 6,
-      elevation: 10,
-      shadowColor: t.shadow,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.18,
-      shadowRadius: 10,
+      borderRadius: RADIUS.lg,
+      paddingVertical: SPACE.xs,
+      ...SHADOW.lg(t),
     },
-    menuItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, paddingHorizontal: 16 },
-    menuIcon: { marginRight: 12 },
-    menuText: { fontSize: 14.5, color: t.text, fontWeight: '600' },
+    menuItem: { flexDirection: 'row', alignItems: 'center', minHeight: SIZE.hit, paddingHorizontal: SPACE.lg },
+    menuIcon: { marginRight: SPACE.md },
+    menuText: { ...TYPE.body, ...FW.semibold, color: t.text },
     menuTextDanger: { color: t.danger },
-    menuDivider: { height: 1, backgroundColor: t.divider, marginVertical: 4 },
+    menuDivider: { height: 1, backgroundColor: t.divider, marginVertical: SPACE.xs },
   });
 };

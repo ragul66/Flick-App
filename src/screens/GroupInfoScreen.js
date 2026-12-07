@@ -41,6 +41,8 @@ import { localStorageService } from '../services/localStorage';
 import { appAlert } from '../services/dialog';
 import ReportSheet from '../components/ReportSheet';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 const MAX_NAME = 60;
 const personName = p =>
@@ -666,12 +668,7 @@ const makeStyles = t =>
       paddingVertical: 12,
     },
     headerBtn: { padding: 8, marginRight: 6 },
-    headerTitle: {
-      flex: 1,
-      fontSize: 18,
-      fontWeight: '800',
-      color: t.headerText,
-    },
+    headerTitle: { ...TYPE.title, flex: 1, color: t.headerText },
 
     hero: {
       alignItems: 'center',
@@ -687,7 +684,7 @@ const makeStyles = t =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    bigIconText: { fontSize: 40, fontWeight: '800', color: '#FFFFFF' },
+    bigIconText: { fontSize: 40, fontFamily: FONTS.heavy, color: '#FFFFFF' },
     nameRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -696,15 +693,15 @@ const makeStyles = t =>
     },
     groupName: {
       fontSize: 22,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       color: t.text,
       textAlign: 'center',
       flexShrink: 1,
     },
     editBtn: { padding: 6, marginLeft: 4 },
-    groupSub: { fontSize: 14, color: t.muted, marginTop: 4 },
+    groupSub: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginTop: 4 },
     description: {
-      fontSize: 14,
+      fontSize: 14, fontFamily: FONTS.regular,
       color: t.textSecondary,
       marginTop: 10,
       textAlign: 'center',
@@ -718,7 +715,7 @@ const makeStyles = t =>
     },
     sectionTitle: {
       fontSize: 13,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       color: t.muted,
       paddingHorizontal: 18,
       paddingTop: 10,
@@ -732,8 +729,8 @@ const makeStyles = t =>
     },
     rowPressed: { backgroundColor: t.surfaceAlt },
     errorBox: { alignItems: 'center', paddingHorizontal: 24, paddingVertical: 18 },
-    errorTitle: { fontSize: 15, fontWeight: '800', color: t.text },
-    errorText: { fontSize: 13, color: t.muted, marginTop: 4, textAlign: 'center' },
+    errorTitle: { fontSize: 15, fontFamily: FONTS.heavy, color: t.text },
+    errorText: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 4, textAlign: 'center' },
     retryBtn: {
       marginTop: 12,
       backgroundColor: t.brand,
@@ -742,7 +739,7 @@ const makeStyles = t =>
       paddingHorizontal: 26,
       justifyContent: 'center',
     },
-    retryBtnText: { color: t.brandText, fontWeight: '800', fontSize: 15 },
+    retryBtnText: { color: t.brandText, fontFamily: FONTS.heavy, fontSize: 15 },
     rowIcon: {
       width: 44,
       height: 44,
@@ -752,13 +749,13 @@ const makeStyles = t =>
     },
     rowAction: {
       fontSize: 16,
-      fontWeight: '700',
+      fontFamily: FONTS.bold,
       color: t.text,
       marginLeft: 14,
     },
     rowText: { flex: 1, marginLeft: 14 },
-    memberName: { fontSize: 16, fontWeight: '700', color: t.text },
-    memberSub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    memberName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    memberSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
     adminBadge: {
       backgroundColor: t.successSoft,
       paddingHorizontal: 8,
@@ -766,7 +763,7 @@ const makeStyles = t =>
       borderRadius: 8,
       marginLeft: 8,
     },
-    adminBadgeText: { fontSize: 11.5, fontWeight: '800', color: t.success },
+    adminBadgeText: { fontSize: 11.5, fontFamily: FONTS.heavy, color: t.success },
 
     backdrop: {
       flex: 1,
@@ -792,7 +789,7 @@ const makeStyles = t =>
     pickerCard: { paddingHorizontal: 12 },
     cardTitle: {
       fontSize: 18,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       color: t.text,
       marginBottom: 12,
       paddingHorizontal: 8,
@@ -804,15 +801,15 @@ const makeStyles = t =>
       borderBottomColor: t.brand,
       paddingBottom: 2,
     },
-    nameInput: { flex: 1, fontSize: 17, color: t.text, paddingVertical: 6 },
-    counter: { fontSize: 12, color: t.muted, marginLeft: 8 },
+    nameInput: { flex: 1, fontSize: 17, fontFamily: FONTS.regular, color: t.text, paddingVertical: 6 },
+    counter: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginLeft: 8 },
     cardButtons: {
       flexDirection: 'row',
       justifyContent: 'flex-end',
       marginTop: 10,
     },
     cardBtn: { paddingHorizontal: 14, paddingVertical: 12 },
-    cardBtnText: { fontSize: 15, fontWeight: '700', color: t.muted },
+    cardBtnText: { fontSize: 15, fontFamily: FONTS.bold, color: t.muted },
     cardBtnPrimary: { color: t.brandStrong },
 
     pickerSearch: {
@@ -828,11 +825,11 @@ const makeStyles = t =>
     pickerSearchInput: {
       flex: 1,
       color: t.text,
-      fontSize: 14.5,
+      fontSize: 14.5, fontFamily: FONTS.regular,
       paddingVertical: 0,
     },
     pickerEmpty: {
-      fontSize: 13.5,
+      fontSize: 13.5, fontFamily: FONTS.regular,
       color: t.muted,
       textAlign: 'center',
       paddingVertical: 24,
@@ -847,7 +844,7 @@ const makeStyles = t =>
     pickName: {
       flex: 1,
       fontSize: 15,
-      fontWeight: '600',
+      fontFamily: FONTS.semibold,
       color: t.text,
       marginLeft: 12,
     },

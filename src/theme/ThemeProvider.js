@@ -10,6 +10,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { Appearance } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { BRAND, DARK, LIGHT, scaledType } from './theme';
+
 const PREFS_KEY = '@flick_settings_v1';
 
 export const DEFAULT_PREFS = {
@@ -29,173 +31,8 @@ export const DEFAULT_PREFS = {
 
 const FONT_SCALE = { small: 0.9, medium: 1, large: 1.15 };
 
-/** Flick rose (Flick for lovers). */
-export const BRAND = '#E11D48';
-
-/*
- * Token guide (Flick for lovers: "Blush" light theme, "Midnight love" dark theme)
- *   brand / brandText      rose fills (FAB, send button, badges) and the ink drawn on them
- *   brandSoft / brandPale  blush-tinted chips and tiles
- *   brandStrong            rose used as text or an icon on a plain background (readable)
- *   hero*                  the Chats home header: soft blush with a rose glow (light mode)
- *   header*                every other screen's top bar: white (light) / deep plum (dark)
- *   headerGlow*            the soft light spots drawn on the hero header (see GlassBackdrop)
- *   glass / glassStrong    soft panels on the header (search bar, round buttons), and their edge
- *   ink / inkText          the strongest fill (rarely used), and the text on it
- *   selected*              a chosen chip / segment: rose with white text
- *   inverse*               a small contrasting pill (toasts) and the chat vault
- *   tabBar*                the floating tab bar: white with a blush pill for the open tab
- */
-
-/* Light ("Blush"): blush backgrounds, white cards and headers, rose accents, plum text. */
-export const LIGHT = {
-  dark: false,
-  brand: BRAND,
-  brandText: '#FFFFFF',
-  brandSoft: '#FFE4EA',
-  brandPale: '#FFF1F4',
-  brandStrong: '#BE123C',
-
-  hero: '#FFE4EA',
-  heroText: '#2D1B2E',
-  heroMuted: '#6E5468',
-  heroField: 'rgba(255,255,255,0.75)',
-  heroBorder: 'rgba(255,255,255,0.95)',
-  heroGlowA: '#FFFFFF', // soft light, top left
-  heroGlowB: '#FDA4AF', // rose glow, right
-  heroBar: 'dark-content',
-
-  header: '#FFFFFF',
-  headerText: '#2D1B2E',
-  headerMuted: '#6E5468',
-  headerField: '#FFF1F4',
-  headerBorder: '#F7DCE3',
-  headerGlowA: '#FDA4AF',
-  headerGlowB: '#E11D48',
-
-  glass: 'rgba(225,29,72,0.07)',
-  glassStrong: 'rgba(225,29,72,0.12)',
-  glassBorder: 'rgba(225,29,72,0.14)',
-
-  canvas: '#FFF5F7', // grouped screen background (Settings-style)
-  surface: '#FFFFFF', // cards, rows, plain screen backgrounds
-  surfaceAlt: '#FFF0F3', // inputs, chips, soft fills on a surface
-  elevated: '#FFFFFF', // sheets, modals, menus
-  border: '#F4D6DE',
-  divider: '#FBE8ED',
-
-  text: '#2D1B2E',
-  textSecondary: '#4A3348',
-  muted: '#6E5468',
-  placeholder: '#9C8296',
-
-  ink: '#2D1B2E',
-  inkText: '#FFFFFF',
-  selected: BRAND,
-  selectedText: '#FFFFFF',
-  inverseSurface: '#2D1B2E',
-  inverseField: '#3E2A3F',
-  inverseText: '#FFFFFF',
-  inverseMuted: '#C9B3C4',
-
-  tabBar: 'rgba(255,255,255,0.94)',
-  tabBarBorder: 'rgba(255,255,255,0.96)',
-  tabInactive: '#7D6478',
-
-  bubbleMe: '#FFD6E0',
-  bubbleMeText: '#2D1B2E',
-  bubbleThem: '#FFFFFF',
-  bubbleThemText: '#2D1B2E',
-  chatBg: '#FFF5F7', // default ("Classic") chat wallpaper
-
-  danger: '#D92D20',
-  dangerSoft: '#FEF0EE',
-  success: '#10B981',
-  successSoft: '#E8FAF3',
-  info: '#3B82F6',
-  infoSoft: '#EEF4FF',
-  online: '#22C55E',
-
-  track: '#EBD5DD',
-  overlay: 'rgba(45,27,46,0.45)',
-  shadow: '#7A1030',
-  statusBar: 'dark-content', // over the white headers
-};
-
-/* Dark ("Midnight love"): deep plum-navy with soft rose; rose marks what's selected. */
-export const DARK = {
-  dark: true,
-  brand: '#FB7185',
-  brandText: '#2A0B1A',
-  brandSoft: '#4A1D3A',
-  brandPale: '#2A1A3A',
-  brandStrong: '#FDA4AF',
-
-  hero: '#1F1638',
-  heroText: '#F7EAF2',
-  heroMuted: '#B9A6C9',
-  heroField: 'rgba(255,255,255,0.07)',
-  heroBorder: 'rgba(255,255,255,0.1)',
-  heroGlowA: '#FB7185',
-  heroGlowB: '#7C5CFF',
-  heroBar: 'light-content',
-
-  header: '#1F1638',
-  headerText: '#F7EAF2',
-  headerMuted: '#B9A6C9',
-  headerField: 'rgba(255,255,255,0.07)',
-  headerBorder: 'rgba(255,255,255,0.1)',
-  headerGlowA: '#FB7185',
-  headerGlowB: '#7C5CFF',
-
-  glass: 'rgba(255,255,255,0.06)',
-  glassStrong: 'rgba(36,26,64,0.9)',
-  glassBorder: 'rgba(255,255,255,0.1)',
-
-  canvas: '#160F2B',
-  surface: '#1F1638',
-  surfaceAlt: '#2A1F4D',
-  elevated: '#241A40',
-  border: '#3A2F5E',
-  divider: '#2A1F4D',
-
-  text: '#F7EAF2',
-  textSecondary: '#E2D3E6',
-  muted: '#B9A6C9',
-  placeholder: '#8E7EA3',
-
-  ink: '#F7EAF2',
-  inkText: '#160F2B',
-  selected: '#FB7185',
-  selectedText: '#2A0B1A',
-  inverseSurface: '#2F2450',
-  inverseField: '#3A2F5E',
-  inverseText: '#F7EAF2',
-  inverseMuted: '#B9A6C9',
-
-  tabBar: 'rgba(31,22,56,0.95)',
-  tabBarBorder: 'rgba(255,255,255,0.08)',
-  tabInactive: '#A595B8',
-
-  bubbleMe: '#5B2350',
-  bubbleMeText: '#FFF1F6',
-  bubbleThem: '#241A40',
-  bubbleThemText: '#F7EAF2',
-  chatBg: '#160F2B',
-
-  danger: '#F87171',
-  dangerSoft: '#3A1E2E',
-  success: '#34D399',
-  successSoft: '#173A2F',
-  info: '#93C5FD',
-  infoSoft: '#1E2A4A',
-  online: '#34D399',
-
-  track: '#3D3260',
-  overlay: 'rgba(0,0,0,0.6)',
-  shadow: '#000000',
-  statusBar: 'light-content',
-};
+// Colours and the other tokens live in theme.ts; re-exported here for existing imports
+export { BRAND, LIGHT, DARK } from './theme';
 
 const parseHex = (hex) => {
   const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -310,11 +147,14 @@ export function PreferencesProvider({ children }) {
 
   const theme = useMemo(() => {
     const scale = FONT_SCALE[prefs.textSize] || 1;
+    // Scaled font size for user-facing text that should follow "Text size"
+    const fs = (size) => Math.round(size * scale * 10) / 10;
     return {
       ...(isDark ? DARK : LIGHT),
       scale,
-      // Scaled font size for user-facing text that should follow "Text size"
-      fs: (size) => Math.round(size * scale * 10) / 10,
+      fs,
+      // The type scale (theme.ts TYPE) at the user's text size: messages, names, previews
+      type: scaledType(fs),
     };
   }, [isDark, prefs.textSize]);
 
@@ -328,7 +168,7 @@ export function PreferencesProvider({ children }) {
 
 const FALLBACK = {
   prefs: DEFAULT_PREFS,
-  theme: { ...LIGHT, scale: 1, fs: (s) => s },
+  theme: { ...LIGHT, scale: 1, fs: (s) => s, type: scaledType((s) => s) },
   isDark: false,
   ready: true,
   updatePref: () => {},

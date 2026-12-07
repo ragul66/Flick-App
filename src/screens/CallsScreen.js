@@ -37,6 +37,9 @@ import {
   requestContactsPermission,
   syncContactsWithFlick,
 } from '../services/contactSync';
+import { FONTS } from '../theme/fonts';
+import { RADIUS, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
+import EmptyState from '../components/EmptyState';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -166,7 +169,7 @@ function Avatar({ person, size = 50 }) {
       {uri ? (
         <Image source={{ uri }} style={{ width: size, height: size }} />
       ) : (
-        <Text style={{ color: tint.fg, fontWeight: '800', fontSize: size * 0.34 }}>
+        <Text style={{ color: tint.fg, fontFamily: FONTS.heavy, fontSize: size * 0.34 }}>
           {initials}
         </Text>
       )}
@@ -528,29 +531,20 @@ export default function CallsScreen({ navigation }) {
   const renderEmpty = () => {
     if (callLogs.length === 0) {
       return (
-        <View style={styles.emptyContainer}>
-          <View style={styles.emptyIconCircle}>
-            <CustomIcon name="phone-call" size={46} color={theme.brand} />
-          </View>
-          <Text style={styles.emptyTitle}>Make calls on Flick</Text>
-          <Text style={styles.emptySubtitle}>
-            Call your contacts on Flick, and anyone who has messaged or called you. Tap the call button to pick
-            someone.
-          </Text>
+        <EmptyState
+          icon="phone-call"
+          title="Make calls on Flick"
+          text="Call your contacts on Flick, and anyone who has messaged or called you."
+          actionLabel="Start a call"
+          actionIcon="phone"
+          onAction={openNewCall}
+        >
           <Text style={styles.emptySecurityNote}>🔒 Encrypted voice and video calls</Text>
-          <TouchableOpacity style={styles.startCallButton} onPress={openNewCall} activeOpacity={0.8}>
-            <CustomIcon name="phone" size={18} color={theme.brandText} style={{ marginRight: 8 }} />
-            <Text style={styles.startCallButtonText}>Start a call</Text>
-          </TouchableOpacity>
-        </View>
+        </EmptyState>
       );
     }
     return (
-      <View style={styles.noMatch}>
-        <CustomIcon name="search" size={28} color={theme.placeholder} />
-        <Text style={styles.noMatchTitle}>No calls found</Text>
-        <Text style={styles.noMatchSub}>Try a different filter or search.</Text>
-      </View>
+      <EmptyState icon="search" title="No calls found" text="Try a different filter or search." compact />
     );
   };
 
@@ -663,18 +657,20 @@ export default function CallsScreen({ navigation }) {
         )}
       </KeyboardAvoider>
 
-      {/* ------------ floating call button ------------ */}
-      <Animated.View style={[styles.fabWrap, { bottom: tabBarClearance(insets) + FAB_GAP, transform: [{ scale: fabScale }] }]}>
-        <TouchableOpacity
-          style={styles.fab}
-          activeOpacity={0.85}
-          onPress={openNewCall}
-          accessibilityRole="button"
-          accessibilityLabel="New call"
-        >
-          <CustomIcon name="phone-call" size={24} color={theme.brandText} />
-        </TouchableOpacity>
-      </Animated.View>
+      {/* ------------ floating call button (not while the empty state shows "Start a call") ------------ */}
+      {callLogs.length > 0 && (
+        <Animated.View style={[styles.fabWrap, { bottom: tabBarClearance(insets) + FAB_GAP, transform: [{ scale: fabScale }] }]}>
+          <TouchableOpacity
+            style={styles.fab}
+            activeOpacity={0.85}
+            onPress={openNewCall}
+            accessibilityRole="button"
+            accessibilityLabel="New call"
+          >
+            <CustomIcon name="phone-call" size={SIZE.iconLg} color={theme.brandText} />
+          </TouchableOpacity>
+        </Animated.View>
+      )}
 
       {/* ------------ call info sheet ------------ */}
       <Modal visible={!!selectedCall} transparent animationType="slide" onRequestClose={() => setSelectedCall(null)}>
@@ -857,14 +853,14 @@ const makeStyles = (t) => StyleSheet.create({
 
   /* header */
   header: {
-    height: 60,
-    paddingHorizontal: 18,
+    height: SIZE.header,
+    paddingHorizontal: SPACE.lg,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     backgroundColor: 'transparent', // the glowing GlassBackdrop shows through
   },
-  headerTitle: { fontSize: 26, fontWeight: '800', color: t.headerText },
+  headerTitle: { ...TYPE.largeTitle, color: t.headerText },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { padding: 8, marginLeft: 8, borderRadius: 20, backgroundColor: t.glass, borderWidth: 1, borderColor: t.glassBorder },
   searchBar: {
@@ -878,7 +874,7 @@ const makeStyles = (t) => StyleSheet.create({
     borderWidth: 1,
     borderColor: t.headerBorder,
   },
-  searchBarInput: { flex: 1, color: t.headerText, fontSize: 15, paddingVertical: 0 },
+  searchBarInput: { flex: 1, color: t.headerText, fontSize: 15, fontFamily: FONTS.regular, paddingVertical: 0 },
 
   /* chips */
   chipsRow: {
@@ -900,8 +896,8 @@ const makeStyles = (t) => StyleSheet.create({
     marginRight: 8,
   },
   chipActive: { backgroundColor: t.selected, borderColor: t.selected },
-  chipText: { color: t.headerText, fontSize: 13, fontWeight: '600' },
-  chipTextActive: { color: t.selectedText, fontWeight: '700' },
+  chipText: { color: t.headerText, fontSize: 13, fontFamily: FONTS.semibold },
+  chipTextActive: { color: t.selectedText, fontFamily: FONTS.bold },
   chipBadge: {
     minWidth: 18,
     height: 18,
@@ -912,7 +908,7 @@ const makeStyles = (t) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '800' },
+  chipBadgeText: { color: '#FFFFFF', fontSize: 11, fontFamily: FONTS.heavy },
 
   /* list */
   listContainer: {
@@ -924,7 +920,7 @@ const makeStyles = (t) => StyleSheet.create({
   },
   listSectionTitle: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
     color: t.muted,
     paddingHorizontal: 20,
     paddingTop: 14,
@@ -932,7 +928,7 @@ const makeStyles = (t) => StyleSheet.create({
   },
   quickWrap: { paddingBottom: 8 },
   quickItem: { width: 70, alignItems: 'center', marginRight: 6, paddingTop: 4 },
-  quickName: { fontSize: 12, fontWeight: '600', color: t.text, marginTop: 6, maxWidth: 66 },
+  quickName: { fontSize: 12, fontFamily: FONTS.semibold, color: t.text, marginTop: 6, maxWidth: 66 },
 
   callRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
   callAvatarWrap: { marginRight: 14 },
@@ -945,9 +941,9 @@ const makeStyles = (t) => StyleSheet.create({
   },
   callBodyDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border },
   callTextWrap: { flex: 1, paddingRight: 8 },
-  contactName: { fontSize: 16, fontWeight: '700', color: t.text, marginBottom: 4 },
+  contactName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text, marginBottom: 4 },
   callMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  callTimeText: { fontSize: 13, color: t.muted, flexShrink: 1 },
+  callTimeText: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, flexShrink: 1 },
   callActionBtn: {
     width: 40,
     height: 40,
@@ -958,57 +954,22 @@ const makeStyles = (t) => StyleSheet.create({
   },
 
   /* empty states */
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 36,
-    paddingBottom: 60,
-  },
-  emptyIconCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: `${t.brand}1F`,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-    borderWidth: 2,
-    borderColor: `${t.brand}4D`,
-  },
-  emptyTitle: { fontSize: 20, fontWeight: '800', color: t.text, marginBottom: 10, textAlign: 'center' },
-  emptySubtitle: { fontSize: 14, color: t.muted, textAlign: 'center', lineHeight: 21, marginBottom: 16 },
-  emptySecurityNote: { fontSize: 12, fontWeight: '600', color: t.success, marginBottom: 24 },
-  startCallButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: t.brand,
-    paddingHorizontal: 24,
-    height: 48,
-    borderRadius: 24,
-  },
-  startCallButtonText: { fontSize: 15, fontWeight: '700', color: t.brandText },
-  noMatch: { alignItems: 'center', paddingTop: 60, paddingHorizontal: 30 },
-  noMatchTitle: { fontSize: 16, fontWeight: '700', color: t.text, marginTop: 12 },
-  noMatchSub: { fontSize: 13, color: t.muted, marginTop: 4, textAlign: 'center' },
+  emptySecurityNote: { ...TYPE.caption, color: t.success, marginTop: SPACE.md },
+  noMatch: { alignItems: 'center', paddingTop: SPACE.xxl * 2, paddingHorizontal: SPACE.xl },
+  noMatchTitle: { fontSize: 16, fontFamily: FONTS.bold, color: t.text, marginTop: 12 },
+  noMatchSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 4, textAlign: 'center' },
 
   /* FAB */
-  fabWrap: {
-    position: 'absolute',
-    right: 20,
-    shadowColor: t.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 7,
-  },
+  // the same floating button as Chats
+  fabWrap: { position: 'absolute', right: SPACE.lg },
   fab: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
+    width: SIZE.fab,
+    height: SIZE.fab,
+    borderRadius: RADIUS.pill,
     backgroundColor: t.brand,
     justifyContent: 'center',
     alignItems: 'center',
+    ...SHADOW.lg(t),
   },
 
   /* sheets */
@@ -1024,7 +985,7 @@ const makeStyles = (t) => StyleSheet.create({
   pickerSheet: { height: '82%' },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 14 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  modalTitle: { fontSize: 20, fontWeight: '800', color: t.text },
+  modalTitle: { fontSize: 20, fontFamily: FONTS.heavy, color: t.text },
   modalCloseBtn: { padding: 6 },
 
 
@@ -1037,12 +998,12 @@ const makeStyles = (t) => StyleSheet.create({
     height: 44,
     marginBottom: 8,
   },
-  searchInput: { flex: 1, fontSize: 15, color: t.text, paddingVertical: 0 },
+  searchInput: { flex: 1, fontSize: 15, fontFamily: FONTS.regular, color: t.text, paddingVertical: 0 },
 
   contactRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   contactInfo: { flex: 1, paddingRight: 8 },
-  contactInfoName: { fontSize: 16, fontWeight: '700', color: t.text },
-  contactInfoPhone: { fontSize: 13, color: t.muted, marginTop: 2 },
+  contactInfoName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+  contactInfoPhone: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
   allowIcon: {
     width: 46,
     height: 46,
@@ -1062,8 +1023,8 @@ const makeStyles = (t) => StyleSheet.create({
 
   /* call info */
   detailProfile: { alignItems: 'center', marginBottom: 18 },
-  detailName: { fontSize: 22, fontWeight: '800', color: t.text, marginTop: 12, maxWidth: '90%' },
-  detailPhone: { fontSize: 14, color: t.muted, marginTop: 4 },
+  detailName: { fontSize: 22, fontFamily: FONTS.heavy, color: t.text, marginTop: 12, maxWidth: '90%' },
+  detailPhone: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginTop: 4 },
   detailActions: { flexDirection: 'row', marginBottom: 18 },
   detailCallBtn: {
     flex: 1,
@@ -1075,7 +1036,7 @@ const makeStyles = (t) => StyleSheet.create({
     height: 50,
     marginRight: 12,
   },
-  detailCallBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
+  detailCallBtnText: { color: '#FFFFFF', fontSize: 15, fontFamily: FONTS.bold },
   detailVideoBtn: { marginLeft: 8 },
   detailMsgBtn: {
     flex: 1,
@@ -1086,7 +1047,7 @@ const makeStyles = (t) => StyleSheet.create({
     borderRadius: 16,
     height: 50,
   },
-  detailMsgBtnText: { color: t.text, fontSize: 15, fontWeight: '700' },
+  detailMsgBtnText: { color: t.text, fontSize: 15, fontFamily: FONTS.bold },
 
   timelineCard: { backgroundColor: t.surfaceAlt, borderRadius: 18, padding: 14, borderWidth: 1, borderColor: t.divider },
   timelineItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
@@ -1098,8 +1059,8 @@ const makeStyles = (t) => StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  timelineLabel: { fontSize: 12, color: t.muted, fontWeight: '500' },
-  timelineValue: { fontSize: 14, color: t.text, fontWeight: '700', marginTop: 2 },
-  timelineExtra: { fontSize: 12, color: t.placeholder, fontWeight: '600' },
+  timelineLabel: { fontSize: 12, color: t.muted, fontFamily: FONTS.semibold },
+  timelineValue: { fontSize: 14, color: t.text, fontFamily: FONTS.bold, marginTop: 2 },
+  timelineExtra: { fontSize: 12, color: t.placeholder, fontFamily: FONTS.semibold },
   timelineDivider: { height: StyleSheet.hairlineWidth, backgroundColor: t.border, marginVertical: 4, marginLeft: 46 },
 });

@@ -11,9 +11,9 @@ import { localStorageService } from './localStorage';
 import { resetBackupOnSignOut } from './backup';
 import { serverDate } from './time';
 
-// Unified Cloud Backend on Railway (https://pocket-backend-production-0fa43272.up.railway.app)
-export const BASE_URL = 'https://pocket-backend-production-0fa43272.up.railway.app';
-export const WS_BASE_URL = 'wss://pocket-backend-production-0fa43272.up.railway.app';
+// Unified Cloud Backend on Railway (https://pocket-backend-production-e8ee10fd.up.railway.app)
+export const BASE_URL = 'https://pocket-backend-production-e8ee10fd.up.railway.app';
+export const WS_BASE_URL = 'wss://pocket-backend-production-e8ee10fd.up.railway.app';
 
 const TOKEN_KEY = '@pocket_auth_token';
 const PROFILE_KEY = '@pocket_user_profile';

@@ -3,8 +3,10 @@
  * avatars, and the typing / system-event wording.
  */
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
-import { avatarTint, useTheme } from '../theme/ThemeProvider';
+import { StyleSheet, Text, View } from 'react-native';
+import { useTheme } from '../theme/ThemeProvider';
+import Avatar, { initialsOf } from './Avatar';
+import { FONTS } from '../theme/fonts';
 
 export const isGroupChat = chat =>
   !!chat &&
@@ -43,19 +45,8 @@ export const memberColor = id => {
   return NAME_COLORS[h % NAME_COLORS.length];
 };
 
-/** "Office Team" -> "OT", "family" -> "F" */
-export const initialsOf = name => {
-  const parts = String(name || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!parts.length) return '?';
-  return parts
-    .slice(0, 2)
-    .map(p => p[0])
-    .join('')
-    .toUpperCase();
-};
+/** "Office Team" -> "OT", "family" -> "F" (the shared Avatar's helper) */
+export { initialsOf };
 
 const firstName = name =>
   String(name || 'Someone')
@@ -112,34 +103,7 @@ export const systemEventText = (metadata, fallback, myId) => {
 /** Round avatar for a person or group: photo, else initials on their colour. */
 export function MiniAvatar({ name, color, url, size = 28, ring, style }) {
   const theme = useTheme();
-  const tint = avatarTint(color || theme.info, theme.dark);
-  const box = {
-    width: size,
-    height: size,
-    borderRadius: size / 2,
-    backgroundColor: tint.bg,
-  };
-  return (
-    <View
-      style={[
-        styles.avatar,
-        box,
-        ring && { borderWidth: 2, borderColor: ring },
-        style,
-      ]}
-    >
-      {url ? (
-        <Image source={{ uri: url }} style={{ width: size, height: size }} />
-      ) : (
-        <Text
-          style={[styles.initials, { color: tint.fg, fontSize: Math.max(9, size * 0.38) }]}
-          numberOfLines={1}
-        >
-          {initialsOf(name)}
-        </Text>
-      )}
-    </View>
-  );
+  return <Avatar name={name} color={color || theme.info} url={url} size={size} ring={ring} style={style} />;
 }
 
 /** Overlapping avatars of everyone typing right now (up to 3, then "+N"). */
@@ -196,7 +160,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  initials: { color: '#FFFFFF', fontWeight: '800' },
   stack: { flexDirection: 'row', alignItems: 'center' },
-  extra: { fontWeight: '800' },
+  extra: { fontFamily: FONTS.heavy },
 });

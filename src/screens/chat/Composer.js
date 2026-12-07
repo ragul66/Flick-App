@@ -7,6 +7,7 @@ import { FadeIn } from '../../components/motion';
 import { SendMicButton } from './ChatControls';
 import { fmtDuration, stripMd } from './chatHelpers';
 import { MAX_VOICE_NOTE_SECONDS } from './useVoiceNotes';
+import { SPACE } from '../../theme/theme';
 
 /** The message being replied to, above the input, with an × to cancel. */
 export function ReplyBar({ replyingTo, onCancel, styles, theme }) {
@@ -14,13 +15,13 @@ export function ReplyBar({ replyingTo, onCancel, styles, theme }) {
   return (
     <FadeIn key={String(replyingTo.id || '')} offset={8} duration={200} style={styles.replyPreview}>
       <View style={styles.replyPreviewBar} />
-      <View style={{ flex: 1 }}>
+      <View style={styles.replyPreviewBody}>
         <Text style={styles.replyPreviewAuthor}>{replyingTo.sender}</Text>
         <Text style={styles.replyPreviewText} numberOfLines={1}>
           {stripMd(replyingTo.text)}
         </Text>
       </View>
-      <TouchableOpacity onPress={onCancel} style={{ padding: 6 }}>
+      <TouchableOpacity onPress={onCancel} style={styles.replyCancel} accessibilityRole="button" accessibilityLabel="Cancel reply">
         <CustomIcon name="x" size={18} color={theme.muted} />
       </TouchableOpacity>
     </FadeIn>
@@ -28,7 +29,8 @@ export function ReplyBar({ replyingTo, onCancel, styles, theme }) {
 }
 
 /**
- * The input bar. `canWrite` false: a note that you're no longer in the group. `blocked` (an object
+ * The input bar. `bottomInset`: its padding below (the safe area; the chat screen's
+ * KeyboardAvoider lets it slide behind the keyboard, so the bar never jumps on its own). `canWrite` false: a note that you're no longer in the group. `blocked` (an object
  * { name, onUnblock }): "You blocked …", tap to unblock. `recording.active`: the voice-note bar
  * (delete, timer, send) instead of the text input. `onOpenStickers`: the smiley that opens the
  * sticker tray.
@@ -38,7 +40,6 @@ export function Composer({
   theme,
   prefs,
   bottomInset,
-  keyboardOpen,
   canWrite,
   blocked,
   inputText,
@@ -54,7 +55,7 @@ export function Composer({
   if (blocked) {
     return (
       <TouchableOpacity
-        style={[styles.leftGroupBar, { paddingBottom: Math.max(bottomInset, 12) + 4 }]}
+        style={[styles.leftGroupBar, { paddingBottom: bottomInset + SPACE.md }]}
         onPress={blocked.onUnblock}
         activeOpacity={0.7}
         accessibilityRole="button"
@@ -68,7 +69,7 @@ export function Composer({
   }
   if (!canWrite) {
     return (
-      <View style={[styles.leftGroupBar, { paddingBottom: Math.max(bottomInset, 12) + 4 }]}>
+      <View style={[styles.leftGroupBar, { paddingBottom: bottomInset + SPACE.md }]}>
         <Text style={styles.leftGroupText}>
           You can’t send messages to this group because you’re no longer a member.
         </Text>
@@ -78,8 +79,13 @@ export function Composer({
   if (recording.active) {
     return (
       // Same as the message bar: keep clear of Android's 3-button bar / the iPhone home indicator
-      <View style={[styles.recordingBar, !keyboardOpen && { marginBottom: Math.max(bottomInset, 8) }]}>
-        <TouchableOpacity style={{ padding: 8 }} onPress={recording.onCancel}>
+      <View style={[styles.recordingBar, { marginBottom: bottomInset }]}>
+        <TouchableOpacity
+          style={styles.recordingCancel}
+          onPress={recording.onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="Delete voice message"
+        >
           <CustomIcon name="trash-2" size={22} color={theme.danger} />
         </TouchableOpacity>
         <View style={styles.recordingCenter}>
@@ -92,22 +98,35 @@ export function Composer({
               : 'Recording voice note…'}
           </Text>
         </View>
-        <TouchableOpacity style={styles.recordingSend} onPress={recording.onSend}>
+        <TouchableOpacity
+          style={styles.recordingSend}
+          onPress={recording.onSend}
+          hitSlop={SPACE.xs}
+          accessibilityRole="button"
+          accessibilityLabel="Send voice message"
+        >
           <CustomIcon name="send" size={20} color={theme.brandText} />
         </TouchableOpacity>
       </View>
     );
   }
   return (
-    <View style={[styles.inputBar, !keyboardOpen && { paddingBottom: Math.max(bottomInset, 8) }]}>
+    <View style={[styles.inputBar, { paddingBottom: bottomInset }]}>
       <View style={styles.inputWrapper}>
-        <TouchableOpacity style={styles.inputIcon} onPress={onOpenAttachments} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.inputIcon}
+          onPress={onOpenAttachments}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Attach"
+        >
           <CustomIcon name="paperclip" size={20} color={theme.muted} />
         </TouchableOpacity>
         <TextInput
           style={styles.textInput}
           placeholder="Message"
           placeholderTextColor={theme.placeholder}
+          accessibilityLabel="Message"
           multiline
           submitBehavior={prefs.enterToSend ? 'submit' : undefined}
           returnKeyType={prefs.enterToSend ? 'send' : undefined}
@@ -128,7 +147,13 @@ export function Composer({
           </TouchableOpacity>
         )}
         {!inputText && (
-          <TouchableOpacity style={styles.inputIcon} onPress={onOpenCamera} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={styles.inputIcon}
+            onPress={onOpenCamera}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel="Camera"
+          >
             <CustomIcon name="camera" size={20} color={theme.muted} />
           </TouchableOpacity>
         )}

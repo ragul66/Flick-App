@@ -15,6 +15,7 @@ import { getAuthSession } from '../services/api';
 import { loveSignals } from '../services/loveSignals';
 import { LOVE_SIGNALS, isLoveReaction, isSameUser, loveSignalOf, reactionParticles } from '../screens/chat/chatHelpers';
 import { prefersReducedMotion } from './motion';
+import { FONTS } from '../theme/fonts';
 
 const COUNT = 16;
 
@@ -244,7 +245,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   cardNight: { backgroundColor: 'rgba(30,27,75,0.94)', shadowColor: '#6366F1' },
-  cardEmoji: { fontSize: 40, marginBottom: 6 },
-  cardText: { fontSize: 17, fontWeight: '700', color: '#BE123C', textAlign: 'center' },
+  cardEmoji: { fontSize: 40, fontFamily: FONTS.regular, marginBottom: 6 },
+  cardText: { fontSize: 17, fontFamily: FONTS.bold, color: '#BE123C', textAlign: 'center' },
   cardTextNight: { color: '#E0E7FF' },
 });

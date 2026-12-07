@@ -21,6 +21,7 @@ import KeyboardAvoider from '../../components/KeyboardAvoider';
 import { useTheme, useThemedStyles } from '../../theme/ThemeProvider';
 import { PressScale, useAppear, useSheetMotion } from '../../components/motion';
 import { makeStyles } from './chatStyles';
+import { SIZE, SPACE } from '../../theme/theme';
 
 
 
@@ -191,7 +192,7 @@ export function Sheet({ visible, onClose, children, avoidKeyboard }) {
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose}>
           <Animated.View style={[styles.sheetBackdrop, motion.backdrop]} />
         </Pressable>
-        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }, motion.sheet]}>
+        <Animated.View style={[styles.sheet, { paddingBottom: insets.bottom + SPACE.lg }, motion.sheet]}>
           <View style={styles.grabber} />
           {children}
         </Animated.View>
@@ -213,7 +214,7 @@ export function ActionRow({ icon, label, color: colorProp, onPress, first = fals
       accessibilityRole="button"
     >
       <Text style={[styles.actionLabel, { color }]}>{label}</Text>
-      <CustomIcon name={icon} size={20} color={color} />
+      <CustomIcon name={icon} size={SIZE.icon} color={color} />
     </TouchableOpacity>
   );
 }

@@ -9,6 +9,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import CustomIcon from './CustomIcon';
 import { builtInSticker } from '../data/stickers';
+import { FONTS } from '../theme/fonts';
 
 const hex = (v) => (typeof v === 'string' && /^#[0-9a-f]{3,8}$/i.test(v) ? v : null);
 
@@ -98,5 +99,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  caption: { fontWeight: '900', textAlign: 'center', letterSpacing: 0.2 },
+  caption: { fontFamily: FONTS.heavy, textAlign: 'center', letterSpacing: 0.2 },
 });

@@ -15,6 +15,7 @@ import {
 import CustomIcon from './CustomIcon';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { REPORT_REASONS, report } from '../services/blocking';
+import { FONTS } from '../theme/fonts';
 
 /**
  * "Report" for a person or a group, in the app's dialog style:
@@ -239,12 +240,12 @@ const makeStyles = t =>
     },
     title: {
       fontSize: t.fs(18),
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       color: t.text,
       marginBottom: 6,
     },
     message: {
-      fontSize: t.fs(14),
+      fontSize: t.fs(14), fontFamily: FONTS.regular,
       lineHeight: t.fs(20),
       color: t.muted,
       marginBottom: 8,
@@ -277,10 +278,10 @@ const makeStyles = t =>
     optionLabel: {
       flex: 1,
       fontSize: t.fs(15),
-      fontWeight: '600',
+      fontFamily: FONTS.semibold,
       color: t.text,
     },
-    optionLabelOn: { fontWeight: '800' },
+    optionLabelOn: { fontFamily: FONTS.heavy },
 
     input: {
       minHeight: 64,
@@ -291,7 +292,7 @@ const makeStyles = t =>
       borderRadius: 14,
       backgroundColor: t.surfaceAlt,
       color: t.text,
-      fontSize: t.fs(14.5),
+      fontSize: t.fs(14.5), fontFamily: FONTS.regular,
       textAlignVertical: 'top',
     },
     check: { flexDirection: 'row', alignItems: 'center', paddingVertical: 14 },
@@ -309,10 +310,10 @@ const makeStyles = t =>
     checkLabel: {
       flex: 1,
       fontSize: t.fs(15),
-      fontWeight: '600',
+      fontFamily: FONTS.semibold,
       color: t.text,
     },
-    error: { fontSize: t.fs(13.5), color: t.danger, marginBottom: 4 },
+    error: { fontSize: t.fs(13.5), fontFamily: FONTS.regular, color: t.danger, marginBottom: 4 },
 
     buttons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 4 },
     button: {
@@ -324,7 +325,7 @@ const makeStyles = t =>
       alignItems: 'center',
     },
     buttonOff: { opacity: 0.4 },
-    buttonText: { fontSize: t.fs(15), fontWeight: '800', color: t.brandStrong },
-    buttonTextCancel: { color: t.muted, fontWeight: '700' },
+    buttonText: { fontSize: t.fs(15), fontFamily: FONTS.heavy, color: t.brandStrong },
+    buttonTextCancel: { color: t.muted, fontFamily: FONTS.bold },
     buttonTextDanger: { color: t.danger },
   });

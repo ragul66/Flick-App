@@ -133,7 +133,7 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
       }
       if source.hasPrefix("/uploads/") || source.hasPrefix("uploads/") {
         // Same fallback host as the Android module for bare upload paths
-        source = "https://pocket-backend-production-0fa43272.up.railway.app" + (source.hasPrefix("/") ? source : "/" + source)
+        source = "https://pocket-backend-production-e8ee10fd.up.railway.app" + (source.hasPrefix("/") ? source : "/" + source)
       }
       if source.hasPrefix("http://") || source.hasPrefix("https://") {
         guard let url = URL(string: source) else {

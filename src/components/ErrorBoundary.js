@@ -2,6 +2,7 @@ import React, { Component } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, StatusBar } from 'react-native';
 import CustomIcon from './CustomIcon';
 import { getPreferences, DARK, BRAND } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
 
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -79,13 +80,13 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 22,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
     color: '#FFFFFF',
     marginBottom: 10,
     textAlign: 'center',
   },
   subtitle: {
-    fontSize: 14,
+    fontSize: 14, fontFamily: FONTS.regular,
     color: '#A1A1AA',
     textAlign: 'center',
     lineHeight: 20,
@@ -102,7 +103,7 @@ const styles = StyleSheet.create({
   },
   retryText: {
     fontSize: 15,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
     color: '#121212',
   },
 });

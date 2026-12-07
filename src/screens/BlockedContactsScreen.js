@@ -11,6 +11,8 @@ import { appAlert } from '../services/dialog';
 import { refreshBlocks, setBlocked, useBlockedPeople } from '../services/blocking';
 import { resolveImageUrl } from './chat/chatHelpers';
 import { avatarTint, useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 const initialsOf = (name) =>
   String(name || '?')
@@ -133,23 +135,23 @@ const makeStyles = (t) =>
     container: { flex: 1, backgroundColor: t.header },
     header: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'transparent', paddingHorizontal: 8, paddingVertical: 12 },
     headerBtn: { padding: 8, marginRight: 6 },
-    headerTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: t.headerText },
+    headerTitle: { ...TYPE.title, flex: 1, color: t.headerText },
     list: { flex: 1, backgroundColor: t.canvas },
-    note: { fontSize: 13.5, color: t.muted, lineHeight: 19, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 },
+    note: { fontSize: 13.5, fontFamily: FONTS.regular, color: t.muted, lineHeight: 19, paddingHorizontal: 20, paddingTop: 18, paddingBottom: 10 },
 
     row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, backgroundColor: t.surface },
     avatar: { width: 46, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
     avatarImg: { width: '100%', height: '100%' },
-    avatarText: { fontSize: 16, fontWeight: '800' },
+    avatarText: { fontSize: 16, fontFamily: FONTS.heavy },
     rowBody: { flex: 1, marginLeft: 14, marginRight: 10 },
-    name: { fontSize: 16, fontWeight: '700', color: t.text },
-    sub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    name: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    sub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
     unblockBtn: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: t.surfaceAlt, minWidth: 86, alignItems: 'center' },
-    unblockText: { fontSize: 14, fontWeight: '800', color: t.brandStrong },
+    unblockText: { fontSize: 14, fontFamily: FONTS.heavy, color: t.brandStrong },
     sep: { height: 1, backgroundColor: t.divider, marginLeft: 76 },
 
     empty: { alignItems: 'center', paddingHorizontal: 36, paddingTop: 48 },
     emptyIcon: { width: 72, height: 72, borderRadius: 36, backgroundColor: t.surfaceAlt, alignItems: 'center', justifyContent: 'center' },
-    emptyTitle: { fontSize: 17, fontWeight: '800', color: t.text, marginTop: 16 },
-    emptyText: { fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+    emptyTitle: { fontSize: 17, fontFamily: FONTS.heavy, color: t.text, marginTop: 16 },
+    emptyText: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
   });

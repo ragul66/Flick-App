@@ -37,6 +37,8 @@ import { localStorageService } from '../services/localStorage';
 import { useTheme, useThemedStyles, BRAND, avatarTint } from '../theme/ThemeProvider';
 import { serverDate } from '../services/time';
 import { appAlert } from '../services/dialog';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -149,7 +151,7 @@ function RingAvatar({ color, uri, initials, size = 56, ring, ringColor, badge })
         {uri ? (
           <Image source={{ uri: resolveStatusMediaUrl(uri) }} style={{ width: inner, height: inner }} />
         ) : (
-          <Text style={{ color: avatarTint(color, theme.dark).fg, fontWeight: '800', fontSize: inner * 0.34 }}>
+          <Text style={{ color: avatarTint(color, theme.dark).fg, fontFamily: FONTS.heavy, fontSize: inner * 0.34 }}>
             {initials}
           </Text>
         )}
@@ -1181,7 +1183,7 @@ const makeStyles = (t) => StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: 'transparent', // the glowing GlassBackdrop shows through
   },
-  headerTitle: { color: t.headerText, fontSize: 26, fontWeight: '800' },
+  headerTitle: { ...TYPE.title, color: t.headerText },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   iconBtn: { padding: 8, marginLeft: 8, borderRadius: 20, backgroundColor: t.glass, borderWidth: 1, borderColor: t.glassBorder },
 
@@ -1196,7 +1198,7 @@ const makeStyles = (t) => StyleSheet.create({
   },
   sectionHeading: {
     fontSize: 13,
-    fontWeight: '700',
+    fontFamily: FONTS.bold,
     color: t.muted,
     paddingHorizontal: 20,
     paddingTop: 18,
@@ -1204,8 +1206,8 @@ const makeStyles = (t) => StyleSheet.create({
   },
   statusRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 10 },
   statusInfo: { flex: 1, marginLeft: 12, paddingRight: 8 },
-  statusName: { fontSize: 16, fontWeight: '700', color: t.text, marginBottom: 2 },
-  statusSubtitle: { fontSize: 13, color: t.muted },
+  statusName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text, marginBottom: 2 },
+  statusSubtitle: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted },
   plusBadge: {
     position: 'absolute',
     bottom: 2,
@@ -1230,14 +1232,14 @@ const makeStyles = (t) => StyleSheet.create({
     marginHorizontal: 4,
   },
   tileIcon: { width: 42, height: 42, borderRadius: 14, justifyContent: 'center', alignItems: 'center', marginBottom: 8 },
-  tileLabel: { fontSize: 13, fontWeight: '700', color: t.text },
+  tileLabel: { fontSize: 13, fontFamily: FONTS.bold, color: t.text },
 
   emptyBox: { alignItems: 'center', paddingVertical: 36, paddingHorizontal: 40 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: t.text, marginTop: 10 },
-  emptySub: { fontSize: 13, color: t.muted, textAlign: 'center', marginTop: 4 },
+  emptyTitle: { fontSize: 16, fontFamily: FONTS.bold, color: t.text, marginTop: 10 },
+  emptySub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, textAlign: 'center', marginTop: 4 },
 
   securityBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 26, paddingHorizontal: 20 },
-  securityText: { fontSize: 12, color: t.muted, fontWeight: '500' },
+  securityText: { fontSize: 12, color: t.muted, fontFamily: FONTS.semibold },
 
   mainFab: {
     position: 'absolute',
@@ -1263,7 +1265,7 @@ const makeStyles = (t) => StyleSheet.create({
     paddingVertical: 11,
     borderRadius: 22,
   },
-  toastText: { color: t.inverseText, fontSize: 14, fontWeight: '600' },
+  toastText: { color: t.inverseText, fontSize: 14, fontFamily: FONTS.semibold },
 
   /* media editor */
   editorContainer: { flex: 1, backgroundColor: '#000000', justifyContent: 'space-between' },
@@ -1276,7 +1278,7 @@ const makeStyles = (t) => StyleSheet.create({
   },
   editorIconBtn: { padding: 8 },
   counterPill: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 16 },
-  editorCounterText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  editorCounterText: { fontSize: 14, fontFamily: FONTS.bold, color: '#FFFFFF' },
   editorMediaCanvas: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 8, overflow: 'hidden' },
   editorLargeImage: { width: '100%', height: '100%' },
   thumbnailStripWrapper: { height: 68, backgroundColor: 'rgba(0, 0, 0, 0.4)', justifyContent: 'center' },
@@ -1318,7 +1320,7 @@ const makeStyles = (t) => StyleSheet.create({
     justifyContent: 'center',
     marginRight: 12,
   },
-  captionInput: { color: '#FFFFFF', fontSize: 15, paddingVertical: 8 },
+  captionInput: { color: '#FFFFFF', fontSize: 15, fontFamily: FONTS.regular, paddingVertical: 8 },
   publishBtn: {
     width: 48,
     height: 48,
@@ -1339,7 +1341,7 @@ const makeStyles = (t) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  publishCountText: { fontSize: 11, fontWeight: '800', color: t.brandText },
+  publishCountText: { fontSize: 11, fontFamily: FONTS.heavy, color: t.brandText },
 
   /* story viewer */
   storyViewerContainer: { flex: 1, backgroundColor: '#000000' },
@@ -1367,13 +1369,13 @@ const makeStyles = (t) => StyleSheet.create({
     marginRight: 10,
     overflow: 'hidden',
   },
-  storyAvatarText: { color: '#FFFFFF', fontWeight: '800', fontSize: 14 },
+  storyAvatarText: { color: '#FFFFFF', fontFamily: FONTS.heavy, fontSize: 14 },
   storyHeaderInfo: { flex: 1 },
-  storyAuthorName: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
-  storyTimestamp: { color: 'rgba(255, 255, 255, 0.75)', fontSize: 12 },
+  storyAuthorName: { color: '#FFFFFF', fontSize: 15, fontFamily: FONTS.bold },
+  storyTimestamp: { color: 'rgba(255, 255, 255, 0.75)', fontSize: 12, fontFamily: FONTS.regular },
   storyIconBtn: { padding: 8 },
   storyCenterCanvas: { ...StyleSheet.absoluteFill, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 20 },
-  storyLargeText: { fontSize: 28, fontWeight: '800', color: '#FFFFFF', textAlign: 'center', lineHeight: 40 },
+  storyLargeText: { fontSize: 28, fontFamily: FONTS.heavy, color: '#FFFFFF', textAlign: 'center', lineHeight: 40 },
   storyFullImage: { width: '100%', height: '100%' },
   storyBottom: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: 12 },
   storyCaptionPill: {
@@ -1385,9 +1387,9 @@ const makeStyles = (t) => StyleSheet.create({
     maxWidth: '90%',
     marginBottom: 12,
   },
-  storyCaptionPillText: { color: '#FFFFFF', fontSize: 15, fontWeight: '500', textAlign: 'center' },
+  storyCaptionPillText: { color: '#FFFFFF', fontSize: 15, fontFamily: FONTS.semibold, textAlign: 'center' },
   ownerViewBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
-  ownerViewText: { color: '#FFFFFF', fontSize: 14, fontWeight: '600' },
+  ownerViewText: { color: '#FFFFFF', fontSize: 14, fontFamily: FONTS.semibold },
   storyReplyBox: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1397,7 +1399,7 @@ const makeStyles = (t) => StyleSheet.create({
     paddingRight: 6,
     height: 50,
   },
-  storyReplyInput: { flex: 1, color: '#FFFFFF', fontSize: 15 },
+  storyReplyInput: { flex: 1, color: '#FFFFFF', fontSize: 15, fontFamily: FONTS.regular },
   storyReplyBtn: {
     width: 38,
     height: 38,
@@ -1416,9 +1418,9 @@ const makeStyles = (t) => StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
   },
-  charCount: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontWeight: '600' },
+  charCount: { color: 'rgba(255,255,255,0.75)', fontSize: 13, fontFamily: FONTS.semibold },
   textStatusInputWrapper: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 32 },
-  textStatusLargeInput: { fontWeight: '800', color: '#FFFFFF', textAlign: 'center', width: '100%' },
+  textStatusLargeInput: { fontFamily: FONTS.heavy, color: '#FFFFFF', textAlign: 'center', width: '100%' },
   textStatusBottom: {
     flexDirection: 'row',
     alignItems: 'center',

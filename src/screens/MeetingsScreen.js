@@ -34,6 +34,8 @@ import { localStorageService } from '../services/localStorage';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { serverDate } from '../services/time';
 import { appAlert } from '../services/dialog';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -563,7 +565,7 @@ export default function MeetingsScreen({ navigation, route }) {
           <Text
             style={[
               styles.dayNumber,
-              isToday && !isSelected && { color: theme.brandStrong, fontWeight: '800' },
+              isToday && !isSelected && { color: theme.brandStrong, fontFamily: FONTS.heavy },
               isSelected && styles.dayNumberSelected,
             ]}
           >
@@ -1043,8 +1045,8 @@ const makeStyles = (t) =>
       paddingBottom: 14,
       backgroundColor: 'transparent', // the glowing GlassBackdrop shows through
     },
-    headerTitle: { fontSize: 26, fontWeight: '800', color: t.headerText },
-    headerSubtitle: { fontSize: 13, fontWeight: '500', color: t.headerMuted, marginTop: 2 },
+    headerTitle: { ...TYPE.title, color: t.headerText },
+    headerSubtitle: { fontSize: 13, fontFamily: FONTS.semibold, color: t.headerMuted, marginTop: 2 },
     todayButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1053,7 +1055,7 @@ const makeStyles = (t) =>
       height: 36,
       borderRadius: 18,
     },
-    todayButtonText: { color: t.brandText, fontSize: 13, fontWeight: '800', marginLeft: 6 },
+    todayButtonText: { color: t.brandText, fontSize: 13, fontFamily: FONTS.heavy, marginLeft: 6 },
 
     /* up next */
     upNext: {
@@ -1076,9 +1078,9 @@ const makeStyles = (t) =>
       alignItems: 'center',
       marginRight: 12,
     },
-    upNextLabel: { color: t.brand, fontSize: 12, fontWeight: '700' },
-    upNextTitle: { color: t.headerText, fontSize: 16, fontWeight: '800', marginTop: 2 },
-    upNextTime: { color: t.headerMuted, fontSize: 12, marginTop: 2 },
+    upNextLabel: { color: t.brand, fontSize: 12, fontFamily: FONTS.bold },
+    upNextTitle: { color: t.headerText, fontSize: 16, fontFamily: FONTS.heavy, marginTop: 2 },
+    upNextTime: { color: t.headerMuted, fontSize: 12, fontFamily: FONTS.regular, marginTop: 2 },
     upNextJoin: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1087,7 +1089,7 @@ const makeStyles = (t) =>
       height: 38,
       borderRadius: 19,
     },
-    upNextJoinText: { color: t.brandText, fontWeight: '800', fontSize: 13, marginLeft: 6 },
+    upNextJoinText: { color: t.brandText, fontFamily: FONTS.heavy, fontSize: 13, marginLeft: 6 },
 
     /* body */
     body: {
@@ -1114,18 +1116,18 @@ const makeStyles = (t) =>
     calHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6, marginBottom: 8 },
     calArrow: { padding: 6 },
     calTitleBtn: { alignItems: 'center' },
-    calTitle: { fontSize: 17, fontWeight: '800', color: t.text },
-    calToggleHint: { fontSize: 11, color: t.muted, marginTop: 1 },
+    calTitle: { fontSize: 17, fontFamily: FONTS.heavy, color: t.text },
+    calToggleHint: { fontSize: 11, fontFamily: FONTS.regular, color: t.muted, marginTop: 1 },
     weekdayRow: { flexDirection: 'row' },
-    weekdayText: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12, fontWeight: '600', color: t.muted, paddingBottom: 6 },
+    weekdayText: { width: `${100 / 7}%`, textAlign: 'center', fontSize: 12, fontFamily: FONTS.semibold, color: t.muted, paddingBottom: 6 },
     grid: { flexDirection: 'row', flexWrap: 'wrap' },
     dayEmpty: { width: `${100 / 7}%`, height: 46 },
     dayCellWrap: { width: `${100 / 7}%`, height: 46, alignItems: 'center', justifyContent: 'center' },
     dayCell: { width: 40, height: 42, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
     dayCellToday: { borderWidth: 1.5, borderColor: t.brand },
     dayCellSelected: { backgroundColor: t.brand },
-    dayNumber: { fontSize: 14, fontWeight: '600', color: t.text },
-    dayNumberSelected: { color: t.brandText, fontWeight: '800' },
+    dayNumber: { fontSize: 14, fontFamily: FONTS.semibold, color: t.text },
+    dayNumberSelected: { color: t.brandText, fontFamily: FONTS.heavy },
     dotRow: { flexDirection: 'row', height: 5, marginTop: 2 },
     dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: t.brand, marginHorizontal: 1 },
 
@@ -1139,9 +1141,9 @@ const makeStyles = (t) =>
       paddingBottom: 10,
     },
     agendaTitleGroup: { flexDirection: 'row', alignItems: 'center' },
-    agendaTitle: { fontSize: 18, fontWeight: '800', color: t.text },
+    agendaTitle: { fontSize: 18, fontFamily: FONTS.heavy, color: t.text },
     badgePill: { backgroundColor: t.border, paddingHorizontal: 9, paddingVertical: 2, borderRadius: 10, marginLeft: 8 },
-    badgeText: { fontSize: 12, fontWeight: '800', color: t.text },
+    badgeText: { fontSize: 12, fontFamily: FONTS.heavy, color: t.text },
     loading: { paddingVertical: 40, alignItems: 'center' },
 
     emptyCard: {
@@ -1161,8 +1163,8 @@ const makeStyles = (t) =>
       alignItems: 'center',
       marginBottom: 14,
     },
-    emptyTitle: { fontSize: 17, fontWeight: '800', color: t.text, marginBottom: 6 },
-    emptySub: { fontSize: 13, color: t.muted, textAlign: 'center', lineHeight: 19, marginBottom: 18 },
+    emptyTitle: { fontSize: 17, fontFamily: FONTS.heavy, color: t.text, marginBottom: 6 },
+    emptySub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, textAlign: 'center', lineHeight: 19, marginBottom: 18 },
     emptyBtn: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1171,12 +1173,12 @@ const makeStyles = (t) =>
       height: 44,
       borderRadius: 22,
     },
-    emptyBtnText: { color: t.brandText, fontSize: 14, fontWeight: '800', marginLeft: 6 },
+    emptyBtnText: { color: t.brandText, fontSize: 14, fontFamily: FONTS.heavy, marginLeft: 6 },
 
     meetingRow: { flexDirection: 'row', paddingHorizontal: 16, marginBottom: 12 },
     timeCol: { width: 52, paddingTop: 14, alignItems: 'flex-start' },
-    timeColMain: { fontSize: 15, fontWeight: '800', color: t.text },
-    timeColSub: { fontSize: 11, fontWeight: '700', color: t.muted, marginTop: 1 },
+    timeColMain: { fontSize: 15, fontFamily: FONTS.heavy, color: t.text },
+    timeColSub: { fontSize: 11, fontFamily: FONTS.bold, color: t.muted, marginTop: 1 },
     meetingCard: {
       flex: 1,
       flexDirection: 'row',
@@ -1193,14 +1195,14 @@ const makeStyles = (t) =>
     cardBody: { flex: 1, padding: 14 },
     cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
     timeTag: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-    timeTagText: { fontSize: 12, fontWeight: '700', color: t.brandStrong, marginLeft: 5 },
+    timeTagText: { fontSize: 12, fontFamily: FONTS.bold, color: t.brandStrong, marginLeft: 5 },
     statePill: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 9, marginLeft: 8 },
-    statePillText: { fontSize: 11, fontWeight: '800' },
-    meetingTitle: { fontSize: 16, fontWeight: '800', color: t.text, marginBottom: 4 },
-    meetingDesc: { fontSize: 13, color: t.muted, lineHeight: 18, marginBottom: 8 },
+    statePillText: { fontSize: 11, fontFamily: FONTS.heavy },
+    meetingTitle: { fontSize: 16, fontFamily: FONTS.heavy, color: t.text, marginBottom: 4 },
+    meetingDesc: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, lineHeight: 18, marginBottom: 8 },
     linkRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
-    linkText: { fontSize: 12, color: t.info, fontWeight: '600', marginLeft: 6, flexShrink: 1 },
-    locationText: { fontSize: 12, color: t.muted, marginLeft: 6, flexShrink: 1 },
+    linkText: { fontSize: 12, color: t.info, fontFamily: FONTS.semibold, marginLeft: 6, flexShrink: 1 },
+    locationText: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginLeft: 6, flexShrink: 1 },
     cardFooter: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -1211,7 +1213,7 @@ const makeStyles = (t) =>
       marginTop: 2,
     },
     durationChip: { backgroundColor: t.surfaceAlt, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 8 },
-    durationChipText: { fontSize: 11, fontWeight: '700', color: t.muted },
+    durationChipText: { fontSize: 11, fontFamily: FONTS.bold, color: t.muted },
     footerActions: { flexDirection: 'row', alignItems: 'center' },
     joinBtn: {
       flexDirection: 'row',
@@ -1222,7 +1224,7 @@ const makeStyles = (t) =>
       borderRadius: 15,
       marginRight: 6,
     },
-    joinBtnText: { color: t.brandText, fontSize: 12, fontWeight: '800', marginLeft: 5 },
+    joinBtnText: { color: t.brandText, fontSize: 12, fontFamily: FONTS.heavy, marginLeft: 5 },
     iconBtn: { padding: 9 }, // 34px; ICON_HIT_SLOP takes the touch area to about 44px
 
     fab: {
@@ -1249,7 +1251,7 @@ const makeStyles = (t) =>
       paddingVertical: 11,
       borderRadius: 22,
     },
-    toastText: { color: t.inverseText, fontSize: 14, fontWeight: '600' },
+    toastText: { color: t.inverseText, fontSize: 14, fontFamily: FONTS.semibold },
 
     /* sheet */
     modalRoot: { flex: 1, justifyContent: 'flex-end' },
@@ -1264,7 +1266,7 @@ const makeStyles = (t) =>
     },
     grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 12 },
     sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-    sheetTitle: { fontSize: 20, fontWeight: '800', color: t.text },
+    sheetTitle: { fontSize: 20, fontFamily: FONTS.heavy, color: t.text },
     sheetClose: { padding: 6 },
     conflictBanner: {
       backgroundColor: t.brandSoft,
@@ -1274,10 +1276,10 @@ const makeStyles = (t) =>
       borderRadius: 12,
       marginTop: 8,
     },
-    conflictText: { fontSize: 13, fontWeight: '600', color: t.brandStrong },
+    conflictText: { fontSize: 13, fontFamily: FONTS.semibold, color: t.brandStrong },
     field: { marginTop: 16 },
-    inputLabel: { fontSize: 13, fontWeight: '700', color: t.text, marginBottom: 8 },
-    fieldHint: { fontSize: 12, color: t.muted, marginTop: 6 },
+    inputLabel: { fontSize: 13, fontFamily: FONTS.bold, color: t.text, marginBottom: 8 },
+    fieldHint: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginTop: 6 },
     input: {
       backgroundColor: t.surfaceAlt,
       borderWidth: 1,
@@ -1285,7 +1287,7 @@ const makeStyles = (t) =>
       borderRadius: 14,
       paddingHorizontal: 14,
       height: 48,
-      fontSize: 15,
+      fontSize: 15, fontFamily: FONTS.regular,
       color: t.text,
     },
     textArea: { height: 84, paddingTop: 12, textAlignVertical: 'top' },
@@ -1300,7 +1302,7 @@ const makeStyles = (t) =>
       marginBottom: 6,
     },
     chipActive: { backgroundColor: t.selected },
-    chipText: { fontSize: 12, fontWeight: '700', color: t.muted },
+    chipText: { fontSize: 12, fontFamily: FONTS.bold, color: t.muted },
     chipTextActive: { color: t.selectedText },
 
     dateStepper: {
@@ -1314,15 +1316,15 @@ const makeStyles = (t) =>
       height: 48,
     },
     stepBtn: { width: 48, height: 48, justifyContent: 'center', alignItems: 'center' },
-    dateStepperText: { fontSize: 15, fontWeight: '700', color: t.text },
+    dateStepperText: { fontSize: 15, fontFamily: FONTS.bold, color: t.text },
 
     timeRow: { flexDirection: 'row', alignItems: 'center' },
-    timeInput: { width: 64, textAlign: 'center', fontSize: 18, fontWeight: '800' },
-    colon: { fontSize: 20, fontWeight: '800', color: t.text, marginHorizontal: 8 },
+    timeInput: { width: 64, textAlign: 'center', fontSize: 18, fontFamily: FONTS.heavy },
+    colon: { fontSize: 20, fontFamily: FONTS.heavy, color: t.text, marginHorizontal: 8 },
     amPmGroup: { flexDirection: 'row', backgroundColor: t.surfaceAlt, borderRadius: 14, padding: 3, marginLeft: 12 },
     amPmBtn: { paddingHorizontal: 16, height: 40, borderRadius: 11, justifyContent: 'center' },
     amPmBtnActive: { backgroundColor: t.selected },
-    amPmText: { fontSize: 13, fontWeight: '800', color: t.muted },
+    amPmText: { fontSize: 13, fontFamily: FONTS.heavy, color: t.muted },
     amPmTextActive: { color: t.selectedText },
 
     sheetFooter: {
@@ -1334,7 +1336,7 @@ const makeStyles = (t) =>
       borderTopColor: t.border,
     },
     cancelBtn: { paddingHorizontal: 18, height: 48, justifyContent: 'center' },
-    cancelBtnText: { fontSize: 15, fontWeight: '700', color: t.muted },
+    cancelBtnText: { fontSize: 15, fontFamily: FONTS.bold, color: t.muted },
     saveBtn: {
       backgroundColor: t.brand,
       paddingHorizontal: 22,
@@ -1344,5 +1346,5 @@ const makeStyles = (t) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    saveBtnText: { fontSize: 15, fontWeight: '800', color: t.brandText },
+    saveBtnText: { fontSize: 15, fontFamily: FONTS.heavy, color: t.brandText },
   });

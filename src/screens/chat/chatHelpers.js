@@ -434,14 +434,34 @@ export const dayKey = (ts) => {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 };
 
-export const dayLabel = (ts) => {
+/** Day divider in a chat, same as Flick Web: "Today", "Yesterday", "Thursday, 3 December" (+ year if not this year). */
+export const dayLabel = (ts, now = new Date()) => {
   const d = new Date(ts);
-  const now = new Date();
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (d.toDateString() === now.toDateString()) return 'Today';
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  const opts = { weekday: 'long', day: 'numeric', month: 'long' };
+  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString([], opts);
+};
+
+/** Messages further apart than this start a new run (same as Flick Web). */
+export const RUN_GAP_MS = 5 * 60 * 1000;
+
+const isNotice = (m) => !m || m.sender === 'system' || m.metadata?.type === CHAT_THEME;
+
+/**
+ * Whether `b` continues `a`'s run of bubbles: same person (in groups, the same member), same day,
+ * at most RUN_GAP_MS apart. Runs sit close together and show the time once, on their last bubble.
+ */
+export const sameRun = (a, b, isGroup = false) => {
+  if (!a || !b || isNotice(a) || isNotice(b)) return false;
+  if (a.sender !== b.sender) return false;
+  if (isGroup && a.sender === 'them' && a.senderId !== b.senderId) return false;
+  if (!a.ts || !b.ts) return true; // no times to compare: keep the run together
+  if (dayKey(a.ts) !== dayKey(b.ts)) return false;
+  return Math.abs(b.ts - a.ts) <= RUN_GAP_MS;
 };
 
 export function formatLastSeen(lastSeenDate) {

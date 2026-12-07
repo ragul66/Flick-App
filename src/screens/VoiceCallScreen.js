@@ -22,6 +22,7 @@ import { appAlert } from '../services/dialog';
 import { getCachedContactsOnFlick } from '../services/contactSync';
 import { initialsOf } from '../components/GroupBits';
 import { BRAND, onColor } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
 
 const THEME = {
   bg: '#0F172A',
@@ -674,7 +675,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 20,
   },
-  encryptionText: { color: '#E2E8F0', fontSize: 12, fontWeight: '600' },
+  encryptionText: { color: '#E2E8F0', fontSize: 12, fontFamily: FONTS.semibold },
   centerSection: { alignItems: 'center', justifyContent: 'center' },
   avatarWrapper: { width: 140, height: 140, justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
   radarRing: {
@@ -696,16 +697,16 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   avatarImg: { width: '100%', height: '100%' },
-  avatarText: { fontSize: 42, fontWeight: '800', color: '#FFFFFF' },
-  callerName: { fontSize: 26, fontWeight: '800', color: THEME.textLight, marginBottom: 8 },
+  avatarText: { fontSize: 42, fontFamily: FONTS.heavy, color: '#FFFFFF' },
+  callerName: { fontSize: 26, fontFamily: FONTS.heavy, color: THEME.textLight, marginBottom: 8 },
   callerNameOnVideo: {
-    fontSize: 20,
+    fontSize: 20, fontFamily: FONTS.regular,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 6,
     textShadowOffset: { width: 0, height: 1 },
   },
-  callStatus: { fontSize: 16, color: THEME.accentYellow, fontWeight: '600', letterSpacing: 0.5 },
-  callStatusConnected: { fontSize: 18, fontWeight: '700' },
+  callStatus: { fontSize: 16, color: THEME.accentYellow, fontFamily: FONTS.semibold, letterSpacing: 0.5 },
+  callStatusConnected: { fontSize: 18, fontFamily: FONTS.bold },
   cameraOffPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -715,7 +716,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 16,
   },
-  cameraOffText: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  cameraOffText: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.semibold },
   pip: {
     position: 'absolute',
     top: 96,
@@ -733,7 +734,7 @@ const styles = StyleSheet.create({
   controlsContainer: { paddingHorizontal: 24, paddingBottom: 28, alignItems: 'center' },
   incomingActionRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', alignSelf: 'stretch' },
   actionCol: { alignItems: 'center' },
-  actionLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '600', marginTop: 8 },
+  actionLabel: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.semibold, marginTop: 8 },
   activeToolbar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -766,5 +767,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   controlBtnActive: { backgroundColor: THEME.controlActive },
-  controlLabel: { color: '#FFFFFF', fontSize: 11, marginTop: 6, fontWeight: '600' },
+  controlLabel: { color: '#FFFFFF', fontSize: 11, marginTop: 6, fontFamily: FONTS.semibold },
 });

@@ -8,7 +8,8 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StatusBar, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
+import { DARK, LIGHT, usePreferences, useThemedStyles } from '../theme/ThemeProvider';
+import { FIXED, FW, RADIUS, SECTION_LABEL, SIZE, SPACE, TYPE } from '../theme/theme';
 import { FONTS } from '../theme/fonts';
 import { tabBarClearance } from '../components/tabBarLayout';
 import { PressScale } from '../components/motion';
@@ -45,7 +46,7 @@ export default function MeScreen({ navigation }) {
   return (
     <SafeAreaView style={us.container} edges={['top']}>
       <StatusBar backgroundColor={theme.canvas} barStyle={theme.statusBar} />
-      <ScrollView contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + 24 }]} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + SPACE.xl }]} showsVerticalScrollIndicator={false}>
         <View style={us.topBar}>
           <Text style={styles.title} accessibilityRole="header">
             Me & Us
@@ -62,7 +63,7 @@ export default function MeScreen({ navigation }) {
                   partner={{ name: couple.partner?.name, url: couple.partner?.avatar_url, color: couple.partner?.avatar_color }}
                   size={46}
                 />
-                <View style={{ flex: 1, marginLeft: 12 }}>
+                <View style={styles.coupleText}>
                   <Text style={styles.coupleNames} numberOfLines={1}>
                     {(me.username || 'You').split(' ')[0]} & {partnerFirstName(couple)}
                   </Text>
@@ -80,11 +81,11 @@ export default function MeScreen({ navigation }) {
               <InfoRow label="They call you" value={couple.their_nickname || '—'} hand={!!couple.their_nickname} />
             </>
           ) : (
-            <View style={{ alignItems: 'center' }}>
+            <View style={styles.centered}>
               <Text style={styles.emptyEmoji}>💞</Text>
               <Text style={styles.coupleNames}>Not paired yet</Text>
-              <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person to share your days, story and letters.</Text>
-              <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('Us')} accessibilityRole="button">
+              <Text style={[us.hint, styles.centerText]}>Pair with your person to share your days, story and letters.</Text>
+              <PressScale style={[us.primaryBtn, styles.stretch]} onPress={() => navigation.navigate('Us')} accessibilityRole="button">
                 <Text style={us.primaryBtnText}>Find your person</Text>
               </PressScale>
             </View>
@@ -92,7 +93,7 @@ export default function MeScreen({ navigation }) {
         </View>
 
         {/* ---- look ---- */}
-        <Text style={styles.section}>LOOK</Text>
+        <Text style={styles.section} accessibilityRole="header">Look</Text>
         <View style={styles.lookRow}>
           <PressScale
             style={[styles.lookBtn, styles.lookBlush, look === 'light' && styles.lookOn]}
@@ -100,8 +101,8 @@ export default function MeScreen({ navigation }) {
             accessibilityRole="button"
             accessibilityState={{ selected: look === 'light' }}
           >
-            <View style={[styles.swatch, { backgroundColor: '#FFD6E0', borderColor: '#FFFFFF' }]} />
-            <Text style={[styles.lookText, { color: '#2D1B2E' }]}>Blush</Text>
+            <View style={[styles.swatch, styles.swatchBlush]} />
+            <Text style={[styles.lookText, styles.lookTextBlush]}>Blush</Text>
           </PressScale>
           <PressScale
             style={[styles.lookBtn, styles.lookNight, look === 'dark' && styles.lookOn]}
@@ -109,18 +110,23 @@ export default function MeScreen({ navigation }) {
             accessibilityRole="button"
             accessibilityState={{ selected: look === 'dark' }}
           >
-            <View style={[styles.swatch, { backgroundColor: '#5B2350', borderColor: '#241A40' }]} />
-            <Text style={[styles.lookText, { color: '#F7EAF2' }]}>Midnight love</Text>
+            <View style={[styles.swatch, styles.swatchNight]} />
+            <Text style={[styles.lookText, styles.lookTextNight]}>Midnight love</Text>
           </PressScale>
         </View>
-        <Pressable onPress={() => updatePref('appearance', 'system')} hitSlop={8} accessibilityRole="button" accessibilityState={{ selected: look === 'system' }}>
+        <Pressable
+          onPress={() => updatePref('appearance', 'system')}
+          style={styles.systemLinkHit}
+          accessibilityRole="button"
+          accessibilityState={{ selected: look === 'system' }}
+        >
           <Text style={[styles.systemLink, look === 'system' && styles.systemLinkOn]}>
             {look === 'system' ? '✓ Matching my phone (light by day, dark at night)' : 'Match my phone instead'}
           </Text>
         </Pressable>
 
         {/* ---- love ---- */}
-        <Text style={styles.section}>LOVE</Text>
+        <Text style={styles.section} accessibilityRole="header">Love</Text>
         <View style={styles.group}>
           <ToggleRow
             title="Love letter style"
@@ -140,13 +146,13 @@ export default function MeScreen({ navigation }) {
         </View>
 
         {/* ---- privacy ---- */}
-        <Text style={styles.section}>PRIVACY</Text>
+        <Text style={styles.section} accessibilityRole="header">Privacy</Text>
         <View style={styles.group}>
           <ToggleRow
-            title="Hide message previews"
-            hint="Notifications say “New message” only"
-            value={prefs.preview === false}
-            onChange={(v) => setServerPref('preview', !v)}
+            title="Message previews"
+            hint="Show message text in notifications"
+            value={prefs.preview !== false}
+            onChange={(v) => setServerPref('preview', v)}
           />
           <ToggleRow
             title="Read receipts"
@@ -158,7 +164,7 @@ export default function MeScreen({ navigation }) {
         </View>
 
         {/* ---- more ---- */}
-        <Text style={styles.section}>MORE</Text>
+        <Text style={styles.section} accessibilityRole="header">More</Text>
         <View style={styles.group}>
           <LinkRow icon="settings" title="All settings" onPress={() => navigation.navigate('Settings')} />
           <LinkRow icon="status" title="Status updates" onPress={() => navigation.navigate('Updates')} />
@@ -195,7 +201,7 @@ function ToggleRow({ title, hint, value, onChange, last }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={[styles.row, !last && styles.rowLine]}>
-      <View style={{ flex: 1, marginRight: 12 }}>
+      <View style={styles.toggleText}>
         <Text style={styles.rowTitle}>{title}</Text>
         {!!hint && <Text style={styles.rowHint}>{hint}</Text>}
       </View>
@@ -203,7 +209,7 @@ function ToggleRow({ title, hint, value, onChange, last }) {
         value={value}
         onValueChange={onChange}
         trackColor={{ false: theme.track, true: theme.brand }}
-        thumbColor="#FFFFFF"
+        thumbColor={FIXED.white}
         ios_backgroundColor={theme.track}
         accessibilityLabel={title}
       />
@@ -215,12 +221,12 @@ function LinkRow({ icon, title, onPress, last }) {
   const { theme } = usePreferences();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && { opacity: 0.6 }]} accessibilityRole="button">
+    <Pressable onPress={onPress} style={({ pressed }) => [styles.row, !last && styles.rowLine, pressed && styles.pressed]} accessibilityRole="button">
       <View style={styles.linkIcon}>
-        <CustomIcon name={icon} size={18} color={theme.brandStrong} />
+        <CustomIcon name={icon} size={SIZE.icon - 2} color={theme.brandStrong} />
       </View>
-      <Text style={[styles.rowTitle, { flex: 1 }]}>{title}</Text>
-      <CustomIcon name="chevron-right" size={18} color={theme.muted} />
+      <Text style={[styles.rowTitle, styles.flexOne]}>{title}</Text>
+      <CustomIcon name="chevron-right" size={SIZE.icon - 2} color={theme.muted} />
     </Pressable>
   );
 }
@@ -228,6 +234,7 @@ function LinkRow({ icon, title, onPress, last }) {
 function EditCoupleSheet({ visible, couple, onClose }) {
   const { theme } = usePreferences();
   const us = useThemedStyles(makeUsStyles);
+  const styles = useThemedStyles(makeStyles);
   const [anniversary, setAnniversary] = useState(couple.anniversary || null);
   const [nickname, setNickname] = useState(couple.nickname || '');
   const [error, setError] = useState('');
@@ -245,7 +252,7 @@ function EditCoupleSheet({ visible, couple, onClose }) {
   };
   return (
     <LoveSheet visible={visible} title="Our details" onClose={onClose}>
-      <Text style={[us.label, { marginTop: 0 }]}>Our anniversary</Text>
+      <Text style={[us.label, styles.labelFirst]}>Our anniversary</Text>
       <DateField value={anniversary} onChange={setAnniversary} style={us.input} accessibilityLabel="Our anniversary" />
       <Text style={us.label}>What do you call {partnerFirstName(couple)}?</Text>
       <TextInput
@@ -267,50 +274,65 @@ function EditCoupleSheet({ visible, couple, onClose }) {
 
 const makeStyles = (t) =>
   StyleSheet.create({
-    title: { fontFamily: FONTS.heavy, fontSize: 28, color: t.text },
-    emptyEmoji: { fontSize: 34 },
+    title: { ...TYPE.largeTitle, color: t.text },
+    emptyEmoji: { fontSize: 34, lineHeight: 42, ...FW.regular },
+    centered: { alignItems: 'center' },
+    centerText: { textAlign: 'center' },
+    stretch: { alignSelf: 'stretch' },
+    flexOne: { flex: 1 },
     coupleRow: { flexDirection: 'row', alignItems: 'center' },
-    coupleNames: { fontFamily: FONTS.heavy, fontSize: 17, color: t.text },
-    infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 32 },
-    infoLabel: { fontFamily: FONTS.regular, fontSize: 14, color: t.muted },
-    infoValue: { fontFamily: FONTS.bold, fontSize: 14.5, color: t.text, maxWidth: '55%' },
+    coupleText: { flex: 1, marginLeft: SPACE.md },
+    coupleNames: { ...t.type.headline, ...FW.heavy, color: t.text },
+    infoRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: SPACE.xxl },
+    infoLabel: { ...TYPE.subhead, color: t.muted },
+    infoValue: { ...TYPE.subhead, ...FW.bold, color: t.text, maxWidth: '55%' },
     infoHand: { fontFamily: FONTS.hand, fontSize: 22, color: t.text, maxWidth: '55%' },
 
-    section: { fontFamily: FONTS.heavy, fontSize: 12.5, letterSpacing: 1.2, color: t.brandStrong, marginTop: 24, marginBottom: 8 },
-    lookRow: { flexDirection: 'row', gap: 10 },
+    // the same section label as Settings
+    section: { ...SECTION_LABEL, color: t.brandStrong, marginTop: SPACE.xl, marginBottom: SPACE.sm, marginLeft: SPACE.xs },
+    lookRow: { flexDirection: 'row', gap: SPACE.sm + SPACE.xxs },
     lookBtn: {
       flex: 1,
       height: 64,
-      borderRadius: 18,
+      borderRadius: RADIUS.bubble,
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: 12,
-      gap: 10,
+      paddingHorizontal: SPACE.md,
+      gap: SPACE.sm + SPACE.xxs,
       borderWidth: 1,
     },
-    lookBlush: { backgroundColor: '#FFF5F7', borderColor: '#F4D0DA' },
-    lookNight: { backgroundColor: '#160F2B', borderColor: '#3A2F5E' },
+    // each look is previewed in its own colours, whichever look is on
+    lookBlush: { backgroundColor: LIGHT.chatBg, borderColor: LIGHT.border },
+    lookNight: { backgroundColor: DARK.chatBg, borderColor: DARK.border },
     lookOn: { borderWidth: 2.5, borderColor: t.brand },
-    swatch: { width: 32, height: 32, borderRadius: 16, borderWidth: 6 },
-    lookText: { fontFamily: FONTS.heavy, fontSize: 14, flexShrink: 1 },
-    systemLink: { fontFamily: FONTS.bold, fontSize: 13, color: t.muted, marginTop: 10, paddingVertical: 4 },
+    swatch: { width: SPACE.xxl, height: SPACE.xxl, borderRadius: RADIUS.pill, borderWidth: 6 },
+    swatchBlush: { backgroundColor: LIGHT.bubbleMe, borderColor: FIXED.white },
+    swatchNight: { backgroundColor: DARK.bubbleMe, borderColor: DARK.bubbleThem },
+    lookText: { ...TYPE.subhead, ...FW.heavy, flexShrink: 1 },
+    lookTextBlush: { color: LIGHT.bubbleMeText },
+    lookTextNight: { color: DARK.bubbleThemText },
+    systemLinkHit: { minHeight: SIZE.hit, justifyContent: 'center', alignSelf: 'flex-start', marginTop: SPACE.xs },
+    systemLink: { ...TYPE.footnote, ...FW.bold, color: t.muted },
     systemLinkOn: { color: t.brandStrong },
 
-    group: { backgroundColor: t.surface, borderRadius: 20, paddingHorizontal: 16 },
-    row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingVertical: 8 },
+    group: { backgroundColor: t.surface, borderRadius: RADIUS.card, paddingHorizontal: SPACE.lg },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: SIZE.header, paddingVertical: SPACE.sm },
     rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border },
-    rowTitle: { fontFamily: FONTS.bold, fontSize: 15, color: t.text },
-    rowHint: { fontFamily: FONTS.regular, fontSize: 12.5, color: t.muted, marginTop: 1 },
+    pressed: { opacity: 0.6 },
+    toggleText: { flex: 1, marginRight: SPACE.md },
+    rowTitle: { ...t.type.body, ...FW.bold, color: t.text },
+    rowHint: { ...TYPE.footnote, color: t.muted, marginTop: 1 },
     linkIcon: {
-      width: 32,
-      height: 32,
-      borderRadius: 10,
+      width: SPACE.xxl,
+      height: SPACE.xxl,
+      borderRadius: RADIUS.md,
       backgroundColor: t.brandPale,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: 12,
+      marginRight: SPACE.md,
     },
+    labelFirst: { marginTop: 0 },
 
-    unpair: { alignSelf: 'center', paddingVertical: 14, paddingHorizontal: 20, marginTop: 14 },
-    unpairText: { fontFamily: FONTS.bold, fontSize: 14, color: t.danger },
+    unpair: { alignSelf: 'center', minHeight: SIZE.hit, justifyContent: 'center', paddingHorizontal: SPACE.lg + SPACE.xs, marginTop: SPACE.md },
+    unpairText: { ...TYPE.subhead, ...FW.bold, color: t.danger },
   });

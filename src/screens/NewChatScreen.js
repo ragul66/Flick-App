@@ -34,6 +34,8 @@ import {
   syncContactsWithFlick,
 } from '../services/contactSync';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 /**
  * "Select contact" (the new-chat button): your phone contacts who are on Flick, a way to chat
@@ -511,15 +513,15 @@ const makeStyles = (t) =>
     },
     headerBtn: { padding: 8, marginRight: 6 },
     headerTitles: { flex: 1 },
-    headerTitle: { fontSize: 18, fontWeight: '800', color: t.headerText },
-    headerSub: { fontSize: 12.5, color: t.headerMuted, marginTop: 1 },
-    headerSearch: { flex: 1, color: t.headerText, fontSize: 17, paddingVertical: 6 },
+    headerTitle: { ...TYPE.title, color: t.headerText },
+    headerSub: { fontSize: 12.5, fontFamily: FONTS.regular, color: t.headerMuted, marginTop: 1 },
+    headerSearch: { flex: 1, color: t.headerText, fontSize: 17, fontFamily: FONTS.regular, paddingVertical: 6 },
 
     row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 },
     rowPressed: { backgroundColor: t.surfaceAlt },
     rowText: { flex: 1, marginLeft: 14 },
-    rowTitle: { fontSize: 16, fontWeight: '700', color: t.text },
-    rowSub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    rowTitle: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    rowSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
     actionIcon: {
       width: 46,
       height: 46,
@@ -541,8 +543,8 @@ const makeStyles = (t) =>
       height: 50,
     },
     numberRowError: { borderColor: t.danger },
-    countryCode: { fontSize: 15, fontWeight: '700', color: t.text, marginRight: 8 },
-    numberInput: { flex: 1, color: t.text, fontSize: 16, paddingVertical: 0 },
+    countryCode: { fontSize: 15, fontFamily: FONTS.bold, color: t.text, marginRight: 8 },
+    numberInput: { flex: 1, color: t.text, fontSize: 16, fontFamily: FONTS.regular, paddingVertical: 0 },
     numberGo: {
       width: 42,
       height: 42,
@@ -552,21 +554,21 @@ const makeStyles = (t) =>
       justifyContent: 'center',
       marginRight: 4,
     },
-    numberError: { color: t.danger, fontSize: 13, marginTop: 6, marginLeft: 4 },
+    numberError: { color: t.danger, fontSize: 13, fontFamily: FONTS.regular, marginTop: 6, marginLeft: 4 },
     notOnFlick: { flexDirection: 'row', alignItems: 'center', marginTop: 8, marginLeft: 4 },
-    notOnFlickText: { flex: 1, fontSize: 13.5, color: t.textSecondary },
+    notOnFlickText: { flex: 1, fontSize: 13.5, fontFamily: FONTS.regular, color: t.textSecondary },
 
     sectionTitle: {
       fontSize: 13,
-      fontWeight: '700',
+      fontFamily: FONTS.bold,
       color: t.muted,
       paddingHorizontal: 16,
       paddingTop: 18,
       paddingBottom: 6,
     },
-    sectionEmpty: { fontSize: 14, color: t.muted, paddingHorizontal: 16, paddingVertical: 8, lineHeight: 20 },
+    sectionEmpty: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, paddingHorizontal: 16, paddingVertical: 8, lineHeight: 20 },
     inviteBtn: { paddingHorizontal: 12, paddingVertical: 8 },
-    inviteText: { fontSize: 14.5, fontWeight: '800', color: t.brandStrong },
+    inviteText: { fontSize: 14.5, fontFamily: FONTS.heavy, color: t.brandStrong },
 
     permissionCard: {
       margin: 16,
@@ -584,8 +586,8 @@ const makeStyles = (t) =>
       justifyContent: 'center',
       marginBottom: 10,
     },
-    permissionTitle: { fontSize: 16, fontWeight: '800', color: t.text },
-    permissionText: { fontSize: 13.5, color: t.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 },
+    permissionTitle: { fontSize: 16, fontFamily: FONTS.heavy, color: t.text },
+    permissionText: { fontSize: 13.5, fontFamily: FONTS.regular, color: t.textSecondary, textAlign: 'center', marginTop: 6, lineHeight: 19 },
     permissionBtn: {
       marginTop: 14,
       backgroundColor: t.brand,
@@ -593,7 +595,7 @@ const makeStyles = (t) =>
       paddingHorizontal: 22,
       paddingVertical: 10,
     },
-    permissionBtnText: { fontSize: 14.5, fontWeight: '800', color: t.brandText },
+    permissionBtnText: { fontSize: 14.5, fontFamily: FONTS.heavy, color: t.brandText },
 
     errorBanner: {
       flexDirection: 'row',
@@ -604,13 +606,13 @@ const makeStyles = (t) =>
       borderRadius: 12,
       backgroundColor: t.dangerSoft,
     },
-    errorBannerText: { flex: 1, marginLeft: 8, fontSize: 13.5, color: t.danger },
+    errorBannerText: { flex: 1, marginLeft: 8, fontSize: 13.5, fontFamily: FONTS.regular, color: t.danger },
     syncingRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14 },
-    syncingText: { marginLeft: 10, fontSize: 14, color: t.muted },
+    syncingText: { marginLeft: 10, fontSize: 14, fontFamily: FONTS.regular, color: t.muted },
 
     empty: { alignItems: 'center', paddingTop: 50, paddingHorizontal: 32 },
-    emptyTitle: { fontSize: 16, fontWeight: '800', color: t.text, marginTop: 10 },
-    emptyText: { fontSize: 13.5, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 19 },
+    emptyTitle: { fontSize: 16, fontFamily: FONTS.heavy, color: t.text, marginTop: 10 },
+    emptyText: { fontSize: 13.5, fontFamily: FONTS.regular, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 19 },
 
     privacyNote: {
       flexDirection: 'row',
@@ -620,5 +622,5 @@ const makeStyles = (t) =>
       paddingTop: 18,
       paddingBottom: 32,
     },
-    privacyText: { fontSize: 12, color: t.muted, marginLeft: 6, textAlign: 'center' },
+    privacyText: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginLeft: 6, textAlign: 'center' },
   });

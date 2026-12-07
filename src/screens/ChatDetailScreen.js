@@ -8,7 +8,6 @@ import {
   Platform,
   StatusBar,
   ActivityIndicator,
-  Image,
   Modal,
   ScrollView,
   Animated,
@@ -26,7 +25,10 @@ import CustomIcon from '../components/CustomIcon';
 import GlassBackdrop from '../components/GlassBackdrop';
 import ChatWallpaper from '../components/ChatWallpaper';
 import WritingLetter from '../components/WritingLetter';
-import KeyboardAvoider from '../components/KeyboardAvoider';
+import KeyboardAvoider, { KEYBOARD_MEASURED } from '../components/KeyboardAvoider';
+import Avatar from '../components/Avatar';
+import EmptyState from '../components/EmptyState';
+import { FIXED, SPACE } from '../theme/theme';
 import { chatSocket } from '../services/chatSocket';
 import {
   getMessagesApi,
@@ -45,7 +47,7 @@ import { loveSignals } from '../services/loveSignals';
 import { loveNameFor, useCouple } from '../services/couple';
 import { latestThemeMessage, loadChatTheme, saveChatTheme, themeKeyOf } from '../services/chatThemes';
 import { unreadDividerAnchor } from '../services/historyReconcile';
-import { BRAND, DARK, avatarTint, onColor, usePreferences, useThemedStyles } from '../theme/ThemeProvider';
+import { BRAND, DARK, onColor, usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FadeIn, PressScale } from '../components/motion';
 import { serverDate } from '../services/time';
 import { appAlert } from '../services/dialog';
@@ -137,15 +139,16 @@ export default function ChatDetailScreen({ route, navigation }) {
   const typerTimersRef = useRef({});
   const fetchLatestRef = useRef(null);
 
-  // Keeps the input bar clear of the iPhone home indicator while the keyboard is closed
+  // The message bar keeps clear of the home indicator / Android's button bar with this padding.
+  // KeyboardAvoider is the one place that reacts to the keyboard: it lets this padding go behind
+  // the keyboard (bottomInset), so the bar lands right on top of it in a single move. Only on
+  // Android 14 and older, where the window itself shrinks, do we drop the padding ourselves.
+  const composerInset = Math.max(insets.bottom, SPACE.sm);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
   useEffect(() => {
-    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () =>
-      setKeyboardOpen(true)
-    );
-    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () =>
-      setKeyboardOpen(false)
-    );
+    if (KEYBOARD_MEASURED) return undefined;
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
     return () => {
       show.remove();
       hide.remove();
@@ -195,9 +198,9 @@ export default function ChatDetailScreen({ route, navigation }) {
   const wallpaperInk = chatVibe.couple
     ? chatVibe.color
     : chatVibe.dark
-      ? '#FFFFFF'
+      ? FIXED.white
       : currentVibe.id === 'default'
-        ? '#7A6A4F'
+        ? FIXED.wallpaperDoodle
         : chatVibe.color;
   // The theme is saved per chat; one set "for both of us" is sent as a message (services/chatThemes.js)
   const canShareVibe = !isGroup;
@@ -325,6 +328,19 @@ export default function ChatDetailScreen({ route, navigation }) {
     setUnreadBelow(0);
     setTimeout(() => flatListRef.current?.scrollToEnd({ animated }), 50);
   }, []);
+
+  // While you're reading the newest messages, new content (a message, a photo finishing loading)
+  // keeps you at the bottom with one smooth scroll. Calls within a frame or two share it, so
+  // nothing fights over the scroll position.
+  const followTimerRef = useRef(null);
+  const followNewest = useCallback(() => {
+    if (!stickRef.current) return;
+    clearTimeout(followTimerRef.current);
+    followTimerRef.current = setTimeout(() => {
+      if (stickRef.current) flatListRef.current?.scrollToEnd({ animated: true });
+    }, 60);
+  }, []);
+  useEffect(() => () => clearTimeout(followTimerRef.current), []);
 
   /* ---- cached messages (instant start) ---- */
   useEffect(() => {
@@ -528,7 +544,7 @@ export default function ChatDetailScreen({ route, navigation }) {
           localStorageService.saveMessagesLocal(otherUserId, updated);
           return updated;
         });
-        if (stickRef.current) setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 60);
+        if (stickRef.current) followNewest();
         return;
       }
 
@@ -556,7 +572,7 @@ export default function ChatDetailScreen({ route, navigation }) {
           if (data.kind === 'system') loadGroupInfo(); // someone joined / left / renamed
           // Only read if it's really on screen (the read is sent when the app comes back)
           if (AppState.currentState === 'active') chatSocket.markConversationAsRead(otherUserId);
-          if (stickRef.current) setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 60);
+          if (stickRef.current) followNewest();
           else if (data.kind !== 'system') setUnreadBelow((n) => n + 1);
           return;
         }
@@ -630,7 +646,7 @@ export default function ChatDetailScreen({ route, navigation }) {
           // Blue ticks only when the person can actually see it (sent on return otherwise)
           if (AppState.currentState === 'active') chatSocket.markConversationAsRead(otherUserId);
 
-          if (stickRef.current) setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 60);
+          if (stickRef.current) followNewest();
           else setUnreadBelow((n) => n + 1);
         }
       } else if (type === 'message_edited') {
@@ -1446,14 +1462,14 @@ export default function ChatDetailScreen({ route, navigation }) {
   };
 
   const attachItems = [
-    { key: 'gallery', label: 'Gallery', icon: 'image', color: '#8B5CF6', onPress: () => handleOpenPhotoPicker(false) },
-    { key: 'stickers', label: 'Stickers', icon: 'smile', color: '#F59E0B', onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setStickerTrayVisible(true), 300); } },
-    { key: 'document', label: 'Document', icon: 'file', color: '#5B6CFF', onPress: handlePickDocument },
+    { key: 'gallery', label: 'Gallery', icon: 'image', color: FIXED.violet, onPress: () => handleOpenPhotoPicker(false) },
+    { key: 'stickers', label: 'Stickers', icon: 'smile', color: FIXED.amber, onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setStickerTrayVisible(true), 300); } },
+    { key: 'document', label: 'Document', icon: 'file', color: FIXED.indigo, onPress: handlePickDocument },
     { key: 'flash', label: 'Flash drop', icon: 'zap', color: BRAND, onPress: () => { setAttachmentSheetVisible(false); setFlashModalVisible(true); } },
-    { key: 'split', label: 'Split bill', icon: 'file-text', color: '#10B981', onPress: () => { setAttachmentSheetVisible(false); setSplitModalVisible(true); } },
-    { key: 'vault', label: 'Chat vault', icon: 'lock', color: '#6366F1', onPress: () => { setAttachmentSheetVisible(false); setVaultVisible(true); } },
+    { key: 'split', label: 'Split bill', icon: 'file-text', color: FIXED.emerald, onPress: () => { setAttachmentSheetVisible(false); setSplitModalVisible(true); } },
+    { key: 'vault', label: 'Chat vault', icon: 'lock', color: FIXED.iris, onPress: () => { setAttachmentSheetVisible(false); setVaultVisible(true); } },
     { key: 'vibe', label: 'Chat vibe', icon: 'moon', color: currentVibe.color, onPress: () => { setAttachmentSheetVisible(false); setVibeModalVisible(true); } },
-    canShareVibe && { key: 'love', label: 'Love signals', icon: 'heart', color: '#E11D48', onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setLoveSheetVisible(true), 300); } },
+    canShareVibe && { key: 'love', label: 'Love signals', icon: 'heart', color: BRAND, onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setLoveSheetVisible(true), 300); } },
   ].filter(Boolean);
 
   const footer =
@@ -1527,6 +1543,7 @@ export default function ChatDetailScreen({ route, navigation }) {
         animateIn={animateIn}
         item={item}
         prev={messages[index - 1]}
+        next={messages[index + 1]}
         unreadCount={unreadDivider && unreadDivider.id === String(item.id) ? unreadDivider.count : 0}
         vibe={chatVibe}
         mediaHidden={!prefs.autoDownload && item.sender !== 'me' && !revealedImageIds.has(String(item.id))}
@@ -1567,7 +1584,7 @@ export default function ChatDetailScreen({ route, navigation }) {
       {/* ------------ header ------------ */}
       {searchOpen ? (
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={closeSearch}>
+          <TouchableOpacity style={styles.backBtn} onPress={closeSearch} accessibilityRole="button" accessibilityLabel="Close search">
             <CustomIcon name="arrow-left" size={22} color={theme.headerText} />
           </TouchableOpacity>
           <View style={styles.searchBox}>
@@ -1583,16 +1600,16 @@ export default function ChatDetailScreen({ route, navigation }) {
               <Text style={styles.searchCount}>{matches.length === 0 ? '0' : `${matchIndex + 1}/${matches.length}`}</Text>
             )}
           </View>
-          <TouchableOpacity style={styles.headerIconBtn} onPress={() => goToMatch(matchIndex - 1)}>
+          <TouchableOpacity style={styles.headerIconBtn} onPress={() => goToMatch(matchIndex - 1)} accessibilityRole="button" accessibilityLabel="Previous match">
             <CustomIcon name="chevron-up" size={20} color={theme.headerText} />
           </TouchableOpacity>
-          <TouchableOpacity style={styles.headerIconBtn} onPress={() => goToMatch(matchIndex + 1)}>
+          <TouchableOpacity style={styles.headerIconBtn} onPress={() => goToMatch(matchIndex + 1)} accessibilityRole="button" accessibilityLabel="Next match">
             <CustomIcon name="chevron-down" size={20} color={theme.headerText} />
           </TouchableOpacity>
         </View>
       ) : (
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
             <CustomIcon name="arrow-left" size={22} color={theme.headerText} />
           </TouchableOpacity>
 
@@ -1604,27 +1621,21 @@ export default function ChatDetailScreen({ route, navigation }) {
             accessibilityRole="button"
             accessibilityLabel={isGroup ? 'Group info' : 'Contact info'}
           >
-          <View style={[styles.avatar, { backgroundColor: avatarTint(avatarColor, theme.dark).bg }]}>
-            {chat?.avatar_url || chat?.avatarUrl ? (
-              <Image source={{ uri: chat?.avatar_url || chat?.avatarUrl }} style={styles.fill} />
-            ) : (
-              <Text
-                style={[
-                  styles.avatarText,
-                  { color: avatarTint(avatarColor, theme.dark).fg },
-                ]}
-              >
-                {isGroup ? groupInfo?.avatar || chat?.avatar || 'G' : chat?.avatar || 'PK'}
-              </Text>
-            )}
-          </View>
+          <Avatar
+            name={headerName}
+            initials={isGroup ? groupInfo?.avatar || chat?.avatar || 'G' : chat?.avatar || undefined}
+            color={avatarColor}
+            url={chat?.avatar_url || chat?.avatarUrl}
+            size={40}
+            style={styles.avatar}
+          />
 
           <View style={styles.headerTitleWrap}>
             <Text style={styles.headerName} numberOfLines={1}>
               {headerName}
             </Text>
             {writingLetter ? (
-              <WritingLetter color="#FB7185" bg={theme.header} textStyle={[styles.headerStatus, styles.headerStatusLetter]} />
+              <WritingLetter color={theme.accentRose} bg={theme.header} textStyle={[styles.headerStatus, styles.headerStatusLetter]} />
             ) : !!statusSubtitle && (
               <Text
                 style={[
@@ -1640,13 +1651,20 @@ export default function ChatDetailScreen({ route, navigation }) {
           </TouchableOpacity>
 
           <View style={styles.rowCenter}>
-            <TouchableOpacity style={styles.headerIconBtn} onPress={() => setSearchOpen(true)}>
-              <CustomIcon name="search" size={20} color={theme.headerText} />
-            </TouchableOpacity>
             {isGroup ? (
-              <TouchableOpacity style={styles.headerIconBtn} onPress={openGroupInfo} accessibilityLabel="Group info">
-                <CustomIcon name="users" size={20} color={theme.headerText} />
-              </TouchableOpacity>
+              <>
+                <TouchableOpacity
+                  style={styles.headerIconBtn}
+                  onPress={() => setSearchOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Search in chat"
+                >
+                  <CustomIcon name="search" size={20} color={theme.headerText} />
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.headerIconBtn} onPress={openGroupInfo} accessibilityRole="button" accessibilityLabel="Group info">
+                  <CustomIcon name="users" size={20} color={theme.headerText} />
+                </TouchableOpacity>
+              </>
             ) : (
               <>
                 <TouchableOpacity
@@ -1657,7 +1675,7 @@ export default function ChatDetailScreen({ route, navigation }) {
                   accessibilityLabel={`Send thinking of you to ${contactName}`}
                   accessibilityHint="Press and hold for a hug, a kiss, good morning or good night"
                 >
-                  <CustomIcon name="heart" size={20} color="#FB7185" />
+                  <CustomIcon name="heart" size={20} color={theme.accentRose} />
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={styles.headerIconBtn}
@@ -1680,7 +1698,11 @@ export default function ChatDetailScreen({ route, navigation }) {
       )}
 
       {/* ------------ chat body ------------ */}
-      <KeyboardAvoider style={[styles.keyboardContainer, { backgroundColor: chatVibe.bg }]}>
+      <KeyboardAvoider
+        style={[styles.keyboardContainer, { backgroundColor: chatVibe.bg }]}
+        // the bar's safe-area padding may go behind the keyboard: it then sits right on top of it
+        bottomInset={composerInset - SPACE.sm}
+      >
         <ChatWallpaper bg={chatVibe.bg} ink={wallpaperInk} dark={chatVibe.dark} pattern={chatVibe.pattern} />
         <View style={styles.chatArea}>
           {/* FlashList in chat mode: opens at the newest message (no jump from the top), keeps the
@@ -1689,7 +1711,10 @@ export default function ChatDetailScreen({ route, navigation }) {
           <FlashList
             ref={flatListRef}
             data={messages}
-            keyExtractor={(item, index) => messageKey(item) || String(index)}
+            // Stable keys: a message without an id yet still keeps its key while older pages load above it
+            keyExtractor={(item, index) =>
+              messageKey(item) || `tmp_${item.ts || ''}_${item.sender || ''}_${String(item.text || '').slice(0, 24)}` || String(index)
+            }
             renderItem={renderMessage}
             extraData={renderMessage}
             maintainVisibleContentPosition={{
@@ -1701,6 +1726,7 @@ export default function ChatDetailScreen({ route, navigation }) {
             contentContainerStyle={styles.listPadding}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
             onScrollBeginDrag={() => {
               userDraggingRef.current = true;
             }}
@@ -1714,16 +1740,9 @@ export default function ChatDetailScreen({ route, navigation }) {
               }
             }}
             ListHeaderComponent={
-              <View>
-              {loadingOlder && (
-                <View style={styles.loadingHeader}>
-                  <ActivityIndicator size="small" color={theme.brand} />
-                  <Text style={[styles.loadingHeaderText, { color: ink.muted }]}>Loading older messages…</Text>
-                </View>
-              )}
               <View style={styles.noticeWrap}>
                 <View style={[styles.noticeCard, chatVibe.dark && styles.noticeCardDark]}>
-                  <CustomIcon name="lock" size={12} color={accent.noticeText} style={{ marginRight: 6 }} />
+                  <CustomIcon name="lock" size={12} color={accent.noticeText} style={styles.noticeIcon} />
                   <Text style={styles.noticeText}>
                     {isGroup
                       ? 'Only members of this group can read its messages.'
@@ -1731,32 +1750,24 @@ export default function ChatDetailScreen({ route, navigation }) {
                   </Text>
                 </View>
               </View>
-              </View>
             }
             ListFooterComponent={footer}
             ListEmptyComponent={
-              (
-                <View style={styles.emptyChat}>
-                  <Text style={styles.emptyChatEmoji}>👋</Text>
-                  <Text style={[styles.emptyChatTitle, { color: ink.text }]}>
-                    No messages yet
-                  </Text>
-                  <Text style={[styles.emptyChatText, { color: ink.muted }]}>
-                    {isGroup ? 'Say hi to the group to get things going.' : `Say hi to ${contactName} to start the conversation.`}
-                  </Text>
-                  <PressScale
-                    style={styles.emptyChatButton}
-                    onPress={() => setInputText('Hi 👋')}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Start a message to ${contactName}`}
-                  >
-                    <Text style={styles.emptyChatButtonText}>Say hi 👋</Text>
-                  </PressScale>
-                </View>
-              )
+              <EmptyState
+                emoji="👋"
+                title="No messages yet"
+                text={isGroup ? 'Say hi to the group to get things going.' : `Say hi to ${contactName} to start the conversation.`}
+                actionLabel="Say hi 👋"
+                onAction={() => setInputText('Hi 👋')}
+                colors={{ title: ink.text, text: ink.muted }}
+                compact
+              />
             }
             onContentSizeChange={() => {
-              if (stickRef.current) flatListRef.current?.scrollToEnd({ animated: false });
+              if (!stickRef.current) return;
+              // Opening the chat: settle on the newest message at once; afterwards follow smoothly
+              if (!bubblesLiveRef.current) flatListRef.current?.scrollToEnd({ animated: false });
+              else followNewest();
             }}
             onLayout={(e) => {
               // The list got shorter (keyboard opening, a reply preview): stay at the newest message
@@ -1767,6 +1778,14 @@ export default function ChatDetailScreen({ route, navigation }) {
             onScroll={handleScroll}
             scrollEventThrottle={100}
           />
+
+          {/* Floats over the list, so loading an older page never pushes the messages around */}
+          {loadingOlder && (
+            <FadeIn offset={-6} duration={160} style={styles.loadingHeader}>
+              <ActivityIndicator size="small" color={theme.brand} />
+              <Text style={styles.loadingHeaderText}>Loading older messages…</Text>
+            </FadeIn>
+          )}
 
           <ScrollDownButton visible={showScrollDown} unread={unreadBelow} onPress={() => scrollToBottom(true)} />
         </View>
@@ -1779,8 +1798,7 @@ export default function ChatDetailScreen({ route, navigation }) {
           styles={styles}
           theme={theme}
           prefs={prefs}
-          bottomInset={insets.bottom}
-          keyboardOpen={keyboardOpen}
+          bottomInset={!KEYBOARD_MEASURED && keyboardOpen ? SPACE.sm : composerInset}
           canWrite={!(isGroup && !isGroupMember)}
           blocked={blocked ? { name: contactName, onUnblock: confirmUnblock } : null}
           inputText={inputText}

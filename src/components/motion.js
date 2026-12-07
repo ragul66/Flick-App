@@ -14,6 +14,8 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Pressable } from 'react-native';
 
+import { MOTION } from '../theme/theme';
+
 /* ---------------------------- Reduce motion ---------------------------- */
 
 let reduceMotion = false;
@@ -35,7 +37,7 @@ export const prefersReducedMotion = () => reduceMotion;
 /** Fast start, soft landing: feels quicker than a plain ease at the same length. */
 export const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 
-export const DURATION = { fast: 160, base: 240, slow: 360 };
+export const DURATION = MOTION; // { fast: 160, base: 220, slow: 320 }, from theme.ts
 
 /** Snappy but not bouncy: buttons, chips, badges. */
 export const SPRING_SNAPPY = { damping: 16, stiffness: 320, mass: 0.6, useNativeDriver: true };

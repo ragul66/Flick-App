@@ -26,6 +26,8 @@ import {
   subscribeBackup,
 } from '../services/backup';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -411,16 +413,16 @@ const makeStyles = (t) =>
     scroll: { flex: 1, backgroundColor: t.canvas },
     header: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'transparent', paddingHorizontal: 8, paddingVertical: 12 },
     headerBtn: { padding: 8, marginRight: 6 },
-    headerTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: t.headerText },
+    headerTitle: { ...TYPE.title, flex: 1, color: t.headerText },
 
     hero: { alignItems: 'center', backgroundColor: t.surface, paddingVertical: 28, paddingHorizontal: 24, marginBottom: 10 },
     heroIcon: { width: 96, height: 96, borderRadius: 48, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
-    heroTitle: { fontSize: 19, fontWeight: '800', color: t.text, marginTop: 16 },
-    heroText: { fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+    heroTitle: { fontSize: 19, fontFamily: FONTS.heavy, color: t.text, marginTop: 16 },
+    heroText: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
 
-    lastLabel: { fontSize: 13, color: t.muted, marginTop: 20 },
-    lastValue: { fontSize: 17, fontWeight: '800', color: t.text, marginTop: 2 },
-    lastMeta: { fontSize: 13, color: t.muted, marginTop: 2 },
+    lastLabel: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 20 },
+    lastValue: { fontSize: 17, fontFamily: FONTS.heavy, color: t.text, marginTop: 2 },
+    lastMeta: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
 
     primaryBtn: {
       marginTop: 18,
@@ -431,25 +433,25 @@ const makeStyles = (t) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    primaryBtnText: { color: t.brandText, fontWeight: '800', fontSize: 15 },
+    primaryBtnText: { color: t.brandText, fontFamily: FONTS.heavy, fontSize: 15 },
     disabled: { opacity: 0.5 },
 
     progressWrap: { alignSelf: 'stretch', marginTop: 18 },
-    progressText: { fontSize: 14, fontWeight: '700', color: t.text, textAlign: 'center', marginBottom: 8 },
+    progressText: { fontSize: 14, fontFamily: FONTS.bold, color: t.text, textAlign: 'center', marginBottom: 8 },
     progressTrack: { height: 6, borderRadius: 3, backgroundColor: t.track, overflow: 'hidden' },
     progressFill: { height: 6, borderRadius: 3, backgroundColor: t.brand },
 
     errorBox: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 14, paddingHorizontal: 4 },
-    errorText: { flex: 1, fontSize: 13, color: t.danger, marginLeft: 6, lineHeight: 18 },
+    errorText: { flex: 1, fontSize: 13, fontFamily: FONTS.regular, color: t.danger, marginLeft: 6, lineHeight: 18 },
     linkBtn: { marginTop: 6, paddingVertical: 8, paddingHorizontal: 12 },
-    linkBtnText: { color: t.brandStrong, fontWeight: '800', fontSize: 14 },
+    linkBtnText: { color: t.brandStrong, fontFamily: FONTS.heavy, fontSize: 14 },
 
     restoreCard: { backgroundColor: t.surface, padding: 16, marginBottom: 10 },
-    restoreTitle: { fontSize: 16, fontWeight: '800', color: t.text },
-    restoreText: { fontSize: 14, color: t.muted, marginTop: 4, lineHeight: 20 },
+    restoreTitle: { fontSize: 16, fontFamily: FONTS.heavy, color: t.text },
+    restoreText: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginTop: 4, lineHeight: 20 },
     restoreButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 12 },
     secondaryBtn: { minHeight: 42, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 21, marginRight: 8 },
-    secondaryBtnText: { color: t.textSecondary, fontWeight: '700', fontSize: 15 },
+    secondaryBtnText: { color: t.textSecondary, fontFamily: FONTS.bold, fontSize: 15 },
     smallPrimaryBtn: {
       backgroundColor: t.brand,
       borderRadius: 21,
@@ -472,9 +474,9 @@ const makeStyles = (t) =>
     rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingRight: 16 },
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.divider },
     rowText: { flex: 1 },
-    rowTitle: { fontSize: 15, fontWeight: '700', color: t.text },
-    rowSub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    rowTitle: { fontSize: 15, fontFamily: FONTS.bold, color: t.text },
+    rowSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
 
     noteRow: { flexDirection: 'row', alignItems: 'flex-start', paddingHorizontal: 24, marginTop: 6 },
-    noteText: { fontSize: 12, color: t.muted, marginLeft: 6, flexShrink: 1, lineHeight: 17 },
+    noteText: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginLeft: 6, flexShrink: 1, lineHeight: 17 },
   });

@@ -8,6 +8,7 @@ import CustomIcon from '../../components/CustomIcon';
 import { MiniAvatar, memberColor, systemEventText } from '../../components/GroupBits';
 
 import { LIGHT, usePreferences, useTheme, useThemedStyles } from '../../theme/ThemeProvider';
+import { FIXED, SPACE, scaledType } from '../../theme/theme';
 import { PopIn } from '../../components/motion';
 import { serverDate } from '../../services/time';
 import { SwipeToReply } from './ChatControls';
@@ -25,6 +26,7 @@ import {
   messageKey,
   renderStatusTicks,
   resolveImageUrl,
+  sameRun,
   stripMd,
   wallInk,
   CHAT_THEME,
@@ -53,7 +55,7 @@ const STICKER_SIZE = 140;
 // light stylesheet for callers outside a themed component (built lazily: makeStyles is defined further down)
 let lightStylesCache = null;
 
-export const getLightStyles = () => lightStylesCache || (lightStylesCache = makeStyles({ ...LIGHT, scale: 1, fs: (n) => n }));
+export const getLightStyles = () => lightStylesCache || (lightStylesCache = makeStyles({ ...LIGHT, scale: 1, fs: (n) => n, type: scaledType((n) => n) }));
 
 export const renderFormattedMessageText = (text, isMe = false, st = getLightStyles()) => {
   if (!text) return null;
@@ -106,6 +108,7 @@ export function ReactionChips({ reactions, myId, isMe, onToggle, onShowAll }) {
           style={[styles.reactionChip, g.mine && styles.reactionChipMine]}
           onPress={() => onToggle(g.emoji)}
           onLongPress={onShowAll}
+          hitSlop={{ top: 9, bottom: 9 }}
           accessibilityLabel={`${g.emoji} ${g.count}${g.mine ? ', yours: tap to remove' : ''}`}
         >
           <Text style={styles.reactionChipEmoji}>{g.emoji}</Text>
@@ -135,10 +138,13 @@ export function AudioBubble({ item, isMe, playing, progress, onPlay }) {
         style={[styles.audioPlay, { backgroundColor: isMe ? theme.brand : theme.success }]}
         onPress={onPlay}
         activeOpacity={0.8}
+        hitSlop={SPACE.xxs}
+        accessibilityRole="button"
+        accessibilityLabel={playing ? 'Pause voice message' : 'Play voice message'}
       >
         <CustomIcon name={playing ? 'pause' : 'play'} size={17} color={theme.brandText} />
       </TouchableOpacity>
-      <View style={{ flex: 1 }}>
+      <View style={styles.flexOne}>
         <View style={styles.waveRow}>
           {wave.map((h, i) => (
             <View
@@ -153,7 +159,7 @@ export function AudioBubble({ item, isMe, playing, progress, onPlay }) {
         </View>
         <Text style={styles.audioDuration}>{shown}</Text>
       </View>
-      <CustomIcon name="mic" size={15} color={theme.success} style={{ marginLeft: 8 }} />
+      <CustomIcon name="mic" size={15} color={theme.success} style={styles.audioMic} />
     </View>
   );
 }
@@ -182,7 +188,7 @@ export function MeetingCard({ meeting, action = 'meeting_scheduled', conflicts =
     <View style={[styles.meetingBox, isCancelled && styles.meetingBoxCancelled]}>
       <View style={styles.meetingTop}>
         <View style={styles.rowCenter}>
-          <CustomIcon name="calendar" size={13} color={isCancelled ? theme.danger : a.orange} style={{ marginRight: 6 }} />
+          <CustomIcon name="calendar" size={13} color={isCancelled ? theme.danger : a.orange} style={styles.iconGap} />
           <Text style={[styles.meetingTag, isCancelled && { color: theme.danger }]}>
             {isCancelled ? 'Cancelled' : isRescheduled ? 'Rescheduled' : 'Confirmed event'}
           </Text>
@@ -195,14 +201,14 @@ export function MeetingCard({ meeting, action = 'meeting_scheduled', conflicts =
       <Text style={styles.meetingTitle}>{meeting.title || 'Flick meeting'}</Text>
 
       <View style={styles.meetingDetail}>
-        <CustomIcon name="clock" size={13} color={theme.muted} style={{ marginRight: 6 }} />
+        <CustomIcon name="clock" size={13} color={theme.muted} style={styles.iconGap} />
         <Text style={styles.meetingDetailText}>
           {dateStr}  ·  {timeStr}
         </Text>
       </View>
       {!!meeting.location && (
         <View style={styles.meetingDetail}>
-          <CustomIcon name="map-pin" size={13} color={theme.muted} style={{ marginRight: 6 }} />
+          <CustomIcon name="map-pin" size={13} color={theme.muted} style={styles.iconGap} />
           <Text style={styles.meetingDetailText} numberOfLines={1}>
             {meeting.location}
           </Text>
@@ -210,7 +216,7 @@ export function MeetingCard({ meeting, action = 'meeting_scheduled', conflicts =
       )}
       {!!meeting.meeting_link && (
         <View style={styles.meetingDetail}>
-          <CustomIcon name="link" size={13} color={a.link} style={{ marginRight: 6 }} />
+          <CustomIcon name="link" size={13} color={a.link} style={styles.iconGap} />
           <Text style={[styles.meetingDetailText, { color: a.link }]} numberOfLines={1}>
             {meeting.meeting_link}
           </Text>
@@ -218,7 +224,7 @@ export function MeetingCard({ meeting, action = 'meeting_scheduled', conflicts =
       )}
       {conflicts && conflicts.length > 0 && (
         <View style={styles.conflictBox}>
-          <CustomIcon name="alert-circle" size={13} color={theme.danger} style={{ marginRight: 5 }} />
+          <CustomIcon name="alert-circle" size={13} color={theme.danger} style={styles.iconGap} />
           <Text style={styles.conflictText}>Overlaps with “{conflicts[0].title || 'another event'}”</Text>
         </View>
       )}
@@ -234,7 +240,7 @@ export function MeetingCard({ meeting, action = 'meeting_scheduled', conflicts =
           })
         }
       >
-        <CustomIcon name="calendar" size={14} color={theme.brandText} style={{ marginRight: 6 }} />
+        <CustomIcon name="calendar" size={14} color={theme.brandText} style={styles.iconGap} />
         <Text style={styles.calendarBtnText}>View in calendar</Text>
       </TouchableOpacity>
     </View>
@@ -247,8 +253,8 @@ export function MeetingsListCard({ meetings, navigation }) {
   if (!meetings || !Array.isArray(meetings) || meetings.length === 0) return null;
   return (
     <View style={styles.meetingBox}>
-      <View style={[styles.rowCenter, { marginBottom: 6 }]}>
-        <CustomIcon name="calendar" size={13} color={accents(theme).orange} style={{ marginRight: 6 }} />
+      <View style={[styles.rowCenter, styles.cardHeading]}>
+        <CustomIcon name="calendar" size={13} color={accents(theme).orange} style={styles.iconGap} />
         <Text style={styles.meetingTag}>Scheduled meetings ({meetings.length})</Text>
       </View>
       {meetings.map((m, idx) => {
@@ -268,7 +274,7 @@ export function MeetingsListCard({ meetings, navigation }) {
             }
           >
             <View style={styles.meetingBullet} />
-            <View style={{ flex: 1 }}>
+            <View style={styles.flexOne}>
               <Text style={styles.meetingListTitle}>{m.title}</Text>
               <Text style={styles.meetingListTime}>
                 {timeDisplay} ({m.duration_minutes || 30}m){m.location ? `  ·  ${m.location}` : ''}
@@ -279,7 +285,7 @@ export function MeetingsListCard({ meetings, navigation }) {
         );
       })}
       <TouchableOpacity style={styles.calendarBtn} activeOpacity={0.85} onPress={() => goMeetings(navigation, undefined)}>
-        <CustomIcon name="calendar" size={14} color={theme.brandText} style={{ marginRight: 6 }} />
+        <CustomIcon name="calendar" size={14} color={theme.brandText} style={styles.iconGap} />
         <Text style={styles.calendarBtnText}>Open calendar</Text>
       </TouchableOpacity>
     </View>
@@ -304,9 +310,9 @@ export function DocumentBubble({ item, isMe, sending, onOpen }) {
       style={[styles.docCard, isMe ? styles.docCardMe : styles.docCardThem]}
     >
       <View style={[styles.docIcon, { backgroundColor: fileTypeColor(label) }]}>
-        <CustomIcon name="file-text" size={20} color="#FFFFFF" />
+        <CustomIcon name="file-text" size={20} color={FIXED.white} />
       </View>
-      <View style={{ flex: 1 }}>
+      <View style={styles.flexOne}>
         <Text style={[styles.docName, isMe && styles.messageTextMe]} numberOfLines={2}>
           {name}
         </Text>
@@ -324,6 +330,7 @@ export function DocumentBubble({ item, isMe, sending, onOpen }) {
 export function MessageRow({
   item,
   prev,
+  next,
   vibe,
   highlighted,
   playing,
@@ -361,9 +368,10 @@ export function MessageRow({
   // Still in the outbox (no network yet): tapping offers "Send now" / "Delete"
   const isUnsent = isFailed || s === 'queued';
   const showDay = !!item.ts && (!prev || !prev.ts || dayKey(prev.ts) !== dayKey(item.ts));
-  // A new run of bubbles starts when someone else speaks (in groups: a different member)
-  const firstInGroup =
-    !prev || prev.sender !== item.sender || showDay || (isGroup && prev.senderId !== item.senderId);
+  // A run: one person's messages a few minutes apart (chatHelpers sameRun). Runs sit close
+  // together, share one straight edge and show the time once, on their last bubble.
+  const firstInGroup = showDay || !sameRun(prev, item, isGroup);
+  const lastInGroup = !sameRun(item, next, isGroup);
   // Group chats label incoming bubbles with the member's name and avatar, like WhatsApp
   const showSender = isGroup && !isMe && item.sender === 'them';
   const senderColor = memberColor(item.senderId);
@@ -379,7 +387,7 @@ export function MessageRow({
   // "You changed the chat theme to In love 💕": a centred notice, like the group events below
   if (item.metadata?.type === CHAT_THEME) {
     return (
-      <View style={{ marginTop: 6 }}>
+      <View style={styles.systemRow}>
         {dayChip}
         <View style={styles.dayChipWrap}>
           <TouchableOpacity
@@ -397,7 +405,7 @@ export function MessageRow({
   // "Alice added Dan", "Bob left"…: a centred notice, not a bubble
   if (item.sender === 'system') {
     return (
-      <View style={{ marginTop: 6 }}>
+      <View style={styles.systemRow}>
         {dayChip}
         <View style={styles.dayChipWrap}>
           <View style={[styles.systemChip, vibe.dark && styles.dayChipDark]}>
@@ -435,6 +443,15 @@ export function MessageRow({
   const isPolaroid = isImage && item.metadata?.style === PHOTO_STYLE_POLAROID && !mediaHidden;
   // Each polaroid leans its own way (from its id), and keeps that tilt
   const polaroidTilt = `${(String(item.localKey || item.id || '').length + (isMe ? 1 : 0)) % 2 ? 2.5 : -2.5}deg`;
+  // Plain text: the time tucks into the end of the last line instead of taking a line of its own
+  const isPlainText =
+    !!item.text && !isLetter && !isSticker && !isLove && !isDocument && !isAudio && !isImage && !isFlash && !isSplit && !hasMeetingCards;
+  // Cards with their own shape (stickers, love cards, polaroids) keep their corners
+  const shaped = !isSticker && !isLove && !isPolaroid;
+
+  // Time and ticks: once per run (on its last bubble), and always on edited or not-yet-sent messages
+  const showMeta = lastInGroup || isUnsent || s === 'sending' || !!item.is_edited;
+  const letterTick = isMe && prefs.letterTicks !== false && (s === 'sent' || s === 'delivered' || s === 'read');
 
   const tickStyle = isFailed
     ? styles.ticksFailed
@@ -443,6 +460,40 @@ export function MessageRow({
       : s === 'delivered'
         ? styles.ticksDelivered
         : styles.ticksSent;
+
+  const metaContent = (
+    <>
+      {item.is_edited && <Text style={styles.editedTag}>edited</Text>}
+      <Text style={styles.timeText}>{item.time}</Text>
+      {isMe &&
+        (letterTick ? (
+          // Love letters instead of ticks: closed → sealed with a heart → opened
+          <View style={styles.letterTick}>
+            <LetterTick
+              status={s}
+              color={s === 'delivered' ? theme.muted : theme.placeholder}
+              heart={theme.brand}
+              bg={meTint || theme.bubbleMe}
+            />
+          </View>
+        ) : (
+          <Text style={[styles.ticksText, tickStyle]}>{renderStatusTicks(s)}</Text>
+        ))}
+    </>
+  );
+
+  // Invisible text as wide as the time and ticks, at the end of the message: it keeps room for
+  // them on the last line, or wraps to a line of its own when that line is full
+  const NBSP = ' ';
+  const metaSpacer = showMeta && isPlainText && (
+    <Text style={styles.metaSpacer} accessibilityElementsHidden importantForAccessibility="no">
+      {' '}
+      {NBSP}
+      {item.is_edited ? `edited${NBSP}${NBSP}` : ''}
+      {String(item.time || '').replace(/\s/g, NBSP)}
+      {isMe ? '    ' : ''}
+    </Text>
+  );
 
   const renderBody = () => {
     if (isLetter) return <LetterBubble item={item} isMe={isMe} />;
@@ -462,6 +513,7 @@ export function MessageRow({
             <TouchableOpacity
               style={styles.loveBackBtn}
               onPress={() => onSendLove(love.backId || love.id)}
+              hitSlop={SPACE.xs}
               accessibilityRole="button"
               accessibilityLabel={love.back}
             >
@@ -521,7 +573,7 @@ export function MessageRow({
       }
       return (
         <View>
-          <TouchableOpacity activeOpacity={0.9} onPress={() => uri && onOpenImage(uri)}>
+          <TouchableOpacity activeOpacity={0.9} onPress={() => uri && onOpenImage(uri)} accessibilityLabel="Open photo">
             <View style={styles.imageWrap}>
               {uri ? (
                 <Image source={{ uri }} style={styles.imageThumb} resizeMode="cover" />
@@ -543,8 +595,8 @@ export function MessageRow({
     if (isFlash) {
       return (
         <View>
-          <View style={[styles.rowCenter, { marginBottom: 6 }]}>
-            <CustomIcon name="zap" size={16} color={theme.brand} style={{ marginRight: 6 }} />
+          <View style={[styles.rowCenter, styles.cardHeading]}>
+            <CustomIcon name="zap" size={16} color={theme.brand} style={styles.iconGap} />
             <Text style={styles.flashTitle}>
               {item.metadata.flash_type === 'peek'
                 ? 'Peek and burn (5s)'
@@ -555,12 +607,12 @@ export function MessageRow({
           </View>
           {item.metadata.burned ? (
             <View style={styles.rowCenter}>
-              <CustomIcon name="trash-2" size={14} color={theme.danger} style={{ marginRight: 5 }} />
+              <CustomIcon name="trash-2" size={14} color={theme.danger} style={styles.iconGap} />
               <Text style={styles.flashBurned}>Message expired and deleted</Text>
             </View>
           ) : !item.metadata.revealed && !isMe ? (
-            <TouchableOpacity style={styles.flashReveal} onPress={() => onRevealFlash(item)}>
-              <CustomIcon name="lock" size={16} color={theme.brandText} style={{ marginRight: 6 }} />
+            <TouchableOpacity style={styles.flashReveal} onPress={() => onRevealFlash(item)} accessibilityRole="button">
+              <CustomIcon name="lock" size={16} color={theme.brandText} style={styles.iconGap} />
               <Text style={styles.flashRevealText}>Tap to reveal</Text>
             </TouchableOpacity>
           ) : (
@@ -573,8 +625,8 @@ export function MessageRow({
     if (isSplit) {
       return (
         <View>
-          <View style={[styles.rowCenter, { marginBottom: 4 }]}>
-            <CustomIcon name="file-text" size={18} color={a.green} style={{ marginRight: 6 }} />
+          <View style={[styles.rowCenter, styles.cardHeadingTight]}>
+            <CustomIcon name="file-text" size={18} color={a.green} style={styles.iconGap} />
             <Text style={styles.splitTitle}>{item.metadata.title}</Text>
           </View>
           <Text style={styles.splitAmount}>₹{item.metadata.total_amount}</Text>
@@ -582,8 +634,9 @@ export function MessageRow({
           <TouchableOpacity
             style={[styles.splitBtn, item.metadata.settled && styles.splitBtnSettled]}
             onPress={() => onToggleSplit(item.id)}
+            accessibilityRole="button"
           >
-            <CustomIcon name={item.metadata.settled ? 'check-circle' : 'check'} size={15} color={theme.brandText} style={{ marginRight: 6 }} />
+            <CustomIcon name={item.metadata.settled ? 'check-circle' : 'check'} size={15} color={theme.brandText} style={styles.iconGap} />
             <Text style={styles.splitBtnText}>{item.metadata.settled ? 'Settled' : 'Mark as paid'}</Text>
           </TouchableOpacity>
         </View>
@@ -592,7 +645,12 @@ export function MessageRow({
 
     return (
       <View>
-        {!!item.text && <Text style={[styles.messageText, isMe && styles.messageTextMe]}>{renderFormattedMessageText(item.text, isMe, styles)}</Text>}
+        {!!item.text && (
+          <Text style={[styles.messageText, isMe && styles.messageTextMe]}>
+            {renderFormattedMessageText(item.text, isMe, styles)}
+            {metaSpacer}
+          </Text>
+        )}
         {item.metadata?.meeting && (
           <MeetingCard
             meeting={item.metadata.meeting}
@@ -607,7 +665,7 @@ export function MessageRow({
   };
 
   return (
-    <View style={{ marginTop: firstInGroup ? 8 : 2 }}>
+    <View style={firstInGroup ? styles.rowFirstInRun : styles.rowInRun}>
       {dayChip}
 
       {/* Like WhatsApp: marks where the messages you hadn't read yet start (until you leave the chat) */}
@@ -624,7 +682,8 @@ export function MessageRow({
         <PopIn from={isMe ? 'right' : 'left'} enabled={animateIn} animKey={messageKey(item)}>
         <View style={[styles.messageRow, isMe ? styles.rowRight : styles.rowLeft]}>
           {showSender &&
-            (firstInGroup ? (
+            (lastInGroup ? (
+              // The member's avatar sits next to the last bubble of their run, like the time
               <MiniAvatar
                 name={item.senderName}
                 color={senderColor}
@@ -641,12 +700,14 @@ export function MessageRow({
             disabled={hasMeetingCards && !isUnsent}
             onPress={() => isUnsent && onFailedPress(item)}
             onLongPress={() => onLongPress(item)}
+            delayLongPress={300}
             style={[
               styles.bubble,
               isMe ? styles.bubbleMe : styles.bubbleThem,
               meTint && { backgroundColor: meTint },
               isLove && styles.bubbleLove,
-              firstInGroup && (isMe ? styles.tailMe : styles.tailThem),
+              shaped && (isMe ? styles.tailMe : styles.tailThem),
+              shaped && !lastInGroup && (isMe ? styles.joinMe : styles.joinThem),
               isFlash && styles.bubbleFlash,
               isSplit && styles.bubbleSplit,
               isImage && styles.bubbleImage,
@@ -673,9 +734,11 @@ export function MessageRow({
                 activeOpacity={0.8}
                 style={[styles.replyQuote, isMe ? styles.replyQuoteMe : styles.replyQuoteThem]}
                 onPress={() => item.reply_to && onJumpToReply(item.reply_to)}
+                accessibilityRole="button"
+                accessibilityLabel="Show the message this replies to"
               >
                 <View style={[styles.replyBar, { backgroundColor: isMe ? theme.brand : theme.success }]} />
-                <View style={{ flex: 1 }}>
+                <View style={styles.flexOne}>
                   <Text style={[styles.replyAuthor, { color: isMe ? a.amber : a.green }]} numberOfLines={1}>
                     {item.reply_to.sender || 'Replied message'}
                   </Text>
@@ -688,24 +751,16 @@ export function MessageRow({
 
             {renderBody()}
 
-            <View style={[styles.metaRow, isSticker && (isMe ? styles.stickerMetaMe : styles.stickerMetaThem)]}>
-              {item.is_edited && <Text style={styles.editedTag}>edited  </Text>}
-              <Text style={styles.timeText}>{item.time}</Text>
-              {isMe &&
-                (prefs.letterTicks !== false && (s === 'sent' || s === 'delivered' || s === 'read') ? (
-                  // Love letters instead of ticks: closed → sealed with a heart → opened
-                  <View style={styles.letterTick}>
-                    <LetterTick
-                      status={s}
-                      color={s === 'delivered' ? theme.muted : theme.placeholder}
-                      heart={theme.dark ? '#FB7185' : '#E11D48'}
-                      bg={meTint || theme.bubbleMe}
-                    />
-                  </View>
-                ) : (
-                  <Text style={[styles.ticksText, tickStyle]}>{renderStatusTicks(s)}</Text>
-                ))}
-            </View>
+            {showMeta &&
+              (isPlainText ? (
+                <View style={styles.metaInline} pointerEvents="none">
+                  {metaContent}
+                </View>
+              ) : (
+                <View style={[styles.metaRow, isSticker && (isMe ? styles.stickerMetaMe : styles.stickerMetaThem)]}>
+                  {metaContent}
+                </View>
+              ))}
           </TouchableOpacity>
           {item.reactions?.length > 0 && (
             <ReactionChips
@@ -715,6 +770,21 @@ export function MessageRow({
               onToggle={(emoji) => onReact?.(item, emoji)}
               onShowAll={() => onShowReactions?.(item)}
             />
+          )}
+          {/* Not sent yet: say so in words under the bubble, not only with a red edge */}
+          {isMe && isUnsent && (
+            <TouchableOpacity
+              style={styles.failedNote}
+              onPress={() => onFailedPress(item)}
+              hitSlop={{ top: SPACE.md, bottom: SPACE.md, left: SPACE.sm, right: SPACE.sm }}
+              accessibilityRole="button"
+              accessibilityLabel={isFailed ? 'Not sent. Tap to retry or delete' : 'Waiting for connection. Tap for options'}
+            >
+              <CustomIcon name={isFailed ? 'alert-circle' : 'clock'} size={12} color={isFailed ? theme.danger : theme.muted} />
+              <Text style={isFailed ? styles.failedNoteText : styles.pendingNoteText}>
+                {isFailed ? 'Not sent · Tap to retry' : 'Waiting for connection…'}
+              </Text>
+            </TouchableOpacity>
           )}
           </View>
         </View>

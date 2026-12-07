@@ -21,7 +21,8 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { sendOtpApi, verifyOtpApi, consumeSessionEndReason, SESSION_END } from '../services/api';
 import { useTheme, useThemedStyles, BRAND } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
-import KeyboardAvoider from '../components/KeyboardAvoider';
+import { SPACE } from '../theme/theme';
+import KeyboardAvoider, { KEYBOARD_MEASURED } from '../components/KeyboardAvoider';
 import { FadeIn, prefersReducedMotion, useAppear, useSheetMotion } from '../components/motion';
 import { LiquidBlob, LiquidButton } from '../components/liquid';
 
@@ -338,6 +339,7 @@ export default function LoginScreen() {
   const [error, setError] = useState('');
   const [resendIn, setResendIn] = useState(0);
   const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const cardInset = Math.max(insets.bottom, SPACE.lg) + SPACE.sm;
 
   const otpRef = useRef(null);
   const verifyingRef = useRef(false);
@@ -639,7 +641,9 @@ export default function LoginScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar barStyle="light-content" backgroundColor={COLORS.brand} />
 
-      <KeyboardAvoider style={styles.keyboardArea}>
+      {/* The card's bottom padding stays put; the avoider lets its safe-area part go behind the
+          keyboard (no second layout change, so nothing jumps when it opens) */}
+      <KeyboardAvoider style={styles.keyboardArea} bottomInset={cardInset - SPACE.lg}>
         <ScrollView
           ref={scrollRef}
           style={styles.scroll}
@@ -687,7 +691,7 @@ export default function LoginScreen() {
 
                 <Floating style={{ top: 150, right: 40 }} delay={300} distance={9}>
                   <View style={styles.reaction}>
-                    <Text style={{ fontSize: 18 }}>❤️</Text>
+                    <Text style={{ fontSize: 18, fontFamily: FONTS.regular }}>❤️</Text>
                   </View>
                 </Floating>
               </Animated.View>
@@ -744,7 +748,8 @@ export default function LoginScreen() {
           <Animated.View
             style={[
               styles.card,
-              { paddingBottom: keyboardVisible ? 16 : Math.max(insets.bottom, 16) + 8 },
+              // Android 14 and older shrink the window for the keyboard instead: drop the safe area there
+              { paddingBottom: !KEYBOARD_MEASURED && keyboardVisible ? SPACE.lg : cardInset },
               cardStyle,
             ]}
           >
@@ -964,7 +969,7 @@ const makeStyles = (t) =>
     bubbleIn: { backgroundColor: '#FFFFFF', borderBottomLeftRadius: 4 },
     bubbleOut: { backgroundColor: COLORS.ink, borderBottomRightRadius: 4 },
     line: { height: 6, borderRadius: 3 },
-    ticks: { color: COLORS.brand, fontSize: 10, fontWeight: '800', alignSelf: 'flex-end', marginTop: 4 },
+    ticks: { color: COLORS.brand, fontSize: 10, fontFamily: FONTS.heavy, alignSelf: 'flex-end', marginTop: 4 },
     typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 12 },
     typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.ink },
     reaction: {
@@ -1028,12 +1033,12 @@ const makeStyles = (t) =>
       paddingHorizontal: 14,
       marginBottom: 16,
     },
-    noticeText: { color: t.brandStrong, fontSize: 13.5, fontWeight: '600' },
+    noticeText: { color: t.brandStrong, fontSize: 13.5, fontFamily: FONTS.semibold },
     heading: { fontSize: 24, fontFamily: FONTS.heavy, color: t.text, letterSpacing: 0.2 },
-    subheading: { fontSize: 14.5, color: t.muted, lineHeight: 21, marginTop: 6, marginBottom: 22 },
-    subheadingStrong: { color: t.text, fontWeight: '700' },
+    subheading: { fontSize: 14.5, fontFamily: FONTS.regular, color: t.muted, lineHeight: 21, marginTop: 6, marginBottom: 22 },
+    subheadingStrong: { color: t.text, fontFamily: FONTS.bold },
 
-    label: { fontSize: 13.5, fontWeight: '700', color: t.text, marginBottom: 8 },
+    label: { fontSize: 13.5, fontFamily: FONTS.bold, color: t.text, marginBottom: 8 },
     inputContainer: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1063,7 +1068,7 @@ const makeStyles = (t) =>
       justifyContent: 'center',
       marginRight: 4,
     },
-    completeCheckText: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+    completeCheckText: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.heavy },
     inputError: { borderColor: t.danger, backgroundColor: t.dangerSoft },
     codeBox: {
       flexDirection: 'row',
@@ -1074,20 +1079,20 @@ const makeStyles = (t) =>
       borderRightColor: t.border,
       height: 30,
     },
-    codeText: { fontSize: 16, fontWeight: '700', color: t.text },
-    chevron: { marginLeft: 6, color: t.muted, fontSize: 12 },
+    codeText: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    chevron: { marginLeft: 6, color: t.muted, fontSize: 12, fontFamily: FONTS.regular },
     textInput: {
       flex: 1,
       fontSize: 17,
-      fontWeight: '600',
+      fontFamily: FONTS.semibold,
       color: t.text,
       height: '100%',
       paddingVertical: 0,
       letterSpacing: 0.5,
     },
     clearBtn: { padding: 6 },
-    clearBtnText: { color: t.placeholder, fontSize: 14, fontWeight: 'bold' },
-    errorText: { color: t.danger, fontSize: 13, fontWeight: '600', marginTop: 10 },
+    clearBtnText: { color: t.placeholder, fontSize: 14, fontFamily: FONTS.bold },
+    errorText: { color: t.danger, fontSize: 13, fontFamily: FONTS.semibold, marginTop: 10 },
 
     button: {
       backgroundColor: t.brand,
@@ -1102,17 +1107,17 @@ const makeStyles = (t) =>
       shadowRadius: 6,
     },
     buttonDisabled: { opacity: 0.5, elevation: 0, shadowOpacity: 0 },
-    buttonText: { color: t.brandText, fontSize: 16.5, fontWeight: '800', letterSpacing: 0.3 },
+    buttonText: { color: t.brandText, fontSize: 16.5, fontFamily: FONTS.heavy, letterSpacing: 0.3 },
 
     terms: {
-      fontSize: 12.5,
+      fontSize: 12.5, fontFamily: FONTS.regular,
       color: t.muted,
       textAlign: 'center',
       lineHeight: 18,
       marginTop: 18,
       paddingHorizontal: 8,
     },
-    termsLink: { color: t.text, fontWeight: '700' },
+    termsLink: { color: t.text, fontFamily: FONTS.bold },
 
     /* OTP */
     otpRow: { flexDirection: 'row', justifyContent: 'space-between' },
@@ -1129,7 +1134,7 @@ const makeStyles = (t) =>
     otpBoxFilled: { backgroundColor: t.brandPale, borderColor: t.brand },
     otpBoxActive: { borderColor: t.brand, backgroundColor: t.surface },
     otpBoxError: { borderColor: t.danger, backgroundColor: t.dangerSoft },
-    otpChar: { fontSize: 24, fontWeight: '800', color: t.text },
+    otpChar: { fontSize: 24, fontFamily: FONTS.heavy, color: t.text },
     otpGlow: {
       position: 'absolute',
       top: -5,
@@ -1159,24 +1164,24 @@ const makeStyles = (t) =>
       backgroundColor: t.brand,
       color: t.brandText,
       fontSize: 11,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       paddingHorizontal: 7,
       paddingVertical: 2,
       borderRadius: 6,
       overflow: 'hidden',
     },
-    otpBannerCode: { fontSize: 18, fontWeight: '800', color: t.brandStrong, letterSpacing: 2 },
-    otpBannerTap: { fontSize: 12, fontWeight: '700', color: t.brandStrong },
+    otpBannerCode: { fontSize: 18, fontFamily: FONTS.heavy, color: t.brandStrong, letterSpacing: 2 },
+    otpBannerTap: { fontSize: 12, fontFamily: FONTS.bold, color: t.brandStrong },
 
     resendRow: { alignItems: 'center', marginTop: 18 },
-    resendMuted: { color: t.muted, fontSize: 14, fontWeight: '500' },
-    resendTimer: { color: t.text, fontWeight: '800' },
-    resendLink: { color: t.text, fontSize: 14.5, fontWeight: '800', textDecorationLine: 'underline' },
+    resendMuted: { color: t.muted, fontSize: 14, fontFamily: FONTS.semibold },
+    resendTimer: { color: t.text, fontFamily: FONTS.heavy },
+    resendLink: { color: t.text, fontSize: 14.5, fontFamily: FONTS.heavy, textDecorationLine: 'underline' },
     backLink: { alignItems: 'center', marginTop: 10, paddingVertical: 8 },
-    backLinkText: { color: t.muted, fontSize: 13.5, fontWeight: '600' },
+    backLinkText: { color: t.muted, fontSize: 13.5, fontFamily: FONTS.semibold },
 
     footer: { alignItems: 'center', marginTop: 26 },
-    footerText: { fontSize: 13, color: t.muted, fontWeight: '500' },
+    footerText: { fontSize: 13, color: t.muted, fontFamily: FONTS.semibold },
 
     /* Country picker */
     modalWrap: { flex: 1, justifyContent: 'flex-end' },
@@ -1197,7 +1202,7 @@ const makeStyles = (t) =>
       backgroundColor: t.border,
       marginBottom: 14,
     },
-    sheetTitle: { fontSize: 18, fontWeight: '800', color: t.text, marginBottom: 12 },
+    sheetTitle: { fontSize: 18, fontFamily: FONTS.heavy, color: t.text, marginBottom: 12 },
     sheetSearch: {
       height: 46,
       borderRadius: 14,
@@ -1205,7 +1210,7 @@ const makeStyles = (t) =>
       borderWidth: 1.5,
       borderColor: t.border,
       paddingHorizontal: 14,
-      fontSize: 15,
+      fontSize: 15, fontFamily: FONTS.regular,
       color: t.text,
       marginBottom: 8,
     },
@@ -1218,7 +1223,7 @@ const makeStyles = (t) =>
       borderRadius: 12,
     },
     countryRowSelected: { backgroundColor: t.brandPale },
-    countryFlag: { fontSize: 22, marginRight: 12 },
-    countryName: { flex: 1, fontSize: 15.5, fontWeight: '600', color: t.text },
-    countryDial: { fontSize: 15, fontWeight: '700', color: t.muted },
+    countryFlag: { fontSize: 22, fontFamily: FONTS.regular, marginRight: 12 },
+    countryName: { flex: 1, fontSize: 15.5, fontFamily: FONTS.semibold, color: t.text },
+    countryDial: { fontSize: 15, fontFamily: FONTS.bold, color: t.muted },
   });

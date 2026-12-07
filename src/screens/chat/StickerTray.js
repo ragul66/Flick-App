@@ -12,6 +12,7 @@ import { appAlert } from '../../services/dialog';
 import { STICKER_CATEGORIES, stickersIn } from '../../data/stickers';
 import { addStickerFromAsset, removeMySticker, useStickers } from '../../services/stickers';
 import { Sheet } from './ChatControls';
+import { FONTS } from '../../theme/fonts';
 
 const COLUMNS = 4;
 // The sheet has 20 px padding on each side
@@ -140,7 +141,7 @@ export default function StickerTray({ visible, onClose, onSend }) {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 19, fontWeight: '800', marginBottom: 12 },
+  title: { fontSize: 19, fontFamily: FONTS.heavy, marginBottom: 12 },
   tabs: { flexGrow: 0, marginHorizontal: -20, marginBottom: 8 },
   tabsInner: { paddingHorizontal: 20 },
   tab: {
@@ -153,8 +154,8 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  tabIcon: { fontSize: 16, marginRight: 6 },
-  tabLabel: { fontSize: 13.5, fontWeight: '800' },
+  tabIcon: { fontSize: 16, fontFamily: FONTS.regular, marginRight: 6 },
+  tabLabel: { fontSize: 13.5, fontFamily: FONTS.heavy },
   gridScroll: { maxHeight: 360, marginHorizontal: -4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 6 },
   tile: { width: TILE, height: TILE + 6, alignItems: 'center', justifyContent: 'center' },
@@ -167,6 +168,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  addLabel: { fontSize: 12, fontWeight: '800', marginTop: 4 },
-  hint: { fontSize: 12.5, lineHeight: 17, marginTop: 8, textAlign: 'center' },
+  addLabel: { fontSize: 12, fontFamily: FONTS.heavy, marginTop: 4 },
+  hint: { fontSize: 12.5, fontFamily: FONTS.regular, lineHeight: 17, marginTop: 8, textAlign: 'center' },
 });

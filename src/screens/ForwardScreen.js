@@ -25,6 +25,8 @@ import {
 } from '../services/forward';
 import { localStorageService } from '../services/localStorage';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 /** What's being forwarded, in one line: "📷 Photo", "📄 report.pdf", or the text. */
 const previewOf = (message) => {
@@ -270,8 +272,8 @@ const makeStyles = (t) =>
     body: { flex: 1, backgroundColor: t.surface },
     header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 10, minHeight: 60 },
     headerBtn: { padding: 8, marginRight: 6 },
-    headerTitle: { fontSize: 18, fontWeight: '800', color: t.headerText },
-    headerSub: { fontSize: 12.5, color: t.headerMuted, marginTop: 1 },
+    headerTitle: { ...TYPE.title, color: t.headerText },
+    headerSub: { fontSize: 12.5, fontFamily: FONTS.regular, color: t.headerMuted, marginTop: 1 },
 
     searchWrap: {
       flexDirection: 'row',
@@ -283,15 +285,15 @@ const makeStyles = (t) =>
       paddingHorizontal: 12,
       height: 46,
     },
-    searchInput: { flex: 1, color: t.text, fontSize: 16, marginLeft: 8, paddingVertical: 0 },
-    notice: { color: t.danger, fontSize: 13, marginHorizontal: 20, marginTop: 8 },
+    searchInput: { flex: 1, color: t.text, fontSize: 16, fontFamily: FONTS.regular, marginLeft: 8, paddingVertical: 0 },
+    notice: { color: t.danger, fontSize: 13, fontFamily: FONTS.regular, marginHorizontal: 20, marginTop: 8 },
 
-    sectionTitle: { fontSize: 13, fontWeight: '700', color: t.muted, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 6 },
+    sectionTitle: { fontSize: 13, fontFamily: FONTS.bold, color: t.muted, paddingHorizontal: 16, paddingTop: 18, paddingBottom: 6 },
     row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 },
     rowPressed: { backgroundColor: t.surfaceAlt },
     rowText: { flex: 1, marginLeft: 14 },
-    rowTitle: { fontSize: 16, fontWeight: '700', color: t.text },
-    rowSub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    rowTitle: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    rowSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
     tick: {
       position: 'absolute',
       right: -2,
@@ -306,7 +308,7 @@ const makeStyles = (t) =>
       justifyContent: 'center',
     },
     actionIcon: { width: 46, height: 46, borderRadius: 23, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
-    empty: { fontSize: 14, color: t.muted, paddingHorizontal: 20, paddingVertical: 24, lineHeight: 20, textAlign: 'center' },
+    empty: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, paddingHorizontal: 20, paddingVertical: 24, lineHeight: 20, textAlign: 'center' },
 
     bar: {
       position: 'absolute',
@@ -321,6 +323,6 @@ const makeStyles = (t) =>
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: t.border || 'rgba(0,0,0,0.1)',
     },
-    barNames: { flex: 1, fontSize: 14, color: t.text, marginRight: 12 },
+    barNames: { flex: 1, fontSize: 14, fontFamily: FONTS.regular, color: t.text, marginRight: 12 },
     sendBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },
   });

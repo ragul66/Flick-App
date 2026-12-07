@@ -16,6 +16,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { prefersReducedMotion } from './motion';
+import { FONTS } from '../theme/fonts';
 
 /* ------------------------------ LiquidBlob ----------------------------- */
 
@@ -298,5 +299,5 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
   },
   liquidPress: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  liquidText: { fontSize: 16.5, fontWeight: '800', letterSpacing: 0.3 },
+  liquidText: { fontSize: 16.5, fontFamily: FONTS.heavy, letterSpacing: 0.3 },
 });

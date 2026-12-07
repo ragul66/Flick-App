@@ -29,6 +29,8 @@ import {
 import { appAlert } from '../services/dialog';
 import { serverDate } from '../services/time';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 
 const CODE_LENGTH = 8;
 const cleanCode = text => String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LENGTH);
@@ -275,7 +277,7 @@ const makeStyles = t =>
       paddingVertical: 12,
     },
     headerBtn: { padding: 8, marginRight: 6 },
-    headerTitle: { flex: 1, fontSize: 18, fontWeight: '800', color: t.headerText },
+    headerTitle: { ...TYPE.title, flex: 1, color: t.headerText },
 
     hero: {
       alignItems: 'center',
@@ -292,8 +294,8 @@ const makeStyles = t =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    heroTitle: { fontSize: 19, fontWeight: '800', color: t.text, marginTop: 16 },
-    heroText: { fontSize: 14, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
+    heroTitle: { fontSize: 19, fontFamily: FONTS.heavy, color: t.text, marginTop: 16 },
+    heroText: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, textAlign: 'center', marginTop: 6, lineHeight: 20 },
     linkBtn: {
       marginTop: 18,
       backgroundColor: t.brand,
@@ -301,14 +303,14 @@ const makeStyles = t =>
       paddingVertical: 12,
       paddingHorizontal: 28,
     },
-    linkBtnText: { color: t.brandText, fontWeight: '800', fontSize: 15 },
+    linkBtnText: { color: t.brandText, fontFamily: FONTS.heavy, fontSize: 15 },
 
     section: { backgroundColor: t.surface, marginBottom: 10, paddingVertical: 8 },
-    sectionTitle: { fontSize: 14, fontWeight: '800', color: t.text, paddingHorizontal: 16, paddingTop: 8 },
-    sectionHint: { fontSize: 13, color: t.muted, paddingHorizontal: 16, paddingBottom: 6, marginTop: 2 },
-    empty: { fontSize: 14, color: t.muted, paddingHorizontal: 16, paddingVertical: 14 },
+    sectionTitle: { fontSize: 14, fontFamily: FONTS.heavy, color: t.text, paddingHorizontal: 16, paddingTop: 8 },
+    sectionHint: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, paddingHorizontal: 16, paddingBottom: 6, marginTop: 2 },
+    empty: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, paddingHorizontal: 16, paddingVertical: 14 },
     errorBox: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 10 },
-    errorText: { flex: 1, fontSize: 14, color: t.muted, marginRight: 12 },
+    errorText: { flex: 1, fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginRight: 12 },
     retryBtn: {
       backgroundColor: t.brand,
       borderRadius: 20,
@@ -316,7 +318,7 @@ const makeStyles = t =>
       paddingHorizontal: 18,
       justifyContent: 'center',
     },
-    retryBtnText: { color: t.brandText, fontWeight: '800', fontSize: 14 },
+    retryBtnText: { color: t.brandText, fontFamily: FONTS.heavy, fontSize: 14 },
     row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12 },
     rowIcon: {
       width: 42,
@@ -328,16 +330,16 @@ const makeStyles = t =>
       marginRight: 14,
     },
     rowBody: { flex: 1, marginRight: 8 },
-    rowTitle: { fontSize: 15, fontWeight: '700', color: t.text },
-    rowSub: { fontSize: 13, color: t.muted, marginTop: 2 },
+    rowTitle: { fontSize: 15, fontFamily: FONTS.bold, color: t.text },
+    rowSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
 
     lockRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, marginTop: 6 },
-    lockText: { fontSize: 12, color: t.muted, marginLeft: 6, textAlign: 'center', flexShrink: 1 },
+    lockText: { fontSize: 12, fontFamily: FONTS.regular, color: t.muted, marginLeft: 6, textAlign: 'center', flexShrink: 1 },
 
     modalWrap: { flex: 1, backgroundColor: t.overlay, justifyContent: 'center', padding: 24 },
     modalCard: { backgroundColor: t.elevated, borderRadius: 18, padding: 20 },
-    modalTitle: { fontSize: 18, fontWeight: '800', color: t.text },
-    modalText: { fontSize: 14, color: t.muted, marginTop: 6, lineHeight: 20 },
+    modalTitle: { fontSize: 18, fontFamily: FONTS.heavy, color: t.text },
+    modalText: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginTop: 6, lineHeight: 20 },
     codeInput: {
       marginTop: 16,
       borderWidth: 1.5,
@@ -345,18 +347,18 @@ const makeStyles = t =>
       borderRadius: 12,
       paddingVertical: 12,
       fontSize: 24,
-      fontWeight: '800',
+      fontFamily: FONTS.heavy,
       letterSpacing: 4,
       textAlign: 'center',
       color: t.text,
       backgroundColor: t.surfaceAlt,
     },
     codeInputError: { borderColor: t.danger },
-    codeError: { color: t.danger, fontSize: 13, marginTop: 8 },
+    codeError: { color: t.danger, fontSize: 13, fontFamily: FONTS.regular, marginTop: 8 },
     modalButtons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 18 },
     modalBtn: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 20, marginLeft: 8, minWidth: 90, alignItems: 'center' },
     modalBtnPrimary: { backgroundColor: t.brand },
-    modalBtnText: { fontSize: 15, fontWeight: '700', color: t.textSecondary },
+    modalBtnText: { fontSize: 15, fontFamily: FONTS.bold, color: t.textSecondary },
     modalBtnPrimaryText: { color: t.brandText },
     disabled: { opacity: 0.5 },
   });

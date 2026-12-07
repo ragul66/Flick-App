@@ -29,6 +29,7 @@ import {
 } from '../services/api';
 import { useTheme, useThemedStyles, BRAND, onColor } from '../theme/ThemeProvider';
 import { appAlert } from '../services/dialog';
+import { FONTS } from '../theme/fonts';
 
 /* ----------------------------- Config ----------------------------- */
 
@@ -84,7 +85,7 @@ function Avatar({ size, color, url, name }) {
             {url ? (
                 <Image source={{ uri: url }} style={{ width: size, height: size }} />
             ) : (
-                <Text style={{ fontSize: size * 0.36, fontWeight: '800', color: onColor(color) }}>
+                <Text style={{ fontSize: size * 0.36, fontFamily: FONTS.heavy, color: onColor(color) }}>
                     {getInitials(name)}
                 </Text>
             )}
@@ -717,7 +718,7 @@ const makeStyles = (t) => {
         },
         // White pill on the rose bar; brand pill on the dark bar
         pillDark: { backgroundColor: t.dark ? t.brand : t.header },
-        pillText: { color: onHero, fontSize: 13.5, fontWeight: '700' },
+        pillText: { color: onHero, fontSize: 13.5, fontFamily: FONTS.bold },
         pillDarkText: { color: t.dark ? t.brandText : t.headerText },
 
         /* Hero */
@@ -736,9 +737,9 @@ const makeStyles = (t) => {
         progressDot: { width: 22, height: 6, borderRadius: 3, marginRight: 5 },
         progressDotDone: { backgroundColor: onHero },
         progressDotActive: { backgroundColor: onHero },
-        progressText: { marginLeft: 6, fontSize: 12.5, fontWeight: '700', color: onHeroMuted },
-        mainHeading: { fontSize: 28, fontWeight: '900', color: onHero, letterSpacing: -0.3 },
-        subHeading: { fontSize: 14.5, color: onHeroMuted, marginTop: 6, lineHeight: 21, fontWeight: '500' },
+        progressText: { marginLeft: 6, fontSize: 12.5, fontFamily: FONTS.bold, color: onHeroMuted },
+        mainHeading: { fontSize: 28, fontFamily: FONTS.heavy, color: onHero, letterSpacing: -0.3 },
+        subHeading: { fontSize: 14.5, color: onHeroMuted, marginTop: 6, lineHeight: 21, fontFamily: FONTS.semibold },
 
         /* Card */
         card: {
@@ -780,12 +781,12 @@ const makeStyles = (t) => {
             justifyContent: 'center',
         },
         changeAvatarBtn: { alignSelf: 'center', paddingVertical: 6, paddingHorizontal: 14, marginBottom: 22 },
-        changeAvatarText: { color: t.text, fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
+        changeAvatarText: { color: t.text, fontSize: 14, fontFamily: FONTS.bold, textDecorationLine: 'underline' },
 
         /* Fields */
         labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-        inputLabel: { fontSize: 13.5, fontWeight: '700', color: t.text },
-        charCount: { fontSize: 12, color: t.placeholder, fontWeight: '500' },
+        inputLabel: { fontSize: 13.5, fontFamily: FONTS.bold, color: t.text },
+        charCount: { fontSize: 12, color: t.placeholder, fontFamily: FONTS.semibold },
         inputWrapper: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -798,13 +799,13 @@ const makeStyles = (t) => {
         },
         inputFocused: { borderColor: t.brand, backgroundColor: t.surface },
         inputIcon: { marginRight: 10 },
-        textInput: { flex: 1, fontSize: 15.5, color: t.text, fontWeight: '600', paddingVertical: 0, height: '100%' },
+        textInput: { flex: 1, fontSize: 15.5, color: t.text, fontFamily: FONTS.semibold, paddingVertical: 0, height: '100%' },
         clearBtn: { padding: 6 },
-        clearBtnText: { fontSize: 14, color: t.placeholder, fontWeight: 'bold' },
-        helper: { marginTop: 8, fontSize: 12.5, color: t.muted },
+        clearBtnText: { fontSize: 14, color: t.placeholder, fontFamily: FONTS.bold },
+        helper: { marginTop: 8, fontSize: 12.5, fontFamily: FONTS.regular, color: t.muted },
 
         /* Preview */
-        previewTitle: { fontSize: 13.5, fontWeight: '700', color: t.text, marginTop: 26, marginBottom: 10 },
+        previewTitle: { fontSize: 13.5, fontFamily: FONTS.bold, color: t.text, marginTop: 26, marginBottom: 10 },
         previewCard: {
             flexDirection: 'row',
             alignItems: 'center',
@@ -816,10 +817,10 @@ const makeStyles = (t) => {
         },
         previewText: { flex: 1, marginLeft: 12 },
         previewTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-        previewName: { flex: 1, fontSize: 16, fontWeight: '800', color: t.text, marginRight: 8 },
+        previewName: { flex: 1, fontSize: 16, fontFamily: FONTS.heavy, color: t.text, marginRight: 8 },
         previewNameEmpty: { color: t.muted },
-        previewTime: { fontSize: 12, color: t.success, fontWeight: '700' },
-        previewQuote: { fontSize: 13.5, color: t.muted, marginTop: 3 },
+        previewTime: { fontSize: 12, color: t.success, fontFamily: FONTS.bold },
+        previewQuote: { fontSize: 13.5, fontFamily: FONTS.regular, color: t.muted, marginTop: 3 },
 
         /* Buttons */
         primaryButton: {
@@ -835,8 +836,8 @@ const makeStyles = (t) => {
             elevation: 4,
         },
         buttonInner: { flexDirection: 'row', alignItems: 'center' },
-        primaryButtonText: { color: t.brandText, fontSize: 16.5, fontWeight: '800', letterSpacing: 0.3 },
-        footerNote: { textAlign: 'center', marginTop: 16, fontSize: 12.5, color: t.muted },
+        primaryButtonText: { color: t.brandText, fontSize: 16.5, fontFamily: FONTS.heavy, letterSpacing: 0.3 },
+        footerNote: { textAlign: 'center', marginTop: 16, fontSize: 12.5, fontFamily: FONTS.regular, color: t.muted },
 
         /* Sheet */
         modalBackdrop: { flex: 1, backgroundColor: t.overlay },
@@ -861,7 +862,7 @@ const makeStyles = (t) => {
             marginBottom: 12,
         },
         modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-        modalTitle: { fontSize: 18, fontWeight: '800', color: t.text },
+        modalTitle: { fontSize: 18, fontFamily: FONTS.heavy, color: t.text },
         modalCloseBtn: { padding: 4 },
         modalPreview: { alignItems: 'center', marginBottom: 18 },
         photoActionsRow: {
@@ -875,9 +876,9 @@ const makeStyles = (t) => {
         },
         photoAction: { alignItems: 'center' },
         photoActionIcon: { width: 54, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
-        photoActionText: { fontSize: 12.5, fontWeight: '600', color: t.textSecondary },
+        photoActionText: { fontSize: 12.5, fontFamily: FONTS.semibold, color: t.textSecondary },
         photoActionTextDanger: { color: t.danger },
-        sheetLabel: { fontSize: 13.5, fontWeight: '700', color: t.text, marginBottom: 10 },
+        sheetLabel: { fontSize: 13.5, fontFamily: FONTS.bold, color: t.text, marginBottom: 10 },
         colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
         colorCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
         colorCircleSelected: { borderWidth: 3, borderColor: t.text },
@@ -888,6 +889,6 @@ const makeStyles = (t) => {
             alignItems: 'center',
             justifyContent: 'center',
         },
-        modalDoneText: { fontSize: 16, fontWeight: '800', color: t.brandText },
+        modalDoneText: { fontSize: 16, fontFamily: FONTS.heavy, color: t.brandText },
     });
 };

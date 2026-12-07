@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomIcon from './CustomIcon';
 import { useThemedStyles, useTheme } from '../theme/ThemeProvider';
+import { FONTS } from '../theme/fonts';
 
 /**
  * The app's own centered pop-up, used instead of the system alert and for option pickers.
@@ -132,8 +133,8 @@ const makeStyles = (t) =>
       shadowRadius: 24,
       elevation: 12,
     },
-    title: { fontSize: t.fs(18), fontWeight: '800', color: t.text, marginBottom: 6 },
-    message: { fontSize: t.fs(14.5), lineHeight: t.fs(21), color: t.muted, marginBottom: 8 },
+    title: { fontSize: t.fs(18), fontFamily: FONTS.heavy, color: t.text, marginBottom: 6 },
+    message: { fontSize: t.fs(14.5), fontFamily: FONTS.regular, lineHeight: t.fs(21), color: t.muted, marginBottom: 8 },
 
     options: { marginTop: 8, marginBottom: 4 },
     option: {
@@ -160,16 +161,16 @@ const makeStyles = (t) =>
     },
     radioOn: { backgroundColor: t.brand, borderColor: t.brand },
     optionTextWrap: { flex: 1 },
-    optionLabel: { fontSize: t.fs(15.5), fontWeight: '600', color: t.text },
-    optionLabelOn: { fontWeight: '800' },
-    optionDesc: { fontSize: t.fs(12.5), color: t.muted, marginTop: 2 },
+    optionLabel: { fontSize: t.fs(15.5), fontFamily: FONTS.semibold, color: t.text },
+    optionLabelOn: { fontFamily: FONTS.heavy },
+    optionDesc: { fontSize: t.fs(12.5), fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
 
     buttons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 },
     buttonsStacked: { flexDirection: 'column-reverse', alignItems: 'stretch' },
     button: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, marginLeft: 4, minWidth: 64, alignItems: 'center' },
     buttonStacked: { marginLeft: 0, marginTop: 6, paddingVertical: 12, backgroundColor: t.surfaceAlt },
     buttonDanger: { backgroundColor: t.dangerSoft },
-    buttonText: { fontSize: t.fs(15), fontWeight: '800', color: t.brandStrong },
-    buttonTextCancel: { color: t.muted, fontWeight: '700' },
+    buttonText: { fontSize: t.fs(15), fontFamily: FONTS.heavy, color: t.brandStrong },
+    buttonTextCancel: { color: t.muted, fontFamily: FONTS.bold },
     buttonTextDanger: { color: t.danger },
   });

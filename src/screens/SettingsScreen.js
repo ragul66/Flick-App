@@ -5,7 +5,6 @@ import {
   View,
   TouchableOpacity,
   StatusBar,
-  Image,
   ScrollView,
   Switch,
   Share,
@@ -26,13 +25,15 @@ import {
   getResolvedAvatarUrl,
   syncPreferencesApi,
 } from '../services/api';
-import { usePreferences, useThemedStyles, DEFAULT_PREFS } from '../theme/ThemeProvider';
+import { usePreferences, useTheme, useThemedStyles, DEFAULT_PREFS } from '../theme/ThemeProvider';
 import AppDialog from '../components/AppDialog';
 import { appAlert } from '../services/dialog';
 import { INVITE_MESSAGE } from '../services/contactSync';
 import { backupProblem, driveBackupSupported, getBackupState, subscribeBackup } from '../services/backup';
 import { backupTime } from './ChatBackupScreen';
 import { useBlockedPeople } from '../services/blocking';
+import { FIXED, FW, RADIUS, SECTION_LABEL, SIZE, SPACE, TYPE } from '../theme/theme';
+import Avatar from '../components/Avatar';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -60,21 +61,18 @@ const SERVER_PREF_KEYS = ['lastSeen', 'readReceipts', 'msgNotifications', 'previ
 
 const labelFor = (options, value) => options.find((o) => o.value === value)?.label || '';
 
-const getInitials = (name) => {
-  if (!name || name.trim().length === 0) return 'FL';
-  const parts = name.trim().split(/\s+/);
-  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-  return name.slice(0, 2).toUpperCase();
-};
+const HERO_AVATAR = 104;
 
 /* ---------------------------- small pieces --------------------------- */
 
-function Section({ title, theme, children }) {
+function Section({ title, children }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: theme.muted, fontSize: 13 * theme.scale }]}>{title}</Text>
-      <View style={[styles.group, { backgroundColor: theme.surface }]}>{children}</View>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <View style={styles.group}>{children}</View>
     </View>
   );
 }
@@ -82,9 +80,9 @@ function Section({ title, theme, children }) {
 // `soon`: a feature that doesn't exist yet. The row is dimmed with a "Coming soon" badge
 // (no chevron), so it never looks like it opens something.
 // `warn`: the subtitle is shown in red with a warning sign (something there needs the person)
-function Row({ icon, label, value, onPress, right, danger, warn, last, soon, theme }) {
+function Row({ icon, label, value, onPress, right, danger, warn, last, soon }) {
+  const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const color = danger ? theme.danger : theme.text;
   return (
     <TouchableOpacity
       activeOpacity={0.6}
@@ -95,34 +93,26 @@ function Row({ icon, label, value, onPress, right, danger, warn, last, soon, the
       accessibilityState={soon ? { disabled: true } : undefined}
       accessibilityHint={soon ? 'Coming soon' : undefined}
     >
-      <View style={[styles.tile, { backgroundColor: danger ? theme.dangerSoft : theme.brandSoft }]}>
-        <CustomIcon name={icon} size={18} color={danger ? theme.danger : theme.brandStrong} />
+      <View style={[styles.tile, danger && styles.tileDanger]}>
+        <CustomIcon name={icon} size={SIZE.icon - 2} color={danger ? theme.danger : theme.brandStrong} />
       </View>
-      <View
-        style={[
-          styles.rowBody,
-          !last && { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: theme.divider },
-        ]}
-      >
+      <View style={[styles.rowBody, !last && styles.rowLine]}>
         <View style={styles.rowTextWrap}>
-          <Text style={[styles.rowLabel, { color, fontSize: 16 * theme.scale }]}>{label}</Text>
+          <Text style={[styles.rowLabel, danger && styles.rowLabelDanger]}>{label}</Text>
           {!!value && (
-            <Text
-              style={[styles.rowValue, { color: warn ? theme.danger : theme.muted, fontSize: 13 * theme.scale }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.rowValue, warn && styles.rowValueWarn]} numberOfLines={2}>
               {warn ? `⚠ ${value}` : value}
             </Text>
           )}
         </View>
         {soon ? (
           <View style={styles.soonBadge}>
-            <Text style={[styles.soonBadgeText, { fontSize: 11 * theme.scale }]}>Coming soon</Text>
+            <Text style={styles.soonBadgeText}>Coming soon</Text>
           </View>
         ) : right !== undefined ? (
           right
         ) : onPress ? (
-          <CustomIcon name="chevron-right" size={18} color={theme.muted} />
+          <CustomIcon name="chevron-right" size={SIZE.icon - 2} color={theme.muted} />
         ) : null}
       </View>
     </TouchableOpacity>
@@ -287,7 +277,7 @@ export default function SettingsScreen({ navigation }) {
       value={!!prefs[key]}
       onValueChange={(v) => updatePref(key, v)}
       trackColor={{ false: theme.track, true: theme.brand }}
-      thumbColor="#FFFFFF"
+      thumbColor={FIXED.white}
       ios_backgroundColor={theme.track}
     />
   );
@@ -301,13 +291,13 @@ export default function SettingsScreen({ navigation }) {
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar backgroundColor={theme.header} barStyle={theme.statusBar} />
 
-      <View style={[styles.header, { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' }]}>
+      <View style={styles.header}>
         <HeaderBack navigation={navigation} />
         <Text style={styles.headerTitle}>Settings</Text>
       </View>
 
       <ScrollView
-        style={{ backgroundColor: theme.canvas }}
+        style={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -318,7 +308,7 @@ export default function SettingsScreen({ navigation }) {
             progressBackgroundColor={theme.elevated}
           />
         }
-        contentContainerStyle={{ paddingBottom: tabBarClearance(insets) + 24 }}
+        contentContainerStyle={{ paddingBottom: tabBarClearance(insets) + SPACE.xl }}
       >
         {/* ------------ hero ------------ */}
         <View style={styles.hero}>
@@ -329,15 +319,15 @@ export default function SettingsScreen({ navigation }) {
             accessibilityRole="button"
             accessibilityLabel="Change profile photo"
           >
-            <View style={[styles.avatar, { backgroundColor: profile.avatar_color || theme.brand }]}>
-              {avatarUri ? (
-                <Image source={{ uri: avatarUri }} style={styles.avatarImg} />
-              ) : (
-                <Text style={styles.avatarText}>{getInitials(profile.username)}</Text>
-              )}
-            </View>
+            <Avatar
+              name={profile.username}
+              color={profile.avatar_color || theme.brand}
+              url={avatarUri}
+              size={HERO_AVATAR}
+              style={styles.avatarRing}
+            />
             <View style={styles.cameraBadge}>
-              <CustomIcon name="camera" size={14} color={theme.brandText} />
+              <CustomIcon name="camera" size={SIZE.iconSm - 2} color={theme.brandText} />
             </View>
           </TouchableOpacity>
 
@@ -359,12 +349,12 @@ export default function SettingsScreen({ navigation }) {
           </TouchableOpacity>
 
           <View style={styles.heroActions}>
-            <TouchableOpacity activeOpacity={0.8} onPress={openEditProfile} style={styles.heroBtnPrimary}>
-              <CustomIcon name="edit-2" size={15} color={theme.brandText} />
+            <TouchableOpacity activeOpacity={0.8} onPress={openEditProfile} style={styles.heroBtnPrimary} accessibilityRole="button">
+              <CustomIcon name="edit-2" size={SIZE.iconSm} color={theme.brandText} />
               <Text style={styles.heroBtnPrimaryText}>Edit profile</Text>
             </TouchableOpacity>
-            <TouchableOpacity activeOpacity={0.8} onPress={inviteFriends} style={styles.heroBtnGhost}>
-              <CustomIcon name="share-2" size={15} color={theme.headerText} />
+            <TouchableOpacity activeOpacity={0.8} onPress={inviteFriends} style={styles.heroBtnGhost} accessibilityRole="button">
+              <CustomIcon name="share-2" size={SIZE.iconSm} color={theme.headerText} />
               <Text style={styles.heroBtnGhostText}>Invite friends</Text>
             </TouchableOpacity>
           </View>
@@ -372,16 +362,9 @@ export default function SettingsScreen({ navigation }) {
 
         <View style={styles.body}>
           {/* ------------ account & privacy ------------ */}
-          <Section title="Account and privacy" theme={theme}>
+          <Section title="Account and privacy">
             <Row
-              theme={theme}
-              icon="user"
-              label="Edit profile and Flick quote"
-              value="Name, photo and status"
-              onPress={openEditProfile}
-            />
-            <Row
-              theme={theme}
+             
               icon="eye"
               label="Last seen"
               value={
@@ -392,45 +375,45 @@ export default function SettingsScreen({ navigation }) {
               onPress={() => openSheet('lastSeen', 'Who can see your last seen', LAST_SEEN_OPTIONS)}
             />
             <Row
-              theme={theme}
+             
               icon="check-circle"
               label="Read receipts"
               value={
                 prefs.readReceipts
-                  ? 'Blue ticks when messages are read'
-                  : 'Off · no blue ticks while off (past ones stay)'
+                  ? 'Let people see when you’ve read their messages'
+                  : 'Off · read receipts are hidden while off (past ones stay)'
               }
               right={sw('readReceipts')}
               onPress={toggle('readReceipts')}
             />
             <Row
-              theme={theme}
+             
               icon="slash"
               label="Blocked contacts"
               value={blockedPeople.length ? String(blockedPeople.length) : 'None'}
               onPress={() => navigation.navigate('BlockedContacts')}
             />
-            <Row theme={theme} icon="lock" label="Security" onPress={() => comingSoon('Security')} soon last />
+            <Row icon="lock" label="Security" onPress={() => comingSoon('Security')} soon last />
           </Section>
 
           {/* ------------ chats ------------ */}
-          <Section title="Chats" theme={theme}>
+          <Section title="Chats">
             <Row
-              theme={theme}
+             
               icon="moon"
               label="Dark mode"
               value={labelFor(APPEARANCE_OPTIONS, prefs.appearance)}
               onPress={() => openSheet('appearance', 'Dark mode', APPEARANCE_OPTIONS)}
             />
             <Row
-              theme={theme}
+             
               icon="type"
               label="Text size"
               value={labelFor(TEXT_SIZES, prefs.textSize)}
               onPress={() => openSheet('textSize', 'Text size', TEXT_SIZES)}
             />
             <Row
-              theme={theme}
+             
               icon="corner-down-left"
               label="Enter key sends"
               value="Press enter to send a message"
@@ -438,7 +421,7 @@ export default function SettingsScreen({ navigation }) {
               onPress={toggle('enterToSend')}
             />
             <Row
-              theme={theme}
+             
               icon="mail"
               label="Love letter style"
               value={
@@ -451,7 +434,7 @@ export default function SettingsScreen({ navigation }) {
             />
             {driveBackupSupported && (
               <Row
-                theme={theme}
+               
                 icon="upload-cloud"
                 label="Chat backup"
                 value={
@@ -463,7 +446,7 @@ export default function SettingsScreen({ navigation }) {
               />
             )}
             <Row
-              theme={theme}
+             
               icon="download"
               label="Auto-download photos"
               value="When off, tap a photo to load it"
@@ -474,9 +457,9 @@ export default function SettingsScreen({ navigation }) {
           </Section>
 
           {/* ------------ notifications ------------ */}
-          <Section title="Notifications" theme={theme}>
+          <Section title="Notifications">
             <Row
-              theme={theme}
+             
               icon="bell"
               label="Message notifications"
               value="Calls always ring"
@@ -484,16 +467,16 @@ export default function SettingsScreen({ navigation }) {
               onPress={toggle('msgNotifications')}
             />
             <Row
-              theme={theme}
+             
               icon="volume-2"
               label="Notification sound"
               right={sw('sound')}
               onPress={toggle('sound')}
             />
-            <Row theme={theme} icon="smartphone" label="Vibrate" right={sw('vibrate')} onPress={toggle('vibrate')} />
+            <Row icon="smartphone" label="Vibrate" right={sw('vibrate')} onPress={toggle('vibrate')} />
             {Platform.OS === 'android' && (
               <Row
-                theme={theme}
+               
                 icon="heart"
                 label="Love sounds"
                 value="A soft heartbeat chime for hugs, kisses and love reactions"
@@ -502,9 +485,9 @@ export default function SettingsScreen({ navigation }) {
               />
             )}
             <Row
-              theme={theme}
+             
               icon="message-square"
-              label="Message preview"
+              label="Message previews"
               value="Show message text in notifications"
               right={sw('preview')}
               onPress={toggle('preview')}
@@ -513,21 +496,21 @@ export default function SettingsScreen({ navigation }) {
           </Section>
 
           {/* ------------ help ------------ */}
-          <Section title="Help and community" theme={theme}>
-            <Row theme={theme} icon="share-2" label="Invite friends" onPress={inviteFriends} />
-            <Row theme={theme} icon="help-circle" label="Help center" onPress={() => comingSoon('Help center')} soon />
-            <Row theme={theme} icon="mail" label="Contact support" value={SUPPORT_EMAIL} onPress={contactSupport} />
-            <Row theme={theme} icon="star" label="Rate Flick" onPress={() => comingSoon('Rating')} soon last />
+          <Section title="Help and community">
+            <Row icon="share-2" label="Invite friends" onPress={inviteFriends} />
+            <Row icon="help-circle" label="Help center" onPress={() => comingSoon('Help center')} soon />
+            <Row icon="mail" label="Contact support" value={SUPPORT_EMAIL} onPress={contactSupport} />
+            <Row icon="star" label="Rate Flick" onPress={() => comingSoon('Rating')} soon last />
           </Section>
 
           {/* ------------ manage ------------ */}
-          <Section title="Manage" theme={theme}>
-            <Row theme={theme} icon="refresh-ccw" label="Reset settings" onPress={handleReset} />
-            <Row theme={theme} icon="log-out" label="Log out" onPress={handleLogout} danger />
-            <Row theme={theme} icon="trash-2" label="Delete account" onPress={handleDeleteAccount} danger last />
+          <Section title="Manage">
+            <Row icon="refresh-ccw" label="Reset settings" onPress={handleReset} />
+            <Row icon="log-out" label="Log out" onPress={handleLogout} danger />
+            <Row icon="trash-2" label="Delete account" onPress={handleDeleteAccount} danger last />
           </Section>
 
-          <Text style={[styles.version, { color: theme.muted, fontSize: 12 * theme.scale }]}>
+          <Text style={styles.version}>
             Flick {APP_VERSION}
           </Text>
         </View>
@@ -540,8 +523,8 @@ export default function SettingsScreen({ navigation }) {
           styles.toast,
           {
             opacity: toastAnim,
-            bottom: tabBarClearance(insets) + 12,
-            transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) }],
+            bottom: tabBarClearance(insets) + SPACE.md,
+            transform: [{ translateY: toastAnim.interpolate({ inputRange: [0, 1], outputRange: [SPACE.md, 0] }) }],
           },
         ]}
       >
@@ -566,132 +549,130 @@ export default function SettingsScreen({ navigation }) {
 
 const makeStyles = (t) => StyleSheet.create({
   container: { flex: 1, backgroundColor: t.header },
+  scroll: { backgroundColor: t.canvas },
 
   header: {
-    height: 56,
-    paddingHorizontal: 20,
-    justifyContent: 'center',
+    height: SIZE.header,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: SPACE.lg,
     backgroundColor: t.header,
   },
-  headerTitle: { color: t.headerText, fontSize: 24, fontWeight: '800' },
+  headerTitle: { ...TYPE.title, color: t.headerText },
 
   /* hero: the negative margin + padding trick keeps the dark colour visible when iOS bounces */
   hero: {
     backgroundColor: t.header,
     marginTop: -1000,
-    paddingTop: 1000 + 8,
-    paddingBottom: 28,
-    paddingHorizontal: 20,
+    paddingTop: 1000 + SPACE.sm,
+    paddingBottom: SPACE.xl + SPACE.xs,
+    paddingHorizontal: SPACE.lg,
     alignItems: 'center',
-    borderBottomLeftRadius: 32,
-    borderBottomRightRadius: 32,
+    borderBottomLeftRadius: SPACE.xxl,
+    borderBottomRightRadius: SPACE.xxl,
   },
-  avatarWrap: { marginBottom: 14 },
-  avatar: {
-    width: 104,
-    height: 104,
-    borderRadius: 52,
-    justifyContent: 'center',
-    alignItems: 'center',
-    overflow: 'hidden',
-    borderWidth: 3,
-    borderColor: t.dark ? t.border : t.surface,
-  },
-  avatarImg: { width: 104, height: 104 },
-  avatarText: { color: t.brandText, fontWeight: '800', fontSize: 34 },
+  avatarWrap: { marginBottom: SPACE.md },
+  avatarRing: { borderWidth: 3, borderColor: t.dark ? t.border : t.surface },
   cameraBadge: {
     position: 'absolute',
     right: 0,
-    bottom: 2,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    bottom: SPACE.xxs,
+    width: SPACE.xxl,
+    height: SPACE.xxl,
+    borderRadius: RADIUS.pill,
     backgroundColor: t.brand,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
     borderColor: t.header,
   },
-  heroName: { color: t.headerText, fontSize: 26, fontWeight: '800', maxWidth: '90%' },
-  heroPhone: { color: t.headerMuted, fontSize: 14, marginTop: 4 },
+  heroName: { ...TYPE.largeTitle, color: t.headerText, maxWidth: '90%' },
+  heroPhone: { ...TYPE.subhead, color: t.headerMuted, marginTop: SPACE.xs },
 
+  // your status, shown like a message you sent (a bubble, not another button)
   quoteBubble: {
-    marginTop: 18,
+    marginTop: SPACE.lg,
     maxWidth: '92%',
-    backgroundColor: t.brand,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 20,
-    borderTopLeftRadius: 6,
+    backgroundColor: t.bubbleMe,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm + SPACE.xxs,
+    borderRadius: RADIUS.bubble,
+    borderTopLeftRadius: RADIUS.xs,
   },
-  quoteText: { color: t.brandText, fontSize: 15, fontWeight: '600' },
+  quoteText: { ...TYPE.body, ...FW.semibold, color: t.bubbleMeText },
 
-  heroActions: { flexDirection: 'row', marginTop: 22 },
+  heroActions: { flexDirection: 'row', gap: SPACE.sm, marginTop: SPACE.xl },
   heroBtnPrimary: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: SPACE.sm,
     backgroundColor: t.brand,
-    paddingHorizontal: 18,
-    height: 42,
-    borderRadius: 21,
-    marginRight: 10,
+    paddingHorizontal: SPACE.lg,
+    height: SIZE.hit,
+    borderRadius: RADIUS.pill,
   },
-  heroBtnPrimaryText: { color: t.brandText, fontWeight: '700', fontSize: 14, marginLeft: 8 },
+  heroBtnPrimaryText: { ...TYPE.subhead, ...FW.bold, color: t.brandText },
   heroBtnGhost: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 18,
-    height: 42,
-    borderRadius: 21,
+    gap: SPACE.sm,
+    paddingHorizontal: SPACE.lg,
+    height: SIZE.hit,
+    borderRadius: RADIUS.pill,
     backgroundColor: t.glass,
     borderWidth: 1,
     borderColor: t.dark ? t.border : t.glassBorder,
   },
-  heroBtnGhostText: { color: t.headerText, fontWeight: '700', fontSize: 14, marginLeft: 8 },
+  heroBtnGhostText: { ...TYPE.subhead, ...FW.bold, color: t.headerText },
 
   /* body */
-  body: { paddingHorizontal: 16, paddingTop: 24 },
-  section: { marginBottom: 22 },
-  sectionTitle: { fontWeight: '700', marginLeft: 8, marginBottom: 8 },
-  group: { borderRadius: 20, overflow: 'hidden' },
+  body: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.xl },
+  section: { marginBottom: SPACE.xl },
+  // the same section label as Me & Us
+  sectionTitle: { ...SECTION_LABEL, color: t.brandStrong, marginLeft: SPACE.xs, marginBottom: SPACE.sm },
+  group: { backgroundColor: t.surface, borderRadius: RADIUS.card, overflow: 'hidden' },
 
-  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', paddingLeft: SPACE.md },
   tile: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
+    width: SIZE.hit - SPACE.sm,
+    height: SIZE.hit - SPACE.sm,
+    borderRadius: RADIUS.md,
     justifyContent: 'center',
     alignItems: 'center',
-    marginRight: 14,
+    marginRight: SPACE.md,
+    backgroundColor: t.brandSoft,
   },
+  tileDanger: { backgroundColor: t.dangerSoft },
   rowBody: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 62,
-    paddingRight: 16,
-    paddingVertical: 10,
+    minHeight: SIZE.header + SPACE.xs,
+    paddingRight: SPACE.lg,
+    paddingVertical: SPACE.sm,
   },
-  rowTextWrap: { flex: 1, paddingRight: 8 },
-  rowLabel: { fontWeight: '600' },
-  rowValue: { marginTop: 2 },
+  rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.divider },
+  rowTextWrap: { flex: 1, paddingRight: SPACE.sm },
+  rowLabel: { ...t.type.callout, ...FW.semibold, color: t.text },
+  rowLabelDanger: { color: t.danger },
+  rowValue: { ...t.type.footnote, color: t.muted, marginTop: SPACE.xxs },
+  rowValueWarn: { color: t.danger },
   rowSoon: { opacity: 0.55 },
-  soonBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: t.surfaceAlt },
-  soonBadgeText: { fontWeight: '700', color: t.muted },
+  soonBadge: { paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xxs, borderRadius: RADIUS.sm, backgroundColor: t.surfaceAlt },
+  soonBadgeText: { ...t.type.micro, ...FW.bold, color: t.muted },
 
-  version: { textAlign: 'center', marginTop: 4 },
+  version: { ...t.type.caption, ...FW.regular, color: t.muted, textAlign: 'center', marginTop: SPACE.xs },
 
   /* toast */
   toast: {
     position: 'absolute',
     alignSelf: 'center',
     backgroundColor: t.inverseSurface,
-    paddingHorizontal: 18,
-    paddingVertical: 11,
-    borderRadius: 22,
+    paddingHorizontal: SPACE.lg,
+    paddingVertical: SPACE.sm + SPACE.xxs,
+    borderRadius: RADIUS.pill,
     borderWidth: t.dark ? StyleSheet.hairlineWidth : 0,
     borderColor: t.border,
   },
-  toastText: { color: t.inverseText, fontSize: 14, fontWeight: '600' },
-
+  toastText: { ...TYPE.subhead, ...FW.semibold, color: t.inverseText },
 });

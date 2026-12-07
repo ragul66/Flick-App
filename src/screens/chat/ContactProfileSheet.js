@@ -10,6 +10,7 @@ import CustomIcon from '../../components/CustomIcon';
 import { getStatusFeedApi } from '../../services/api';
 import { avatarTint, useTheme, useThemedStyles } from '../../theme/ThemeProvider';
 import { isSameUser, resolveImageUrl } from './chatHelpers';
+import { FONTS } from '../../theme/fonts';
 
 const AVATAR = 112;
 const MEDIA_COLS = 3;
@@ -271,17 +272,17 @@ const makeStyles = (t) =>
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    avatarText: { fontSize: 38, fontWeight: '800' },
-    name: { fontSize: 25, fontWeight: '700', color: t.text, marginTop: 16, textAlign: 'center', letterSpacing: -0.3 },
-    quote: { fontSize: 15.5, color: t.textSecondary, marginTop: 8, textAlign: 'center', lineHeight: 22 },
+    avatarText: { fontSize: 38, fontFamily: FONTS.heavy },
+    name: { fontSize: 25, fontFamily: FONTS.bold, color: t.text, marginTop: 16, textAlign: 'center', letterSpacing: -0.3 },
+    quote: { fontSize: 15.5, fontFamily: FONTS.regular, color: t.textSecondary, marginTop: 8, textAlign: 'center', lineHeight: 22 },
     metaRow: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 6 },
-    metaText: { fontSize: 14.5, color: t.textSecondary, fontWeight: '500' },
+    metaText: { fontSize: 14.5, color: t.textSecondary, fontFamily: FONTS.semibold },
 
     pills: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginTop: 20 },
     pill: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 48, paddingHorizontal: 20, borderRadius: 24 },
     pillDark: { backgroundColor: t.ink },
     pillLight: { backgroundColor: t.surfaceAlt },
-    pillText: { fontSize: 16, fontWeight: '600' },
+    pillText: { fontSize: 16, fontFamily: FONTS.semibold },
 
     divider: { height: 1, backgroundColor: t.divider, marginHorizontal: 20, marginTop: 26 },
 
@@ -293,8 +294,8 @@ const makeStyles = (t) =>
       marginTop: 22,
       marginBottom: 12,
     },
-    sectionTitle: { fontSize: 19, fontWeight: '700', color: t.text },
-    sectionLink: { fontSize: 15, fontWeight: '500', color: t.textSecondary },
+    sectionTitle: { fontSize: 19, fontFamily: FONTS.bold, color: t.text },
+    sectionLink: { fontSize: 15, fontFamily: FONTS.semibold, color: t.textSecondary },
     storyList: { paddingHorizontal: 20, gap: 12 },
     storyCard: { width: 180, height: 250, borderRadius: 18, overflow: 'hidden', backgroundColor: t.surfaceAlt },
     storyCaptionWrap: {
@@ -308,8 +309,8 @@ const makeStyles = (t) =>
       backgroundColor: 'rgba(0,0,0,0.28)',
     },
     storyCaptionCenter: { top: 0, justifyContent: 'center', backgroundColor: 'transparent' },
-    storyCaption: { color: '#FFFFFF', fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
-    storyCaptionBig: { fontSize: 17, lineHeight: 23, textAlign: 'center', fontWeight: '700' },
+    storyCaption: { color: '#FFFFFF', fontSize: 13.5, fontFamily: FONTS.semibold, lineHeight: 18 },
+    storyCaptionBig: { fontSize: 17, lineHeight: 23, textAlign: 'center', fontFamily: FONTS.bold },
 
     prefTitle: { paddingHorizontal: 20, marginTop: 26, marginBottom: 6 },
     prefs: { paddingHorizontal: 20 },
@@ -323,8 +324,8 @@ const makeStyles = (t) =>
       backgroundColor: t.surfaceAlt,
       marginRight: 14,
     },
-    prefLabel: { flex: 1, fontSize: 16.5, fontWeight: '500', color: t.text },
-    prefValue: { fontSize: 14, color: t.muted, marginRight: 8 },
+    prefLabel: { flex: 1, fontSize: 16.5, fontFamily: FONTS.semibold, color: t.text },
+    prefValue: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginRight: 8 },
     prefDivider: { height: 1, backgroundColor: t.divider },
     dangerGroup: { marginTop: 18 },
     dangerIcon: { backgroundColor: t.dangerSoft },

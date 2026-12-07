@@ -13,6 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
+import { TYPE } from '../theme/theme';
 import { tabBarClearance } from '../components/tabBarLayout';
 import { FadeIn, PressScale } from '../components/motion';
 import { DateField, LoveSheet } from '../components/LoveBits';
@@ -309,7 +310,7 @@ function MilestoneSheet({ milestone, couple, onClose }) {
 
 const makeStyles = (t) =>
   StyleSheet.create({
-    title: { fontFamily: FONTS.heavy, fontSize: 28, color: t.text },
+    title: { ...TYPE.largeTitle, color: t.text },
     actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     addBtn: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: t.brand, justifyContent: 'center' },
     addBtnText: { fontFamily: FONTS.heavy, fontSize: 15, color: t.brandText },
@@ -331,9 +332,9 @@ const makeStyles = (t) =>
     memoryFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10 },
     memoryCaption: { fontFamily: FONTS.hand, fontSize: 24, color: t.text, flex: 1, marginRight: 10 },
     heartBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: t.brandSoft, alignItems: 'center', justifyContent: 'center' },
-    heartBtnText: { fontSize: 18, color: t.brand },
+    heartBtnText: { fontSize: 18, fontFamily: FONTS.regular, color: t.brand },
 
-    emptyEmoji: { fontSize: 34 },
+    emptyEmoji: { fontSize: 34, fontFamily: FONTS.regular },
     emptyTitle: { fontFamily: FONTS.heavy, fontSize: 18, color: t.text, marginTop: 6 },
 
     timeline: { marginTop: 2 },
