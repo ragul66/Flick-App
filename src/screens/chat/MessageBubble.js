@@ -449,8 +449,10 @@ export function MessageRow({
   // Cards with their own shape (stickers, love cards, polaroids) keep their corners
   const shaped = !isSticker && !isLove && !isPolaroid;
 
-  // Time and ticks: once per run (on its last bubble), and always on edited or not-yet-sent messages
-  const showMeta = lastInGroup || isUnsent || s === 'sending' || !!item.is_edited;
+  // Time: once per run (on its last bubble), and always on edited or not-yet-sent messages.
+  // Ticks (the post box): on every message I sent, so each one shows its own status.
+  const showTime = lastInGroup || isUnsent || s === 'sending' || !!item.is_edited;
+  const showMeta = showTime || isMe;
   const letterTick = isMe && prefs.letterTicks !== false && (s === 'sent' || s === 'delivered' || s === 'read');
 
   const tickStyle = isFailed
@@ -464,7 +466,7 @@ export function MessageRow({
   const metaContent = (
     <>
       {item.is_edited && <Text style={styles.editedTag}>edited</Text>}
-      <Text style={styles.timeText}>{item.time}</Text>
+      {showTime && <Text style={styles.timeText}>{item.time}</Text>}
       {isMe &&
         (letterTick ? (
           // Love letters instead of ticks: closed → sealed with a heart → opened
@@ -490,7 +492,7 @@ export function MessageRow({
       {' '}
       {NBSP}
       {item.is_edited ? `edited${NBSP}${NBSP}` : ''}
-      {String(item.time || '').replace(/\s/g, NBSP)}
+      {showTime ? String(item.time || '').replace(/\s/g, NBSP) : ''}
       {isMe ? '    ' : ''}
     </Text>
   );

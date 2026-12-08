@@ -489,6 +489,44 @@ test('letter icons: closed when sent, sealed with a heart when delivered, opened
   expect(draw('read').findAll((n) => n.props?.accessibilityLabel === 'Seen').length).toBeGreaterThan(0);
 });
 
+test('every message I send shows its own letter; the time shows once per run, on its last bubble', async () => {
+  const { MessageRow } = require('../chat/MessageBubble');
+  const { AMBIENT_VIBES } = require('../chat/chatHelpers');
+  const mine = (i, status) => ({
+    id: `r${i}`, localKey: `r${i}`, sender: 'me', text: `run ${i}`, ts: BASE + i * 60000, time: `9:0${i} AM`, status,
+  });
+  const run = [mine(1, 'read'), mine(2, 'delivered'), mine(3, 'sent')]; // one run: a minute apart
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  try {
+    // Love letters on (an earlier test turns them off, and the setting is cached in memory)
+    await AsyncStorage.setItem('@flick_settings_v1', JSON.stringify({ letterTicks: true }));
+    let tree;
+    await act(async () => {
+      tree = ReactTestRenderer.create(
+        <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
+          <PreferencesProvider>
+            {run.map((item, i) => (
+              <MessageRow key={item.id} item={item} prev={run[i - 1]} next={run[i + 1]} vibe={AMBIENT_VIBES[0]} myId={ME} navigation={navigation} />
+            ))}
+          </PreferencesProvider>
+        </SafeAreaProvider>
+      );
+    });
+    mounted.push(tree);
+    await settle(2);
+    const letters = tree.root
+      .findAll((n) => typeof n.type === 'string' && ['Seen', 'Delivered', 'Sent'].includes(n.props?.accessibilityLabel))
+      .map((n) => n.props.accessibilityLabel);
+    expect([...new Set(letters)]).toEqual(['Seen', 'Delivered', 'Sent']); // a letter on each bubble
+    const shown = texts(tree);
+    expect(shown).toContain('9:03 AM');
+    expect(shown).not.toContain('9:01 AM');
+    expect(shown).not.toContain('9:02 AM');
+  } finally {
+    await AsyncStorage.removeItem('@flick_settings_v1');
+  }
+});
+
 test('press and hold the heart → "Send a hug" sends a hug (its own message type) with its animation', async () => {
   const { outbox } = require('../../services/outbox');
   const { loveSignals } = require('../../services/loveSignals');
