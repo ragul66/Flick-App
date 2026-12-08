@@ -37,6 +37,8 @@ import KeyboardAvoider from '../components/KeyboardAvoider';
 import GlassBackdrop from '../components/GlassBackdrop';
 import useConnection from '../components/useConnection';
 import { partnerChat, partnerName, useCouple } from '../services/couple';
+import LetterTick, { LETTER_LABELS } from '../components/LetterTick';
+import { lastMessageTicks, renderStatusTicks, tickFromServer } from './chat/chatHelpers';
 
 /* ----------------------------- Config ----------------------------- */
 
@@ -179,6 +181,39 @@ const PIN_AVATAR = SIZE.avatarLg; // inside a 3pt rose ring with a 3pt gap
  * My person, pinned above every other chat (Flick for lovers): bigger, with a rose ring, and
  * "writing you a letter…" while they type.
  */
+// In front of my last message, like WhatsApp: the love letters (Settings → Chats → "Love letter
+// ticks": closed → sealed with a heart → 💌) or ✓ / ✓✓, blue once read
+function PreviewTicks({ status }) {
+  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
+  const { prefs } = usePreferences();
+  if (!status) return null;
+  if (prefs.letterTicks !== false) {
+    return (
+      <View style={styles.previewLetter}>
+        <LetterTick
+          status={status}
+          color={status === 'delivered' ? theme.muted : theme.placeholder}
+          heart={theme.brand}
+          bg={theme.surface}
+          size={SIZE.iconSm + 1}
+        />
+      </View>
+    );
+  }
+  return (
+    <Text
+      style={[
+        styles.previewTicks,
+        status === 'read' ? styles.previewTicksRead : status === 'delivered' ? styles.previewTicksDelivered : null,
+      ]}
+      accessibilityLabel={LETTER_LABELS[status]}
+    >
+      {renderStatusTicks(status)}
+    </Text>
+  );
+}
+
 function PartnerPin({ couple, chat, onOpen }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
@@ -227,9 +262,12 @@ function PartnerPin({ couple, chat, onOpen }) {
           </Text>
           {!!chat?.time && <Text style={styles.pinTime}>{formatChatTime(chat.time)}</Text>}
         </View>
-        <Text style={[styles.pinLast, typing && styles.pinTyping]} numberOfLines={1}>
-          {typing ? (prefs.letterTicks !== false ? '✉️ writing you a letter…' : 'typing…') : last}
-        </Text>
+        <View style={styles.previewRow}>
+          {!typing && <PreviewTicks status={lastMessageTicks(chat)} />}
+          <Text style={[styles.pinLast, styles.previewText, typing && styles.pinTyping]} numberOfLines={1}>
+            {typing ? (prefs.letterTicks !== false ? '✉️ writing you a letter…' : 'typing…') : last}
+          </Text>
+        </View>
         <View style={styles.topLine}>
           <Text style={styles.pinTag}>{chat?.online ? 'Your person · online' : 'Your person · pinned'}</Text>
           {unread && (
@@ -341,6 +379,7 @@ const ChatRow = React.memo(function ChatRow({ item, onOpen, onPeek, onSelect, se
         </View>
 
         <View style={styles.bottomLine}>
+          {!typingText && <PreviewTicks status={lastMessageTicks(item)} />}
           <Text
             style={[styles.lastMessage, unread && styles.lastMessageUnread, !!typingText && styles.lastMessageTyping]}
             numberOfLines={1}
@@ -392,6 +431,7 @@ export default function ChatListScreen({ navigation }) {
   const updateChats = useCallback((fn) => {
     setChats((prev) => {
       const next = fn(prev);
+      if (next === prev) return prev; // nothing changed: nothing to save
       const { user } = getAuthSession();
       localStorageService.saveConversationListLocal(user?.id, next);
       return next;
@@ -589,6 +629,8 @@ export default function ChatListScreen({ navigation }) {
               last_message: counted ? target.last_message : data.content,
               time: counted ? target.time : nowIso(data.timestamp),
               unread: (target.unread || 0) + (counted ? 0 : 1),
+              // Their message is the last line now: no ticks in front of it
+              ...(counted ? {} : { last_from_me: false, last_status: null, last_message_id: msgId || null }),
             };
             return [modified, ...others]; // newest conversation first
           }
@@ -642,7 +684,10 @@ export default function ChatListScreen({ navigation }) {
             return prev;
           }
           const preview = data.group_id ? `You: ${data.content}` : data.content;
-          return [{ ...target, last_message: preview, time: nowIso(data.timestamp) }, ...prev.filter((c) => !matches(c))];
+          const mine = data.group_id
+            ? {}
+            : { last_from_me: true, last_message_id: data.message_id || null, last_status: tickFromServer(data.status) };
+          return [{ ...target, last_message: preview, time: nowIso(data.timestamp), ...mine }, ...prev.filter((c) => !matches(c))];
         });
         if (!known) triggerSync(false);
       } else if (type === 'message_reaction' && data?.emoji) {
@@ -655,7 +700,7 @@ export default function ChatListScreen({ navigation }) {
         updateChats((prev) =>
           prev.map((c) =>
             (data.group_id ? c.id === peer : isSameUser(c.id, peer) || isSameUser(c.phone_number, peer))
-              ? { ...c, last_message: line, time: nowIso() }
+              ? { ...c, last_message: line, time: nowIso(), last_from_me: false, last_status: null }
               : c
           )
         );
@@ -678,11 +723,37 @@ export default function ChatListScreen({ navigation }) {
       } else if (type === 'group_typing' && data?.group_id) {
         if (data.typing) setGroupTyper(data.group_id, { id: data.user_id, name: data.name });
         else clearGroupTyper(data.group_id, data.user_id);
-      } else if (type === 'ack_sent' || type === 'ack_delivered') {
-        // Delivery receipts arrive over WebSocket; no need to trigger full refetch
+      } else if (type === 'ack_delivered' && data?.message_id) {
+        // My last message reached their phone: two ticks (the sealed letter) on that row
+        const id = String(data.message_id);
+        updateChats((prev) => {
+          let changed = false;
+          const next = prev.map((c) => {
+            if (lastMessageTicks(c) !== 'sent' || String(c.last_message_id) !== id) return c;
+            changed = true;
+            return { ...c, last_status: 'delivered' };
+          });
+          return changed ? next : prev;
+        });
+      } else if (type === 'ack_read' && data?.reader_id) {
+        // They read my messages: read ticks (💌) on that row. Only the messages listed, when the
+        // server lists them (one sent while read receipts were off stays two grey ticks).
+        // It says nothing about my own unread count for them, so it must not clear that badge.
+        const reader = String(data.reader_id);
+        const ids = Array.isArray(data.message_ids) ? data.message_ids.map(String) : null;
+        updateChats((prev) => {
+          let changed = false;
+          const next = prev.map((c) => {
+            const ticks = lastMessageTicks(c);
+            if (!ticks || ticks === 'read') return c;
+            if (!isSameUser(c.id, reader) && !isSameUser(c.phone_number, reader)) return c;
+            if (ids && !ids.includes(String(c.last_message_id))) return c;
+            changed = true;
+            return { ...c, last_status: 'read' };
+          });
+          return changed ? next : prev;
+        });
       }
-      // ack_read means the other person read MY messages; it says nothing about my own
-      // unread count for them, so it must not clear that badge
     });
 
     return () => removeListener();
@@ -1368,6 +1439,13 @@ const makeStyles = (t) => {
     timeTextUnread: { ...FW.heavy, color: t.dark ? t.brand : t.text },
     bottomLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     lastMessage: { ...type.subhead, color: t.muted, flex: 1, marginRight: SPACE.sm },
+    // Ticks in front of my last message
+    previewRow: { flexDirection: 'row', alignItems: 'center' },
+    previewText: { flex: 1 },
+    previewLetter: { marginRight: SPACE.xs },
+    previewTicks: { ...TYPE.caption, ...FW.bold, color: t.placeholder, marginRight: SPACE.xs },
+    previewTicksDelivered: { color: t.muted },
+    previewTicksRead: { color: t.info },
     lastMessageUnread: { ...FW.semibold, color: t.text },
     lastMessageTyping: { ...FW.semibold, color: t.success, fontStyle: 'italic' },
     unreadBadge: {

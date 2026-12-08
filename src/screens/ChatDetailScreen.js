@@ -25,6 +25,7 @@ import CustomIcon from '../components/CustomIcon';
 import GlassBackdrop from '../components/GlassBackdrop';
 import ChatWallpaper from '../components/ChatWallpaper';
 import WritingLetter from '../components/WritingLetter';
+import MarqueeText from '../components/MarqueeText';
 import KeyboardAvoider, { KEYBOARD_MEASURED } from '../components/KeyboardAvoider';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
@@ -723,7 +724,10 @@ export default function ChatDetailScreen({ route, navigation }) {
         if (fromOther(data.sender_id)) setIsOtherUserTyping(false);
       } else if (type === 'presence_update') {
         const targetId = data?.user_id;
-        if (fromOther(targetId) || isSameUser(targetId, contactName)) {
+        // The server names the person by one id and lists their other ids (phone number…) in
+        // `aliases`: a chat opened by phone number still gets "went offline / last seen" live
+        const aliases = Array.isArray(data?.aliases) ? data.aliases : [];
+        if (fromOther(targetId) || aliases.some((a) => fromOther(a)) || isSameUser(targetId, contactName)) {
           // The server is the source of truth: apply changes the moment they arrive
           if (data.is_online) {
             setIsOtherUserOnline(true);
@@ -1637,15 +1641,15 @@ export default function ChatDetailScreen({ route, navigation }) {
             {writingLetter ? (
               <WritingLetter color={theme.accentRose} bg={theme.header} textStyle={[styles.headerStatus, styles.headerStatusLetter]} />
             ) : !!statusSubtitle && (
-              <Text
+              // Too long for the space next to the buttons ("last seen yesterday at 11:45 PM"):
+              // it glides once to show the rest, like WhatsApp, instead of staying cut off
+              <MarqueeText
+                text={statusSubtitle}
                 style={[
                   styles.headerStatus,
                   (isGroup ? groupTypers.length > 0 : isOtherUserTyping || isOtherUserOnline) && styles.headerStatusOn,
                 ]}
-                numberOfLines={1}
-              >
-                {statusSubtitle}
-              </Text>
+              />
             )}
           </View>
           </TouchableOpacity>

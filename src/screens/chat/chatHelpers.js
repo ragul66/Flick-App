@@ -7,6 +7,7 @@ import { BASE_URL } from '../../services/api';
 import { BRAND, LIGHT } from '../../theme/ThemeProvider';
 
 import { serverDate } from '../../services/time';
+import { isGroupChat } from '../../components/GroupBits';
 
 
 
@@ -522,6 +523,25 @@ export const goMeetings = (navigation, params) => {
 };
 
 /* ---------------------------- small pieces --------------------------- */
+
+// Ticks a chat-list row can show in front of my last message
+const LIST_TICKS = ['sent', 'delivered', 'read'];
+
+/**
+ * The ticks of a chat's last message when I sent it ('sent' | 'delivered' | 'read'), else null.
+ * From the server's chat-list row (1:1 chats: last_from_me / last_status), kept up to date by
+ * the receipts that arrive live. Groups show "You: …" instead.
+ */
+export const lastMessageTicks = (chat) =>
+  !!chat && !isGroupChat(chat) && chat.last_from_me === true && LIST_TICKS.includes(chat.last_status)
+    ? chat.last_status
+    : null;
+
+/** A server status ("SENT" / "DELIVERED" / "READ") as list ticks; anything else is one tick. */
+export const tickFromServer = (status) => {
+  const s = String(status || '').toLowerCase();
+  return LIST_TICKS.includes(s) ? s : 'sent';
+};
 
 export const renderStatusTicks = (status) => {
   const s = (status || 'sent').toLowerCase();

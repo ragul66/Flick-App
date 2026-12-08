@@ -74,6 +74,7 @@ jest.mock('../../services/dialog', () => ({ appAlert: (...a) => mockAlert(...a),
 const ChatDetailScreen = require('../ChatDetailScreen').default;
 const { PreferencesProvider } = require('../../theme/ThemeProvider');
 const { localStorageService } = require('../../services/localStorage');
+const { formatLastSeen } = require('../chat/chatHelpers');
 
 const navigation = { navigate: jest.fn(), goBack: jest.fn(), setOptions: jest.fn(), addListener: jest.fn(() => () => {}), canGoBack: () => true };
 const route = { params: { chat: { id: PEER, phone_number: PEER, name: 'Priya', online: false } } };
@@ -601,4 +602,42 @@ test('while they type, a 1:1 chat says "writing you a letter…" instead of "typ
   });
   expect(texts(tree)).toContain('writing you a letter…');
   expect(texts(tree)).not.toContain('typing…');
+});
+
+describe('last seen under the name', () => {
+  // A few minutes ago: "last seen today at 3:42 PM" (or "yesterday at…" just after midnight)
+  const minutesAgo = (n) => new Date(Date.now() - n * 60 * 1000).toISOString();
+  const expectLastSeen = (tree, iso) => {
+    const line = formatLastSeen(iso);
+    expect(line).toMatch(/^last seen (today|yesterday) at /);
+    expect(texts(tree)).toContain(line);
+  };
+
+  async function openAndSend(frame) {
+    const { chatSocket } = require('../../services/chatSocket');
+    await localStorageService.saveMessagesLocal(PEER, []);
+    chatSocket.addListener.mockClear();
+    const tree = await renderScreen();
+    await settle(2);
+    const listeners = chatSocket.addListener.mock.calls.map(([fn]) => fn);
+    await act(async () => {
+      listeners.forEach((fn) => fn(frame));
+    });
+    return tree;
+  }
+
+  test('shows "last seen today at …" when they go offline', async () => {
+    const seen = minutesAgo(5);
+    const tree = await openAndSend({ type: 'presence_update', data: { user_id: PEER, is_online: false, last_seen: seen } });
+    expectLastSeen(tree, seen);
+  });
+
+  test('still arrives when the server names them by account id (their phone number is in aliases)', async () => {
+    const seen = minutesAgo(10);
+    const tree = await openAndSend({
+      type: 'presence_update',
+      data: { user_id: 'user-uuid-priya', aliases: ['user-uuid-priya', PEER], is_online: false, last_seen: seen },
+    });
+    expectLastSeen(tree, seen);
+  });
 });
