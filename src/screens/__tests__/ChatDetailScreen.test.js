@@ -54,9 +54,10 @@ jest.mock('../../services/api', () => ({
   uploadAudioApi: jest.fn(),
   markMessagesReadApi: jest.fn(),
   markViewOnceOpenedApi: (...a) => mockMarkViewOnceOpened(...a),
-  MAX_DOCUMENT_BYTES: 100 * 1024 * 1024,
+  MAX_DOCUMENT_BYTES: 50 * 1024 * 1024,
+  MAX_DOCUMENT_LABEL: '50 MB',
   MAX_VIDEO_BYTES: 100 * 1024 * 1024,
-  MAX_LARGE_FILE_LABEL: '100 MB',
+  MAX_VIDEO_LABEL: '100 MB',
   BASE_URL: 'https://example.test',
   WS_BASE_URL: 'wss://example.test',
 }));
@@ -293,7 +294,7 @@ test('long-press → Forward opens "Forward to…" with a copy marked forwarded'
   });
 });
 
-test('attach → Document: over 100 MB is refused with a clear message; a smaller file is sent', async () => {
+test('attach → Document: over 50 MB is refused with a clear message; a smaller file is sent', async () => {
   const picker = require('@react-native-documents/picker');
   const { outbox } = require('../../services/outbox');
   const alert = mockAlert;
@@ -312,10 +313,10 @@ test('attach → Document: over 100 MB is refused with a clear message; a smalle
     const pressDocument = () =>
       act(async () => tree.root.find((n) => n.props?.onPress && texts({ root: n }).includes('Document')).props.onPress());
 
-    picker.pick.mockResolvedValueOnce([{ uri: 'content://docs/big.zip', name: 'big.zip', type: 'application/zip', size: 101 * 1024 * 1024 }]);
+    picker.pick.mockResolvedValueOnce([{ uri: 'content://docs/big.zip', name: 'big.zip', type: 'application/zip', size: 51 * 1024 * 1024 }]);
     await openAttachments();
     await pressDocument();
-    expect(alert).toHaveBeenCalledWith('File too large', 'Documents can be up to 100 MB. This one is 101.0 MB.', expect.any(Array));
+    expect(alert).toHaveBeenCalledWith('File too large', 'Documents can be up to 50 MB. This one is 51.0 MB.', expect.any(Array));
     expect(enqueue).not.toHaveBeenCalled();
 
     picker.pick.mockResolvedValueOnce([{ uri: 'content://docs/notes.pdf', name: 'notes.pdf', type: 'application/pdf', size: 2048 }]);

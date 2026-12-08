@@ -28,9 +28,10 @@ jest.mock('../api', () => ({
   apiUploadFile: jest.fn(),
   uploadTimeoutFor: (bytes = 0) => Math.round(Math.min(600000, Math.max(60000, 30000 + bytes * 0.4))),
   base64Bytes: (b64) => Math.floor((String(b64 || '').length * 3) / 4),
-  MAX_DOCUMENT_BYTES: 100 * 1024 * 1024,
+  MAX_DOCUMENT_BYTES: 50 * 1024 * 1024,
+  MAX_DOCUMENT_LABEL: '50 MB',
   MAX_VIDEO_BYTES: 100 * 1024 * 1024,
-  MAX_LARGE_FILE_LABEL: '100 MB',
+  MAX_VIDEO_LABEL: '100 MB',
   BASE_URL: 'https://api.test',
 }));
 
@@ -363,12 +364,12 @@ test('documents upload as a file (no base64) first, then the message carries the
   expect(events.some((e) => e.type === 'sent' && e.tempId === 'td')).toBe(true);
 });
 
-test('a document over 100 MB fails for good (not retried forever); a failed connection is retried', async () => {
+test('a document over 50 MB fails for good (not retried forever); a failed connection is retried', async () => {
   await outbox.enqueueMessage({
     peerId: 'bob',
     tempId: 'big',
     text: '📄 big.zip',
-    media: { kind: 'document', uri: 'file:///cache/big.zip', name: 'big.zip', type: 'application/zip', size: 101 * 1024 * 1024 },
+    media: { kind: 'document', uri: 'file:///cache/big.zip', name: 'big.zip', type: 'application/zip', size: 51 * 1024 * 1024 },
   });
   await flushAll();
   expect(apiUploadFile).not.toHaveBeenCalled();
@@ -385,7 +386,7 @@ test('a document over 100 MB fails for good (not retried forever); a failed conn
   expect(outbox.get('small').state).toBe(OUTBOX_STATUS.QUEUED);
 
   // The server refuses it as too large: failed, with the server's reason
-  apiUploadFile.mockReset().mockResolvedValue(response(413, { detail: 'Documents can be up to 100 MB' }));
+  apiUploadFile.mockReset().mockResolvedValue(response(413, { detail: 'Documents can be up to 50 MB' }));
   await outbox.flush();
   await flushAll();
   expect(outbox.get('small').state).toBe(OUTBOX_STATUS.FAILED);
@@ -456,6 +457,32 @@ test('a video over 100 MB fails for good instead of uploading', async () => {
   expect(apiUploadFile).not.toHaveBeenCalled();
   expect(outbox.get('bigv').state).toBe(OUTBOX_STATUS.FAILED);
   expect(outbox.get('bigv').error).toContain('100 MB');
+});
+
+test('each has its own limit: a 70 MB PDF is refused (documents: 50 MB), a 70 MB video is sent (videos: 100 MB)', async () => {
+  const size = 70 * 1024 * 1024;
+  apiUploadFile.mockResolvedValue(response(200, { media_url: '/uploads/videos/video_70.mp4', size }));
+  apiRequest.mockResolvedValue(response(200, { message_id: 'srv_70', status: 'SENT' }));
+  await outbox.enqueueMessage({
+    peerId: 'bob',
+    tempId: 'pdf70',
+    text: '📄 notes.pdf',
+    media: { kind: 'document', uri: 'file:///cache/notes.pdf', name: 'notes.pdf', type: 'application/pdf', size },
+  });
+  await outbox.enqueueMessage({
+    peerId: 'bob',
+    tempId: 'vid70',
+    text: '🎥 Video',
+    metadata: { type: 'video', size },
+    media: { kind: 'video', uri: 'file:///cache/clip.mp4', name: 'clip.mp4', type: 'video/mp4', size },
+  });
+  await flushAll();
+
+  expect(outbox.get('pdf70').state).toBe(OUTBOX_STATUS.FAILED);
+  expect(outbox.get('pdf70').error).toBe('Documents can be up to 50 MB');
+  expect(apiUploadFile).toHaveBeenCalledTimes(1);
+  expect(apiUploadFile.mock.calls[0][0]).toBe('/api/upload/video');
+  expect(outbox.get('vid70')).toBeFalsy(); // sent, so it left the outbox
 });
 
 test('photos go up as a file (smaller than base64) with a timeout sized to the photo', async () => {

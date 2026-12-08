@@ -40,8 +40,9 @@ import {
   getUserProfileApi,
   getGroupApi,
   MAX_DOCUMENT_BYTES,
-  MAX_LARGE_FILE_LABEL,
+  MAX_DOCUMENT_LABEL,
   MAX_VIDEO_BYTES,
+  MAX_VIDEO_LABEL,
 } from '../services/api';
 import { rememberViewOnceOpened, reportViewOnceOpened, retryPendingViewOnce } from '../services/viewOnce';
 import VideoPlayer, { videoPlayerAvailable } from '../components/VideoPlayer';
@@ -1210,7 +1211,7 @@ export default function ChatDetailScreen({ route, navigation }) {
       if (isVideoAsset(asset) && asset.fileSize > MAX_VIDEO_BYTES) {
         appAlert(
           'Video too large',
-          `Videos can be up to ${MAX_LARGE_FILE_LABEL}. This one is ${formatBytes(asset.fileSize)}.`,
+          `Videos can be up to ${MAX_VIDEO_LABEL}. This one is ${formatBytes(asset.fileSize)}.`,
           [{ text: 'OK' }]
         );
         return;
@@ -1372,7 +1373,7 @@ export default function ChatDetailScreen({ route, navigation }) {
     }
     if (!file?.uri) return;
     if (file.size != null && file.size > MAX_DOCUMENT_BYTES) {
-      appAlert('File too large', `Documents can be up to ${MAX_LARGE_FILE_LABEL}. This one is ${formatBytes(file.size)}.`, [
+      appAlert('File too large', `Documents can be up to ${MAX_DOCUMENT_LABEL}. This one is ${formatBytes(file.size)}.`, [
         { text: 'OK' },
       ]);
       return;

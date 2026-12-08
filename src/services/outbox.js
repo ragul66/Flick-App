@@ -23,8 +23,9 @@ import {
   base64Bytes,
   BASE_URL,
   MAX_DOCUMENT_BYTES,
-  MAX_LARGE_FILE_LABEL,
+  MAX_DOCUMENT_LABEL,
   MAX_VIDEO_BYTES,
+  MAX_VIDEO_LABEL,
   uploadTimeoutFor,
 } from './api';
 import { chatSocket } from './chatSocket';
@@ -48,7 +49,7 @@ const SEND_TIMEOUT_MS = 15000;
 // Photos / voice notes are sent as a file (no base64, a third smaller). After this many failed
 // tries that way (the file may be gone, or an older server), the saved base64 copy is used.
 const MAX_FILE_UPLOAD_TRIES = 3;
-// Sent as the file itself, never as base64: documents and videos (up to 100 MB)
+// Sent as the file itself, never as base64: documents (up to 50 MB) and videos (up to 100 MB)
 const FILE_KINDS = new Set(['document', 'video']);
 
 /**
@@ -403,18 +404,18 @@ class Outbox {
 
   /* --------------------------- delivery: messages -------------------------- */
 
-  // Documents and videos: sent as the file itself (no base64 copy), up to 100 MB
+  // Documents (up to 50 MB) and videos (up to 100 MB): sent as the file itself, no base64 copy
   async uploadDocument(item) {
     const { uri, name, type, size } = item.media;
     if (!uri) return permanent('The document is no longer on this device');
-    if (size && size > MAX_DOCUMENT_BYTES) return permanent(`Documents can be up to ${MAX_LARGE_FILE_LABEL}`);
+    if (size && size > MAX_DOCUMENT_BYTES) return permanent(`Documents can be up to ${MAX_DOCUMENT_LABEL}`);
     return this.uploadFile(item, '/api/upload/document', { uri, name, type }, size);
   }
 
   async uploadVideo(item) {
     const { uri, name, type, size, viewOnce } = item.media;
     if (!uri) return permanent('The video is no longer on this device');
-    if (size && size > MAX_VIDEO_BYTES) return permanent(`Videos can be up to ${MAX_LARGE_FILE_LABEL}`);
+    if (size && size > MAX_VIDEO_BYTES) return permanent(`Videos can be up to ${MAX_VIDEO_LABEL}`);
     const file = { uri, name: name || 'video.mp4', type: type || 'video/mp4' };
     return this.uploadFile(item, '/api/upload/video', file, size, viewOnce ? { view_once: '1' } : null);
   }

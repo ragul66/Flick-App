@@ -388,11 +388,13 @@ export async function registerDeviceApi({ name = null, appVersion = null, fcmTok
 }
 
 /** Largest document (any file: PDF, Word, PowerPoint, …) that can be shared; the server refuses bigger ones too. */
-export const MAX_DOCUMENT_BYTES = 100 * 1024 * 1024;
+export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
+/** How the document limit is written in messages to the user. */
+export const MAX_DOCUMENT_LABEL = '50 MB';
 /** Largest video that can be sent (the server refuses bigger ones too). */
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
-/** How the limit for documents and videos is written in messages to the user. */
-export const MAX_LARGE_FILE_LABEL = '100 MB';
+/** How the video limit is written in messages to the user. */
+export const MAX_VIDEO_LABEL = '100 MB';
 
 /**
  * How long an upload of this many bytes may take before it's given up (and retried later).
