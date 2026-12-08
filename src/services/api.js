@@ -387,8 +387,12 @@ export async function registerDeviceApi({ name = null, appVersion = null, fcmTok
   }
 }
 
-/** Largest document that can be shared (the server refuses bigger ones too). */
-export const MAX_DOCUMENT_BYTES = 20 * 1024 * 1024;
+/** Largest document (any file: PDF, Word, PowerPoint, …) that can be shared; the server refuses bigger ones too. */
+export const MAX_DOCUMENT_BYTES = 100 * 1024 * 1024;
+/** Largest video that can be sent (the server refuses bigger ones too). */
+export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+/** How the limit for documents and videos is written in messages to the user. */
+export const MAX_LARGE_FILE_LABEL = '100 MB';
 
 /**
  * How long an upload of this many bytes may take before it's given up (and retried later).
@@ -965,6 +969,24 @@ export async function editMessageApi(messageId, newContent) {
   } catch (error) {
     console.warn('editMessageApi error:', error.message);
     return null;
+  }
+}
+
+/**
+ * I opened a view-once photo / video: the server deletes its file and marks the message opened
+ * for both of us. Resolves to true once that's done (or there's nothing left to do: the message
+ * is gone, or isn't view-once), false when it should be tried again (offline, server error).
+ */
+export async function markViewOnceOpenedApi(messageId) {
+  try {
+    const response = await apiFetch(`/api/messages/${encodeURIComponent(String(messageId))}/view-once/opened`, {
+      method: 'POST',
+      timeoutMs: 15000,
+    });
+    return response.ok || response.status === 404 || response.status === 400;
+  } catch (error) {
+    console.warn('markViewOnceOpenedApi error:', error.message);
+    return false;
   }
 }
 

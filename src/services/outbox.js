@@ -17,7 +17,16 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
-import { apiRequest, apiUploadFile, base64Bytes, BASE_URL, MAX_DOCUMENT_BYTES, uploadTimeoutFor } from './api';
+import {
+  apiRequest,
+  apiUploadFile,
+  base64Bytes,
+  BASE_URL,
+  MAX_DOCUMENT_BYTES,
+  MAX_LARGE_FILE_LABEL,
+  MAX_VIDEO_BYTES,
+  uploadTimeoutFor,
+} from './api';
 import { chatSocket } from './chatSocket';
 import { localStorageService } from './localStorage';
 import { parseServerTime } from './time';
@@ -39,6 +48,16 @@ const SEND_TIMEOUT_MS = 15000;
 // Photos / voice notes are sent as a file (no base64, a third smaller). After this many failed
 // tries that way (the file may be gone, or an older server), the saved base64 copy is used.
 const MAX_FILE_UPLOAD_TRIES = 3;
+// Sent as the file itself, never as base64: documents and videos (up to 100 MB)
+const FILE_KINDS = new Set(['document', 'video']);
+
+/**
+ * Time a document / video upload of this many bytes gets before it's given up (and retried):
+ * enough for about 30 KB/s (a weak mobile connection), so a 100 MB video isn't cut off and started
+ * again forever. At least 5 minutes, at most an hour.
+ */
+export const largeUploadTimeout = (bytes = 0) =>
+  Math.round(Math.max(300000, uploadTimeoutFor(bytes), Math.min(3600000, 60000 + (Number(bytes) || 0) / 32)));
 // Retry soon and often while something is waiting (1, 2, 4, 8, then every 10 s): messages are
 // small, and a weak signal gives short windows. Any sign of the network coming back (a frame on
 // the socket, the app reopening) sends at once without waiting for the timer.
@@ -194,9 +213,11 @@ class Outbox {
             seconds: media.seconds || 0,
             url: null,
             // photos / voice notes: the file on the phone, uploaded as it is when still there
-            ...(media.kind !== 'document' && media.fileUri ? { fileUri: media.fileUri, fileTries: 0 } : {}),
-            // documents: the app's own copy of the file (kept until it's uploaded)
-            ...(media.kind === 'document' ? { uri: media.uri, name: media.name, type: media.type, size: media.size } : {}),
+            ...(!FILE_KINDS.has(media.kind) && media.fileUri ? { fileUri: media.fileUri, fileTries: 0 } : {}),
+            // documents and videos: the file on the phone (kept until it's uploaded)
+            ...(FILE_KINDS.has(media.kind) ? { uri: media.uri, name: media.name, type: media.type, size: media.size } : {}),
+            // view-once photos / videos: the server never caches the file and deletes it once opened
+            ...(media.viewOnce ? { viewOnce: true } : {}),
           }
         : null,
       state: OUTBOX_STATUS.QUEUED,
@@ -382,13 +403,26 @@ class Outbox {
 
   /* --------------------------- delivery: messages -------------------------- */
 
+  // Documents and videos: sent as the file itself (no base64 copy), up to 100 MB
   async uploadDocument(item) {
     const { uri, name, type, size } = item.media;
     if (!uri) return permanent('The document is no longer on this device');
-    if (size && size > MAX_DOCUMENT_BYTES) return permanent('Documents can be up to 20 MB');
+    if (size && size > MAX_DOCUMENT_BYTES) return permanent(`Documents can be up to ${MAX_LARGE_FILE_LABEL}`);
+    return this.uploadFile(item, '/api/upload/document', { uri, name, type }, size);
+  }
+
+  async uploadVideo(item) {
+    const { uri, name, type, size, viewOnce } = item.media;
+    if (!uri) return permanent('The video is no longer on this device');
+    if (size && size > MAX_VIDEO_BYTES) return permanent(`Videos can be up to ${MAX_LARGE_FILE_LABEL}`);
+    const file = { uri, name: name || 'video.mp4', type: type || 'video/mp4' };
+    return this.uploadFile(item, '/api/upload/video', file, size, viewOnce ? { view_once: '1' } : null);
+  }
+
+  async uploadFile(item, path, file, size, fields = null) {
     let res;
     try {
-      res = await apiUploadFile('/api/upload/document', { uri, name, type }, { timeoutMs: Math.max(300000, uploadTimeoutFor(size)) });
+      res = await apiUploadFile(path, file, { timeoutMs: largeUploadTimeout(size), ...(fields ? { fields } : {}) });
     } catch (e) {
       return retryable(e?.message || 'Upload failed');
     }
@@ -404,6 +438,7 @@ class Outbox {
 
   async uploadMedia(item) {
     if (item.media.kind === 'document') return this.uploadDocument(item);
+    if (item.media.kind === 'video') return this.uploadVideo(item);
     const base64 = await AsyncStorage.getItem(MEDIA_PREFIX + item.tempId).catch(() => null);
     const isAudio = item.media.kind === 'audio';
     const path = isAudio ? '/api/upload/audio' : '/api/upload/image';
@@ -418,7 +453,9 @@ class Outbox {
       const file = isAudio
         ? { uri: fileUri, name: 'voice.m4a', type: 'audio/mp4' }
         : { uri: fileUri, name: `photo.${ext}`, type: IMAGE_MIME[ext] || 'image/jpeg' };
-      const fields = isAudio ? { duration: item.media.seconds || 0 } : { ext };
+      const fields = isAudio
+        ? { duration: item.media.seconds || 0 }
+        : { ext, ...(item.media.viewOnce ? { view_once: '1' } : {}) };
       const timeoutMs = uploadTimeoutFor(base64 ? base64Bytes(base64) : 2 * 1024 * 1024);
       try {
         result = await classify(await apiUploadFile(path, file, { timeoutMs, fields }));
@@ -444,7 +481,7 @@ class Outbox {
         timeoutMs: uploadTimeoutFor(base64.length),
         body: isAudio
           ? { audio_base64: base64, duration: item.media.seconds || 0 }
-          : { image_base64: base64, ext: item.media.ext || 'jpg' },
+          : { image_base64: base64, ext: item.media.ext || 'jpg', ...(item.media.viewOnce ? { view_once: true } : {}) },
       });
       result = await classify(res);
       if (!result.ok) return result;

@@ -59,6 +59,11 @@ export function reconcileWithServer(
     if (!local) return m;
     let merged = m;
     if (local.metadata && !m.metadata) merged = { ...merged, metadata: local.metadata };
+    // A view-once photo / video opened on this phone stays opened, even if the server hasn't
+    // heard yet (it's told when the viewer closes, or later when offline): never viewable twice
+    if (local.metadata?.view_once && local.metadata.opened && merged.metadata?.view_once && !merged.metadata.opened) {
+      merged = { ...merged, metadata: { ...merged.metadata, opened: true, media_url: null, uri: null } };
+    }
     if (local.localKey && !m.localKey) merged = { ...merged, localKey: local.localKey };
     return merged;
   });

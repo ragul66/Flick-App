@@ -17,11 +17,15 @@ export interface Reaction {
 
 /** Photo / voice-note / other attachment details carried with a message. */
 export interface MessageMetadata {
-  type?: 'image' | 'audio' | string;
-  media_url?: string;
-  uri?: string;
-  duration?: string;
+  type?: 'image' | 'video' | 'audio' | 'document' | string;
+  /** null once a view-once photo / video has been opened (its file is deleted) */
+  media_url?: string | null;
+  uri?: string | null;
+  duration?: string | number | null;
   seconds?: number;
+  /** View once: the receiver can open it one time; `opened` after that (for both people) */
+  view_once?: boolean;
+  opened?: boolean;
   [key: string]: unknown;
 }
 

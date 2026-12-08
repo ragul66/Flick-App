@@ -34,6 +34,7 @@ const previewOf = (message) => {
   if (meta.type === 'document') return `📄 ${meta.file_name || 'Document'}`;
   if (meta.type === 'audio') return '🎙️ Voice message';
   if (meta.type === 'image') return meta.caption ? `📷 ${meta.caption}` : '📷 Photo';
+  if (meta.type === 'video') return meta.caption ? `🎥 ${meta.caption}` : '🎥 Video';
   if (meta.type === 'sticker') return '✨ Sticker';
   return String(message?.text || '');
 };

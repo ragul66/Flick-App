@@ -43,6 +43,7 @@ import StickerArt from '../../components/StickerArt';
 import { stickerOf } from '../../data/stickers';
 import { OPEN_WHEN } from '../../services/loveContent';
 import { fileTypeColor, fileTypeLabel, formatBytes } from './chatHelpers';
+import { ViewOnceMark } from './MediaViewers';
 
 const STICKER_SIZE = 140;
 
@@ -327,6 +328,75 @@ export function DocumentBubble({ item, isMe, sending, onOpen }) {
   );
 }
 
+/** A video in the chat: a dark card with a play button, its length and size. Tap to play. */
+export function VideoBubble({ item, isMe, sending, onOpen }) {
+  const styles = useThemedStyles(makeStyles);
+  const meta = item.metadata || {};
+  const seconds = Math.round(Number(meta.duration) || 0);
+  const details = [seconds > 0 ? fmtDuration(seconds) : null, formatBytes(meta.size)].filter(Boolean).join(' · ');
+  return (
+    <View>
+      <TouchableOpacity
+        activeOpacity={0.85}
+        onPress={onOpen}
+        disabled={sending}
+        accessibilityRole="button"
+        accessibilityLabel={`Video${details ? `, ${details}` : ''}. ${sending ? 'Sending' : 'Play'}`}
+      >
+        <View style={styles.videoCard}>
+          <View style={styles.videoPlay}>
+            {sending ? (
+              <ActivityIndicator size="small" color={FIXED.white} />
+            ) : (
+              <CustomIcon name="play" size={26} color={FIXED.white} />
+            )}
+          </View>
+          <View style={styles.videoInfo}>
+            <CustomIcon name="video" size={13} color={FIXED.white} />
+            {!!details && <Text style={styles.videoInfoText}>{details}</Text>}
+          </View>
+        </View>
+      </TouchableOpacity>
+      {!!meta.caption && <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>{meta.caption}</Text>}
+    </View>
+  );
+}
+
+/**
+ * A view-once photo / video (WhatsApp's "1"): no preview in the chat. The receiver taps it to open
+ * it one time; after that it says "Opened" for both. The sender can't open it at all.
+ */
+export function ViewOnceBubble({ item, isMe, sending, onOpen }) {
+  const theme = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const meta = item.metadata || {};
+  const isVideo = meta.type === 'video';
+  const opened = !!meta.opened;
+  const what = isVideo ? 'Video' : 'Photo';
+  const label = opened ? 'Opened' : sending ? 'Sending…' : what;
+  const color = opened ? theme.muted : isMe ? theme.bubbleMeText : theme.brandStrong;
+  const canOpen = !isMe && !opened && !sending;
+  return (
+    <TouchableOpacity
+      activeOpacity={0.8}
+      onPress={onOpen}
+      disabled={!canOpen && !isMe}
+      accessibilityRole="button"
+      accessibilityLabel={
+        opened
+          ? `View-once ${what.toLowerCase()}, opened`
+          : isMe
+            ? `View-once ${what.toLowerCase()} you sent`
+            : `View-once ${what.toLowerCase()}. Open it one time`
+      }
+      style={styles.onceRow}
+    >
+      {sending ? <ActivityIndicator size="small" color={theme.muted} /> : <ViewOnceMark size={22} color={color} dim={opened} />}
+      <Text style={[styles.onceText, { color }, opened && styles.onceTextOpened]}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 export function MessageRow({
   item,
   prev,
@@ -344,6 +414,8 @@ export function MessageRow({
   onToggleSplit,
   onJumpToReply,
   onOpenDocument,
+  onOpenVideo,
+  onOpenViewOnce,
   mediaHidden,
   onRevealImage,
   unreadCount = 0,
@@ -428,24 +500,28 @@ export function MessageRow({
   const isFlash = item.metadata?.is_flash;
   const isSplit = item.metadata?.is_split;
   const isDocument = item.metadata?.type === 'document';
+  const isVideo = item.metadata?.type === 'video';
   const isAudio =
-    !isDocument && (item.metadata?.type === 'audio' ||
+    !isDocument && !isVideo && (item.metadata?.type === 'audio' ||
     String(item.text || '').includes('🎙️ Voice message') ||
     String(item.metadata?.media_url || '').includes('/audio/') ||
     String(item.metadata?.media_url || '').endsWith('.m4a'));
   const isImage =
     !isAudio &&
     !isDocument &&
+    !isVideo &&
     (item.metadata?.type === 'image' ||
       (item.metadata?.media_url && !item.metadata?.type) ||
       String(item.text || '').startsWith('📷 Photo'));
   const hasMeetingCards = !!(item.metadata?.meeting || item.metadata?.meetings);
-  const isPolaroid = isImage && item.metadata?.style === PHOTO_STYLE_POLAROID && !mediaHidden;
+  // View once: a photo / video shown as "1 Photo" until it's opened, then "Opened"
+  const isViewOnce = !!item.metadata?.view_once && (isImage || isVideo);
+  const isPolaroid = isImage && !isViewOnce && item.metadata?.style === PHOTO_STYLE_POLAROID && !mediaHidden;
   // Each polaroid leans its own way (from its id), and keeps that tilt
   const polaroidTilt = `${(String(item.localKey || item.id || '').length + (isMe ? 1 : 0)) % 2 ? 2.5 : -2.5}deg`;
   // Plain text: the time tucks into the end of the last line instead of taking a line of its own
   const isPlainText =
-    !!item.text && !isLetter && !isSticker && !isLove && !isDocument && !isAudio && !isImage && !isFlash && !isSplit && !hasMeetingCards;
+    !!item.text && !isLetter && !isSticker && !isLove && !isDocument && !isAudio && !isImage && !isVideo && !isFlash && !isSplit && !hasMeetingCards;
   // Cards with their own shape (stickers, love cards, polaroids) keep their corners
   const shaped = !isSticker && !isLove && !isPolaroid;
 
@@ -525,8 +601,14 @@ export function MessageRow({
         </View>
       );
     }
+    if (isViewOnce) {
+      return <ViewOnceBubble item={item} isMe={isMe} sending={isUnsent || s === 'sending'} onOpen={() => onOpenViewOnce(item)} />;
+    }
     if (isDocument) {
       return <DocumentBubble item={item} isMe={isMe} sending={isUnsent || s === 'sending'} onOpen={() => onOpenDocument(item)} />;
+    }
+    if (isVideo) {
+      return <VideoBubble item={item} isMe={isMe} sending={isUnsent || s === 'sending'} onOpen={() => onOpenVideo(item)} />;
     }
     if (isAudio) {
       return <AudioBubble item={item} isMe={isMe} playing={playing} progress={progress} onPlay={() => onPlayAudio(item)} />;
@@ -712,7 +794,7 @@ export function MessageRow({
               shaped && !lastInGroup && (isMe ? styles.joinMe : styles.joinThem),
               isFlash && styles.bubbleFlash,
               isSplit && styles.bubbleSplit,
-              isImage && styles.bubbleImage,
+              (isImage || isVideo) && !isViewOnce && styles.bubbleImage,
               isPolaroid && styles.bubblePolaroid,
               isSticker && styles.bubbleSticker,
               !!item.reply_to && styles.bubbleWithReply,

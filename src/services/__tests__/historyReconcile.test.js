@@ -111,3 +111,33 @@ describe('reconcileWithServer: nothing that arrives during the request is lost',
     expect(ids(reconcileWithServer(saved, server, { complete: true, now: NOW }))).toEqual(['srv_1']);
   });
 });
+
+describe('reconcileWithServer: view once', () => {
+  const once = (extra = {}) => ({
+    id: 's1',
+    text: '📷 Photo',
+    ts: 1000,
+    sender: 'them',
+    status: 'delivered',
+    metadata: { type: 'image', view_once: true, media_url: 'https://api.test/uploads/images/once_a.jpg', ...extra },
+  });
+
+  test('a view-once photo opened on this phone stays opened when an older server copy arrives', () => {
+    const local = [once({ opened: true, media_url: null })];
+    const [m] = reconcileWithServer(local, [once()], { complete: true });
+    expect(m.metadata.opened).toBe(true);
+    expect(m.metadata.media_url).toBeNull();
+  });
+
+  test('"Opened" from the server (they opened my photo) replaces my copy', () => {
+    const [m] = reconcileWithServer([once()], [once({ opened: true, media_url: undefined })], { complete: true });
+    expect(m.metadata.opened).toBe(true);
+    expect(m.metadata.media_url).toBeUndefined();
+  });
+
+  test('an unopened one stays openable', () => {
+    const [m] = reconcileWithServer([once()], [once()], { complete: true });
+    expect(m.metadata.opened).toBeUndefined();
+    expect(m.metadata.media_url).toContain('once_a.jpg');
+  });
+});

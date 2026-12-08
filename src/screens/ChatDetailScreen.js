@@ -40,7 +40,11 @@ import {
   getUserProfileApi,
   getGroupApi,
   MAX_DOCUMENT_BYTES,
+  MAX_LARGE_FILE_LABEL,
+  MAX_VIDEO_BYTES,
 } from '../services/api';
+import { rememberViewOnceOpened, reportViewOnceOpened, retryPendingViewOnce } from '../services/viewOnce';
+import VideoPlayer, { videoPlayerAvailable } from '../components/VideoPlayer';
 import { TypingAvatars, isGroupChat, typingLabel } from '../components/GroupBits';
 import { localStorageService } from '../services/localStorage';
 import { outbox, OUTBOX_STATUS } from '../services/outbox';
@@ -104,7 +108,8 @@ import {
 } from './chat/chatHelpers';
 import { makeStyles } from './chat/chatStyles';
 import { MAX_JUMP_PAGES, findQuotedMessage } from './chat/chatHelpers';
-import { canForward, formatBytes, forwardPayload } from './chat/chatHelpers';
+import { canForward, fmtDuration, formatBytes, forwardPayload, isVideoAsset } from './chat/chatHelpers';
+import { VideoViewer, ViewOnceMark, ViewOnceViewer } from './chat/MediaViewers';
 
 // Kept for anything importing these from the screen, as before the split
 export { resolveAudioUrl, resolveImageUrl } from './chat/chatHelpers';
@@ -190,6 +195,8 @@ export default function ChatDetailScreen({ route, navigation }) {
   const [stickerTrayVisible, setStickerTrayVisible] = useState(false);
   // Photo preview: send it as a polaroid (white frame, handwritten caption, heart sticker)
   const [polaroid, setPolaroid] = useState(false);
+  // Photo / video preview: "view once" (the "1"): they can open it one time, then it's deleted
+  const [viewOnce, setViewOnce] = useState(false);
   // the default "Classic" wallpaper follows the app theme; other vibes keep their own colours
   const chatVibe = useMemo(
     () => (currentVibe.id === 'default' ? { ...currentVibe, bg: theme.chatBg, dark: theme.dark } : currentVibe),
@@ -722,6 +729,19 @@ export default function ChatDetailScreen({ route, navigation }) {
         }
       } else if (type === 'typing_stop') {
         if (fromOther(data.sender_id)) setIsOtherUserTyping(false);
+      } else if (type === 'view_once_opened' && data?.message_id) {
+        // They opened my view-once photo / video (or I did, on another device): "Opened" now
+        const openedId = String(data.message_id);
+        setMessages((prev) => {
+          if (!prev.some((m) => String(m.id) === openedId && m.metadata?.view_once && !m.metadata.opened)) return prev;
+          const updated = prev.map((m) =>
+            String(m.id) === openedId
+              ? { ...m, metadata: { ...m.metadata, opened: true, opened_at: data.opened_at || null, media_url: null, uri: null } }
+              : m
+          );
+          localStorageService.saveMessagesLocal(otherUserId, updated);
+          return updated;
+        });
       } else if (type === 'presence_update') {
         const targetId = data?.user_id;
         // The server names the person by one id and lists their other ids (phone number…) in
@@ -966,6 +986,7 @@ export default function ChatDetailScreen({ route, navigation }) {
     let displayText = textContent;
     if (!displayText) {
       if (metadata?.type === 'image') displayText = metadata.caption || '📷 Photo';
+      else if (metadata?.type === 'video') displayText = metadata.caption || '🎥 Video';
       else if (metadata?.type === 'audio') displayText = `🎙️ Voice message (${metadata.duration || '0:05'})`;
       else if (metadata?.is_split) displayText = `🧾 Split: ${metadata.title}`;
       else if (metadata?.is_flash) displayText = '⚡ Flash Capsule';
@@ -1043,7 +1064,7 @@ export default function ChatDetailScreen({ route, navigation }) {
     if (!meta) return null;
     const sticker = stickerFromMetadata(meta);
     if (sticker) return m.sender === 'me' ? null : sticker;
-    const isPhoto = (meta.type === 'image' || (!meta.type && meta.media_url)) && !meta.is_flash;
+    const isPhoto = (meta.type === 'image' || (!meta.type && meta.media_url)) && !meta.is_flash && !meta.view_once;
     return isPhoto && meta.media_url ? { id: `photo_${m.id}`, url: meta.media_url } : null;
   }, [selectedMsgForAction]);
   const canSaveSelectedSticker =
@@ -1166,19 +1187,40 @@ export default function ChatDetailScreen({ route, navigation }) {
     navigation.navigate('VoiceCall', video ? { contact: chat, isOutgoing: true, video: true } : { contact: chat, isOutgoing: true });
   };
 
-  /* ---- photos ---- */
+  /* ---- photos and videos ---- */
   const handleOpenPhotoPicker = async (fromCamera = false) => {
     setAttachmentSheetVisible(false);
     if (fromCamera && !(await askForCamera())) return;
     // 1280 px at 0.7: sharp on any phone screen, and about 150-250 KB instead of ~500 KB, so a photo
-    // still goes through on a weak mobile connection (the same size WhatsApp-style apps send)
-    const options = { mediaType: 'photo', quality: 0.7, maxWidth: 1280, maxHeight: 1280, includeBase64: true };
+    // still goes through on a weak mobile connection (the same size WhatsApp-style apps send).
+    // The gallery offers videos too (up to 100 MB; base64 is only ever made for photos). iOS
+    // videos become .mp4, which every phone plays.
+    const options = {
+      mediaType: fromCamera ? 'photo' : 'mixed',
+      quality: 0.7,
+      maxWidth: 1280,
+      maxHeight: 1280,
+      includeBase64: true,
+      formatAsMp4: true,
+    };
     const action = fromCamera ? launchCamera : launchImageLibrary;
     action(options, (res) => {
       if (res.didCancel || !res.assets || res.assets.length === 0) return;
-      setPickedImage(res.assets[0]);
-      // Swapping the photo from inside the preview keeps the caption already typed
-      if (!imagePreviewModalVisible) setImageCaption('');
+      const asset = res.assets[0];
+      if (isVideoAsset(asset) && asset.fileSize > MAX_VIDEO_BYTES) {
+        appAlert(
+          'Video too large',
+          `Videos can be up to ${MAX_LARGE_FILE_LABEL}. This one is ${formatBytes(asset.fileSize)}.`,
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+      setPickedImage(asset);
+      // Swapping the photo from inside the preview keeps the caption (and view once) already set
+      if (!imagePreviewModalVisible) {
+        setImageCaption('');
+        setViewOnce(false);
+      }
       setImagePreviewModalVisible(true);
     });
   };
@@ -1208,19 +1250,114 @@ export default function ChatDetailScreen({ route, navigation }) {
     if (!pickedImage?.uri && !pickedImage?.base64) return;
     const asset = pickedImage;
     const captionText = imageCaption.trim();
+    // View once: 1:1 chats only (in a group the first person to open it would delete it for all)
+    const once = viewOnce && !isGroup;
+    const onceMeta = once ? { view_once: true } : {};
     setPickedImage(null);
     setImageCaption('');
+    setViewOnce(false);
     setImagePreviewModalVisible(false);
+
+    if (isVideoAsset(asset)) {
+      if (!asset.uri) return;
+      const type = asset.type || 'video/mp4';
+      const ext = (type.split('/')[1] || 'mp4').replace('quicktime', 'mov');
+      const seconds = Math.round(Number(asset.duration) || 0);
+      // Sent as the file itself (no base64): the outbox uploads it, then swaps in the server URL.
+      // A view-once video's text never shows its caption (it's seen in the viewer only).
+      await sendMessage(
+        once ? '🎥 Video' : captionText || '🎥 Video',
+        {
+          type: 'video',
+          media_url: asset.uri,
+          caption: captionText,
+          duration: seconds || null,
+          size: asset.fileSize || null,
+          width: asset.width || null,
+          height: asset.height || null,
+          ...onceMeta,
+        },
+        { kind: 'video', uri: asset.uri, name: asset.fileName || `video.${ext}`, type, size: asset.fileSize || null, viewOnce: once }
+      );
+      return;
+    }
 
     // Shown from the local file right away; the outbox uploads it and swaps in the server URL
     const localPreview = asset.uri || (asset.base64 ? `data:${asset.type || 'image/jpeg'};base64,${asset.base64}` : null);
     const ext = (asset.type || 'image/jpeg').split('/')[1] || 'jpg';
     await sendMessage(
-      captionText || '📷 Photo',
-      { type: 'image', media_url: localPreview, caption: captionText, ...(polaroid ? { style: PHOTO_STYLE_POLAROID } : {}) },
-      asset.base64 ? { kind: 'image', base64: asset.base64, ext, fileUri: asset.uri || null } : null
+      once ? '📷 Photo' : captionText || '📷 Photo',
+      {
+        type: 'image',
+        media_url: localPreview,
+        caption: captionText,
+        ...(polaroid && !once ? { style: PHOTO_STYLE_POLAROID } : {}),
+        ...onceMeta,
+      },
+      asset.base64 ? { kind: 'image', base64: asset.base64, ext, fileUri: asset.uri || null, viewOnce: once } : null
     );
   };
+
+  /* ---- videos and view-once photos / videos ---- */
+  const [videoToPlay, setVideoToPlay] = useState(null); // address of the video playing full screen
+  const handleOpenVideo = (item) => {
+    const url = resolveImageUrl(item?.metadata?.media_url || item?.metadata?.uri);
+    if (!url) {
+      showToast('The video is still being sent');
+      return;
+    }
+    setVideoToPlay(url);
+  };
+
+  // The view-once photo / video open right now: { id, kind: 'image' | 'video', uri, caption }
+  const [onceViewing, setOnceViewing] = useState(null);
+  const handleOpenViewOnce = (item) => {
+    const meta = item?.metadata || {};
+    const what = meta.type === 'video' ? 'video' : 'photo';
+    if (item.sender === 'me') {
+      showToast(meta.opened ? `They opened your ${what}` : `Only ${contactName} can open this ${what}, one time`);
+      return;
+    }
+    if (meta.opened) {
+      showToast(`You already opened this ${what}`);
+      return;
+    }
+    const uri = resolveImageUrl(meta.media_url || meta.uri);
+    if (!uri || !/^https?:\/\//.test(uri)) {
+      showToast(`This ${what} isn’t available any more`);
+      return;
+    }
+    if (meta.type === 'video' && !videoPlayerAvailable()) {
+      // Not used up: it stays unopened until it can really be watched
+      appAlert('Update Flick to watch this', 'View-once videos play only inside the app. It stays unopened until then.', [
+        { text: 'OK' },
+      ]);
+      return;
+    }
+    // Used up the moment it's open: "Opened" on this phone right away (and remembered until the
+    // server has it); the viewer keeps its own copy of the address while it's open
+    setMessages((prev) => {
+      const updated = prev.map((m) =>
+        String(m.id) === String(item.id) && m.metadata?.view_once
+          ? { ...m, metadata: { ...m.metadata, opened: true, media_url: null, uri: null } }
+          : m
+      );
+      localStorageService.saveMessagesLocal(otherUserId, updated);
+      return updated;
+    });
+    rememberViewOnceOpened(item.id);
+    setOnceViewing({ id: item.id, kind: meta.type === 'video' ? 'video' : 'image', uri, caption: meta.caption || '' });
+  };
+  const closeViewOnce = () => {
+    const viewing = onceViewing;
+    setOnceViewing(null);
+    // Closed: the server deletes the file now and the sender sees "Opened"
+    if (viewing) reportViewOnceOpened(viewing.id);
+  };
+  // Opens made offline (or just before the app closed) are reported when a chat opens
+  useEffect(() => {
+    retryPendingViewOnce();
+  }, []);
 
   /* ---- documents ---- */
   const handlePickDocument = async () => {
@@ -1235,7 +1372,9 @@ export default function ChatDetailScreen({ route, navigation }) {
     }
     if (!file?.uri) return;
     if (file.size != null && file.size > MAX_DOCUMENT_BYTES) {
-      appAlert('File too large', `Documents can be up to 20 MB. This one is ${formatBytes(file.size)}.`, [{ text: 'OK' }]);
+      appAlert('File too large', `Documents can be up to ${MAX_LARGE_FILE_LABEL}. This one is ${formatBytes(file.size)}.`, [
+        { text: 'OK' },
+      ]);
       return;
     }
     const name = file.name || 'Document';
@@ -1510,6 +1649,8 @@ export default function ChatDetailScreen({ route, navigation }) {
     onToggleSplit: handleToggleSplitPaid,
     onJumpToReply: jumpToMessage,
     onOpenDocument: openDocument,
+    onOpenVideo: handleOpenVideo,
+    onOpenViewOnce: handleOpenViewOnce,
     onReact: handleReact,
     onShowReactions: handleShowReactions,
     onSendLove: sendLoveSignal,
@@ -1525,6 +1666,8 @@ export default function ChatDetailScreen({ route, navigation }) {
       onToggleSplit: call('onToggleSplit'),
       onJumpToReply: call('onJumpToReply'),
       onOpenDocument: call('onOpenDocument'),
+      onOpenVideo: call('onOpenVideo'),
+      onOpenViewOnce: call('onOpenViewOnce'),
       onReact: call('onReact'),
       onShowReactions: call('onShowReactions'),
       onSendLove: call('onSendLove'),
@@ -1991,7 +2134,7 @@ export default function ChatDetailScreen({ route, navigation }) {
       {/* ============ attachments ============ */}
       <Sheet visible={attachmentSheetVisible} onClose={() => setAttachmentSheetVisible(false)}>
         <Text style={styles.sheetTitle}>Share</Text>
-        <Text style={styles.sheetSubtitle}>Photos, love signals, bills and flash drops</Text>
+        <Text style={styles.sheetSubtitle}>Photos, videos, documents, love signals and more</Text>
         <View style={styles.attachGrid}>
           {attachItems.map((a) => (
             <PressScale key={a.key} style={styles.attachOption} scaleTo={0.9} onPress={a.onPress}>
@@ -2158,8 +2301,8 @@ export default function ChatDetailScreen({ route, navigation }) {
               <TouchableOpacity onPress={() => setImagePreviewModalVisible(false)}>
                 <CustomIcon name="x" size={24} color="#FFFFFF" />
               </TouchableOpacity>
-              <Text style={styles.previewTitle}>Send photo</Text>
-              {canShareVibe || isGroup ? (
+              <Text style={styles.previewTitle}>{isVideoAsset(pickedImage) ? 'Send video' : 'Send photo'}</Text>
+              {(canShareVibe || isGroup) && !viewOnce && !isVideoAsset(pickedImage) ? (
                 <TouchableOpacity
                   style={[styles.polaroidToggle, polaroid && styles.polaroidToggleOn]}
                   onPress={() => setPolaroid((v) => !v)}
@@ -2174,13 +2317,46 @@ export default function ChatDetailScreen({ route, navigation }) {
               )}
             </SafeAreaView>
             <View style={styles.previewCanvas}>
-              {pickedImage?.uri && <ZoomableImage key={pickedImage.uri} uri={pickedImage.uri} />}
+              {pickedImage?.uri && isVideoAsset(pickedImage) ? (
+                videoPlayerAvailable() ? (
+                  <VideoPlayer
+                    key={pickedImage.uri}
+                    source={{ uri: pickedImage.uri }}
+                    style={styles.fill}
+                    controls
+                    paused
+                    resizeMode="contain"
+                  />
+                ) : (
+                  <View style={styles.previewVideoCard}>
+                    <CustomIcon name="film" size={40} color={FIXED.white} />
+                    <Text style={styles.previewVideoText}>
+                      {[
+                        pickedImage.duration ? fmtDuration(Math.round(pickedImage.duration)) : null,
+                        formatBytes(pickedImage.fileSize),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ') || 'Video'}
+                    </Text>
+                  </View>
+                )
+              ) : (
+                pickedImage?.uri && <ZoomableImage key={pickedImage.uri} uri={pickedImage.uri} />
+              )}
             </View>
+            {viewOnce && (
+              <View style={styles.onceHint}>
+                <ViewOnceMark size={16} />
+                <Text style={styles.onceHintText}>
+                  {`${contactName} can open it one time. Then it’s deleted for good.`}
+                </Text>
+              </View>
+            )}
             <SafeAreaView edges={['bottom']} style={styles.previewBottom}>
               <TouchableOpacity
                 style={styles.previewTool}
                 onPress={() => handleOpenPhotoPicker(false)}
-                accessibilityLabel="Choose a photo from your gallery"
+                accessibilityLabel="Choose a photo or video from your gallery"
               >
                 <CustomIcon name="image" size={21} color="#FFFFFF" />
               </TouchableOpacity>
@@ -2200,7 +2376,28 @@ export default function ChatDetailScreen({ route, navigation }) {
                   onChangeText={setImageCaption}
                 />
               </View>
-              <TouchableOpacity style={styles.previewSend} onPress={handleSendPickedImage}>
+              {!isGroup && (
+                // View once (WhatsApp's "1"): 1:1 chats only
+                <TouchableOpacity
+                  style={[styles.previewTool, viewOnce && styles.onceToggleOn]}
+                  onPress={() => {
+                    setViewOnce((v) => !v);
+                    setPolaroid(false);
+                  }}
+                  accessibilityRole="switch"
+                  accessibilityState={{ checked: viewOnce }}
+                  accessibilityLabel="View once"
+                  accessibilityHint="They can open it one time, then it's deleted"
+                >
+                  <ViewOnceMark size={22} color={viewOnce ? theme.brandText : FIXED.white} />
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={styles.previewSend}
+                onPress={handleSendPickedImage}
+                accessibilityRole="button"
+                accessibilityLabel={viewOnce ? 'Send, view once' : 'Send'}
+              >
                 <CustomIcon name="send" size={20} color={theme.brandText} />
               </TouchableOpacity>
             </SafeAreaView>
@@ -2250,6 +2447,10 @@ export default function ChatDetailScreen({ route, navigation }) {
           </View>
         </SafeAreaProvider>
       </Modal>
+
+      {/* ============ videos and view-once photos / videos ============ */}
+      <VideoViewer uri={videoToPlay} onClose={() => setVideoToPlay(null)} />
+      <ViewOnceViewer media={onceViewing} onClose={closeViewOnce} />
 
       {/* ============ chat vault ============ */}
       <Modal visible={vaultVisible} animationType="slide" onRequestClose={() => setVaultVisible(false)}>

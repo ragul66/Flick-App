@@ -32,6 +32,8 @@ const ALL = Array.from({ length: 75 }, (_, i) =>
 ALL[72] = serverMsg(72, { reply_to: { id: 's70', text: 'message 70', sender: 'them' } });
 ALL[71] = serverMsg(71, { content: '📷 Photo', metadata: { type: 'image', media_url: '/uploads/images/p.jpg' } });
 
+const mockMarkViewOnceOpened = jest.fn(async () => true);
+
 const mockGetMessages = jest.fn(async (peer, limit, offset, before) => {
   let end = ALL.length;
   if (before) end = ALL.findIndex((m) => m.id === before);
@@ -51,7 +53,10 @@ jest.mock('../../services/api', () => ({
   uploadImageApi: jest.fn(),
   uploadAudioApi: jest.fn(),
   markMessagesReadApi: jest.fn(),
-  MAX_DOCUMENT_BYTES: 20 * 1024 * 1024,
+  markViewOnceOpenedApi: (...a) => mockMarkViewOnceOpened(...a),
+  MAX_DOCUMENT_BYTES: 100 * 1024 * 1024,
+  MAX_VIDEO_BYTES: 100 * 1024 * 1024,
+  MAX_LARGE_FILE_LABEL: '100 MB',
   BASE_URL: 'https://example.test',
   WS_BASE_URL: 'wss://example.test',
 }));
@@ -288,7 +293,7 @@ test('long-press → Forward opens "Forward to…" with a copy marked forwarded'
   });
 });
 
-test('attach → Document: over 20 MB is refused with a clear message; a smaller file is sent', async () => {
+test('attach → Document: over 100 MB is refused with a clear message; a smaller file is sent', async () => {
   const picker = require('@react-native-documents/picker');
   const { outbox } = require('../../services/outbox');
   const alert = mockAlert;
@@ -307,10 +312,10 @@ test('attach → Document: over 20 MB is refused with a clear message; a smaller
     const pressDocument = () =>
       act(async () => tree.root.find((n) => n.props?.onPress && texts({ root: n }).includes('Document')).props.onPress());
 
-    picker.pick.mockResolvedValueOnce([{ uri: 'content://docs/big.zip', name: 'big.zip', type: 'application/zip', size: 25 * 1024 * 1024 }]);
+    picker.pick.mockResolvedValueOnce([{ uri: 'content://docs/big.zip', name: 'big.zip', type: 'application/zip', size: 101 * 1024 * 1024 }]);
     await openAttachments();
     await pressDocument();
-    expect(alert).toHaveBeenCalledWith('File too large', 'Documents can be up to 20 MB. This one is 25.0 MB.', expect.any(Array));
+    expect(alert).toHaveBeenCalledWith('File too large', 'Documents can be up to 100 MB. This one is 101.0 MB.', expect.any(Array));
     expect(enqueue).not.toHaveBeenCalled();
 
     picker.pick.mockResolvedValueOnce([{ uri: 'content://docs/notes.pdf', name: 'notes.pdf', type: 'application/pdf', size: 2048 }]);
@@ -639,5 +644,97 @@ describe('last seen under the name', () => {
       data: { user_id: 'user-uuid-priya', aliases: ['user-uuid-priya', PEER], is_online: false, last_seen: seen },
     });
     expectLastSeen(tree, seen);
+  });
+});
+
+describe('view once and videos', () => {
+  // deep: false — a TouchableOpacity is a wrapper around an inner one with the same props; count it once
+  const tapTargets = (tree, label) =>
+    tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function', { deep: false });
+  const tap = async (node) => {
+    await act(async () => {
+      node.props.onPress();
+    });
+  };
+
+  async function openWith(index, extra) {
+    const saved = ALL[index];
+    ALL[index] = serverMsg(index, extra);
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const { chatSocket } = require('../../services/chatSocket');
+    chatSocket.addListener.mockClear();
+    const tree = await renderScreen();
+    await settle(2);
+    const restore = () => {
+      ALL[index] = saved;
+    };
+    return { tree, restore, listeners: chatSocket.addListener.mock.calls.map(([fn]) => fn) };
+  }
+
+  test('a view-once photo from them shows no picture, opens one time, then says "Opened" and the server is told', async () => {
+    mockMarkViewOnceOpened.mockClear();
+    const { tree, restore } = await openWith(74, {
+      sender_id: PEER,
+      receiver_id: ME,
+      content: '📷 Photo',
+      metadata: { type: 'image', media_url: '/uploads/images/once_abc.jpg', view_once: true },
+    });
+    try {
+      const pictures = () =>
+        tree.root.findAll((n) => n.type === 'Image' && String(n.props?.source?.uri || '').includes('once_abc'));
+      expect(pictures().length).toBe(0); // nothing of it in the chat
+
+      await tap(tapTargets(tree, 'View-once photo. Open it one time')[0]);
+      // It's open (full screen), and already used up in the chat
+      expect(tree.root.findAll((n) => n.props?.testID === 'view-once-photo').length).toBeGreaterThan(0);
+      expect(tapTargets(tree, 'View-once photo. Open it one time').length).toBe(0);
+      expect(texts(tree)).toContain('Opened');
+      expect(mockMarkViewOnceOpened).not.toHaveBeenCalled(); // the file is still needed while it's open
+
+      // Closed: the server deletes the file now
+      await tap(tapTargets(tree, 'Close view-once photo')[0]);
+      await settle(1);
+      expect(mockMarkViewOnceOpened).toHaveBeenCalledWith('s74');
+      expect(tree.root.findAll((n) => n.props?.testID === 'view-once-photo').length).toBe(0);
+    } finally {
+      restore();
+    }
+  });
+
+  test('my own view-once photo can\'t be opened by me, and turns to "Opened" the moment they open it', async () => {
+    const { tree, restore, listeners } = await openWith(73, {
+      content: '📷 Photo',
+      metadata: { type: 'image', media_url: '/uploads/images/once_mine.jpg', view_once: true },
+    });
+    try {
+      const openedBefore = tapTargets(tree, 'View-once photo, opened').length;
+      expect(tapTargets(tree, 'View-once photo you sent').length).toBe(1);
+      await tap(tapTargets(tree, 'View-once photo you sent')[0]);
+      expect(tree.root.findAll((n) => n.props?.testID === 'view-once-photo').length).toBe(0);
+
+      await act(async () => {
+        listeners.forEach((fn) => fn({ type: 'view_once_opened', data: { message_id: 's73', opened_at: new Date().toISOString() } }));
+      });
+      expect(tapTargets(tree, 'View-once photo you sent').length).toBe(0);
+      expect(tapTargets(tree, 'View-once photo, opened').length).toBe(openedBefore + 1);
+    } finally {
+      restore();
+    }
+  });
+
+  test('a video shows its length and size, and opens full screen (another app until the player is built in)', async () => {
+    const { tree, restore } = await openWith(70, {
+      content: '🎥 Video',
+      metadata: { type: 'video', media_url: '/uploads/videos/video_1.mp4', duration: 42, size: 5 * 1024 * 1024 },
+    });
+    try {
+      const card = tapTargets(tree, 'Video, 0:42 · 5.0 MB. Play');
+      expect(card.length).toBe(1);
+      await tap(card[0]);
+      expect(texts(tree)).toContain('Videos play inside Flick after the next app update');
+      expect(tapTargets(tree, 'Open the video in another app').length).toBe(1);
+    } finally {
+      restore();
+    }
   });
 });

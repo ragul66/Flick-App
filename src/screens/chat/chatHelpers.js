@@ -512,6 +512,7 @@ export const isPlainTextMessage = (m) =>
   !m.metadata?.meeting &&
   !m.metadata?.meetings &&
   !String(m.text || '').startsWith('📷') &&
+  !String(m.text || '').startsWith('🎥') &&
   !String(m.text || '').includes('🎙️ Voice message');
 
 export const goMeetings = (navigation, params) => {
@@ -595,26 +596,36 @@ const DOC_COLORS = { PDF: '#E5484D', DOC: '#2F6FED', DOCX: '#2F6FED', XLS: '#1E9
 export const fileTypeColor = (label) => DOC_COLORS[label] || '#64748B';
 
 /**
- * Can this message be forwarded? Only messages that reached the server (their photo / voice note /
- * document is on the server too), and not view-once flash drops or meeting cards.
+ * Can this message be forwarded? Only messages that reached the server (their photo / video /
+ * voice note / document is on the server too), and not view-once photos / videos, flash drops or
+ * meeting cards.
  */
 export function canForward(m) {
   if (!m || m.sender === 'system' || UNSENT.has(m.status) || String(m.id || '').startsWith('temp')) return false;
   const meta = m.metadata || {};
-  // Text, photos, voice notes and documents (like WhatsApp); not flash drops, split bills,
-  // meeting cards, which belong to their chat
+  // Text, photos, videos, voice notes and documents (like WhatsApp); not view-once media (meant
+  // to be seen once), flash drops, split bills, meeting cards, which belong to their chat
   const kind = meta.type || (meta.media_url ? 'image' : null);
-  if (kind && !['image', 'audio', 'document'].includes(kind)) return false;
-  if (meta.is_flash || meta.is_split || meta.meeting || meta.meetings) return false;
+  if (kind && !['image', 'video', 'audio', 'document'].includes(kind)) return false;
+  if (meta.view_once || meta.is_flash || meta.is_split || meta.meeting || meta.meetings) return false;
   const url = String(meta.media_url || '');
   if (kind && !/^https?:\/\//.test(url) && !url.startsWith('/uploads/')) return false; // not on the server yet
   return !!(m.text || url);
 }
 
+/**
+ * Is this picked item (react-native-image-picker asset) a video rather than a photo? By its type,
+ * or by the file name when the picker gave no type.
+ */
+export const isVideoAsset = (asset) =>
+  !!asset &&
+  (String(asset.type || '').toLowerCase().startsWith('video/') ||
+    /\.(mp4|mov|m4v|3gp|webm|mkv)$/i.test(String(asset.fileName || asset.uri || '')));
+
 /** What a forwarded copy carries: the text and the attachment (already on the server), marked "Forwarded". */
 export function forwardPayload(m) {
   const meta = m.metadata || {};
-  const keep = ['type', 'media_url', 'caption', 'duration', 'seconds', 'file_name', 'size', 'mime_type'];
+  const keep = ['type', 'media_url', 'caption', 'duration', 'seconds', 'file_name', 'size', 'mime_type', 'width', 'height'];
   const metadata = { forwarded: true };
   keep.forEach((k) => {
     if (meta[k] != null && meta[k] !== '') metadata[k] = meta[k];

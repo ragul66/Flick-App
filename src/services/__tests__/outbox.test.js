@@ -28,7 +28,9 @@ jest.mock('../api', () => ({
   apiUploadFile: jest.fn(),
   uploadTimeoutFor: (bytes = 0) => Math.round(Math.min(600000, Math.max(60000, 30000 + bytes * 0.4))),
   base64Bytes: (b64) => Math.floor((String(b64 || '').length * 3) / 4),
-  MAX_DOCUMENT_BYTES: 20 * 1024 * 1024,
+  MAX_DOCUMENT_BYTES: 100 * 1024 * 1024,
+  MAX_VIDEO_BYTES: 100 * 1024 * 1024,
+  MAX_LARGE_FILE_LABEL: '100 MB',
   BASE_URL: 'https://api.test',
 }));
 
@@ -361,12 +363,12 @@ test('documents upload as a file (no base64) first, then the message carries the
   expect(events.some((e) => e.type === 'sent' && e.tempId === 'td')).toBe(true);
 });
 
-test('a document over 20 MB fails for good (not retried forever); a failed connection is retried', async () => {
+test('a document over 100 MB fails for good (not retried forever); a failed connection is retried', async () => {
   await outbox.enqueueMessage({
     peerId: 'bob',
     tempId: 'big',
     text: '📄 big.zip',
-    media: { kind: 'document', uri: 'file:///cache/big.zip', name: 'big.zip', type: 'application/zip', size: 21 * 1024 * 1024 },
+    media: { kind: 'document', uri: 'file:///cache/big.zip', name: 'big.zip', type: 'application/zip', size: 101 * 1024 * 1024 },
   });
   await flushAll();
   expect(apiUploadFile).not.toHaveBeenCalled();
@@ -383,10 +385,77 @@ test('a document over 20 MB fails for good (not retried forever); a failed conne
   expect(outbox.get('small').state).toBe(OUTBOX_STATUS.QUEUED);
 
   // The server refuses it as too large: failed, with the server's reason
-  apiUploadFile.mockReset().mockResolvedValue(response(413, { detail: 'Documents can be up to 20 MB' }));
+  apiUploadFile.mockReset().mockResolvedValue(response(413, { detail: 'Documents can be up to 100 MB' }));
   await outbox.flush();
   await flushAll();
   expect(outbox.get('small').state).toBe(OUTBOX_STATUS.FAILED);
+});
+
+test('videos go up as a file to the video endpoint, with time for a big file on a slow network', async () => {
+  apiUploadFile.mockResolvedValueOnce(response(200, { media_url: '/uploads/videos/video_x.mp4', size: 80 * 1024 * 1024 }));
+  const sentBodies = [];
+  apiRequest.mockImplementation(async (path, { body }) => {
+    sentBodies.push({ path, body });
+    return response(200, { message_id: 'srv_vid', status: 'SENT' });
+  });
+  const size = 80 * 1024 * 1024;
+  const meta = { type: 'video', media_url: 'file:///cache/clip.mp4', duration: 42, size };
+  await outbox.enqueueMessage({
+    peerId: 'bob',
+    tempId: 'tv',
+    text: '🎥 Video',
+    metadata: meta,
+    media: { kind: 'video', uri: 'file:///cache/clip.mp4', name: 'clip.mp4', type: 'video/mp4', size },
+  });
+  await flushAll();
+
+  const [path, file, options] = apiUploadFile.mock.calls[0];
+  expect(path).toBe('/api/upload/video');
+  expect(file).toEqual({ uri: 'file:///cache/clip.mp4', name: 'clip.mp4', type: 'video/mp4' });
+  expect(options.fields).toBeUndefined();
+  // 80 MB at ~30 KB/s: well over the 10 minutes a photo gets, under an hour
+  expect(options.timeoutMs).toBeGreaterThan(40 * 60 * 1000);
+  expect(options.timeoutMs).toBeLessThanOrEqual(60 * 60 * 1000);
+  const send = sentBodies.find((b) => b.path === '/api/messages/send');
+  expect(send.body.metadata.media_url).toBe('https://api.test/uploads/videos/video_x.mp4');
+});
+
+test('view once: the photo or video upload says so (the server never caches it and deletes it once opened)', async () => {
+  apiUploadFile.mockResolvedValue(response(200, { media_url: '/uploads/images/once_1.jpg' }));
+  apiRequest.mockResolvedValue(response(200, { message_id: 'srv_once' }));
+  await outbox.enqueueMessage({
+    peerId: 'bob',
+    tempId: 'once1',
+    text: '📷 Photo',
+    metadata: { type: 'image', view_once: true },
+    media: { kind: 'image', base64: 'AAAA', ext: 'jpg', fileUri: 'file:///cache/p.jpg', viewOnce: true },
+  });
+  await flushAll();
+  expect(apiUploadFile.mock.calls[0][2].fields).toEqual({ ext: 'jpg', view_once: '1' });
+
+  apiUploadFile.mockReset().mockResolvedValue(response(200, { media_url: '/uploads/videos/once_2.mp4' }));
+  await outbox.enqueueMessage({
+    peerId: 'bob',
+    tempId: 'once2',
+    text: '🎥 Video',
+    metadata: { type: 'video', view_once: true },
+    media: { kind: 'video', uri: 'file:///cache/v.mp4', name: 'v.mp4', type: 'video/mp4', size: 1000, viewOnce: true },
+  });
+  await flushAll();
+  expect(apiUploadFile.mock.calls[0][2].fields).toEqual({ view_once: '1' });
+});
+
+test('a video over 100 MB fails for good instead of uploading', async () => {
+  await outbox.enqueueMessage({
+    peerId: 'bob',
+    tempId: 'bigv',
+    text: '🎥 Video',
+    media: { kind: 'video', uri: 'file:///cache/long.mp4', name: 'long.mp4', type: 'video/mp4', size: 101 * 1024 * 1024 },
+  });
+  await flushAll();
+  expect(apiUploadFile).not.toHaveBeenCalled();
+  expect(outbox.get('bigv').state).toBe(OUTBOX_STATUS.FAILED);
+  expect(outbox.get('bigv').error).toContain('100 MB');
 });
 
 test('photos go up as a file (smaller than base64) with a timeout sized to the photo', async () => {

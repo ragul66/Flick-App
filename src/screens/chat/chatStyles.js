@@ -310,6 +310,34 @@ export const makeStyles = (t) => {
     imageFallbackText: { ...TYPE.caption, color: t.muted, marginTop: SPACE.xs },
     imageCaption: { ...type.subhead, color: t.bubbleThemText, paddingHorizontal: SPACE.sm, paddingTop: SPACE.sm, paddingBottom: SPACE.xxs },
 
+    /* video: a dark card with a play button (always dark, like the photo canvas) */
+    videoCard: {
+      width: MEDIA_WIDTH,
+      height: MEDIA_WIDTH * 0.62,
+      borderRadius: MEDIA_RADIUS,
+      backgroundColor: FIXED.photoBar,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    videoPlay: {
+      width: SIZE.fab,
+      height: SIZE.fab,
+      borderRadius: RADIUS.pill,
+      backgroundColor: FIXED.photoScrim,
+      borderWidth: 1.5,
+      borderColor: FIXED.photoOutline,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    videoInfo: { position: 'absolute', left: SPACE.sm, bottom: SPACE.sm, flexDirection: 'row', alignItems: 'center', gap: SPACE.xs },
+    videoInfoText: { ...TYPE.caption, ...FW.semibold, color: FIXED.white },
+
+    /* view once: "1 Photo" / "Opened" */
+    onceRow: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm, minHeight: SIZE.hit - SPACE.sm, paddingRight: SPACE.xs },
+    onceText: { ...type.subhead, ...FW.semibold },
+    onceTextOpened: { ...FW.regular, fontStyle: 'italic' },
+
     /* documents */
     docCard: {
       flexDirection: 'row',
@@ -695,6 +723,23 @@ export const makeStyles = (t) => {
     },
     previewCaptionInput: { ...TYPE.subhead, color: FIXED.white },
     previewSend: { width: SIZE.input, height: SIZE.input, borderRadius: RADIUS.pill, backgroundColor: t.brand, justifyContent: 'center', alignItems: 'center' },
+    // A video before it's sent (when the player isn't built in yet: just its length and size)
+    previewVideoCard: { alignItems: 'center', gap: SPACE.md },
+    previewVideoText: { ...TYPE.subhead, ...FW.semibold, color: FIXED.white },
+    // View once is on: the "1" turns rose, and a line says what it means
+    onceToggleOn: { backgroundColor: t.brand },
+    onceHint: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'center',
+      gap: SPACE.sm,
+      marginBottom: SPACE.sm,
+      paddingHorizontal: SPACE.md,
+      paddingVertical: SPACE.xs + SPACE.xxs,
+      borderRadius: RADIUS.pill,
+      backgroundColor: FIXED.photoScrim,
+    },
+    onceHintText: { ...TYPE.footnote, ...FW.semibold, color: FIXED.white, flexShrink: 1 },
     viewerContainer: { flex: 1, backgroundColor: FIXED.black },
     viewerTop: {
       position: 'absolute',

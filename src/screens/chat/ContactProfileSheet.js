@@ -15,10 +15,10 @@ import { FONTS } from '../../theme/fonts';
 const AVATAR = 112;
 const MEDIA_COLS = 3;
 
-/** Photo address of a message, or null. Flash photos stay out (they're meant to disappear). */
+/** Photo address of a message, or null. Flash and view-once photos stay out (they're meant to disappear). */
 const photoOf = (m) => {
   const md = m?.metadata || {};
-  if (md.is_flash || md.type === 'document' || md.type === 'audio') return null;
+  if (md.is_flash || md.view_once || md.type === 'document' || md.type === 'audio' || md.type === 'video') return null;
   const isPhoto = md.type === 'image' || String(m?.text || '').startsWith('📷 Photo');
   return isPhoto ? resolveImageUrl(md.media_url || md.uri || md.base64) : null;
 };
