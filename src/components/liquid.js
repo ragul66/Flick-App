@@ -275,7 +275,7 @@ export function LiquidButton({
           accessibilityState={{ disabled: inactive, busy: loading }}
           style={styles.liquidPress}
         >
-          <GlassSheen radius={radius} strength={0.45} />
+          <GlassSheen radius={radius} strength={0.16} rim={false} />
           <Shine play={justEnabled} />
           {loading ? (
             <ActivityIndicator color={textColor} />
@@ -299,5 +299,5 @@ const styles = StyleSheet.create({
     shadowRadius: 12,
   },
   liquidPress: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
-  liquidText: { fontSize: 16.5, fontFamily: FONTS.heavy, letterSpacing: 0.3 },
+  liquidText: { fontSize: 16, fontFamily: FONTS.bold },
 });

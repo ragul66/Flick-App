@@ -14,7 +14,7 @@ import { FONTS } from './fonts';
 
 /* -------------------------------- colours -------------------------------- */
 
-/** Flick rose (Flick for lovers). */
+/** Original Flick rose used by saved avatar colours, the Classic Vibe swatch and brand artwork. */
 export const BRAND = '#E11D48';
 
 /*
@@ -24,7 +24,7 @@ export const BRAND = '#E11D48';
  *   brandStrong            rose used as text or an icon on a plain background (readable)
  *   accentRose             the soft rose heart (chat header "thinking of you", "writing you a letter…")
  *   hero*                  the Chats home header: soft blush with a rose glow (light mode)
- *   header*                every other screen's top bar: white (light) / deep plum (dark)
+ *   header*                every other screen's top bar: white (light) / midnight blue (dark)
  *   headerGlow*            the soft light spots drawn on the hero header (see GlassBackdrop)
  *   glass / glassStrong    soft panels on the header (search bar, round buttons), and their edge
  *   ink / inkText          the strongest fill (rarely used), and the text on it
@@ -36,13 +36,14 @@ export const BRAND = '#E11D48';
 /* Light ("Blush"): blush backgrounds, white cards and headers, rose accents, plum text. */
 export const LIGHT = {
   dark: false,
-  brand: BRAND,
+  brand: '#E51D48',
+  brandPressed: '#C91840',
   brandText: '#FFFFFF',
-  brandSoft: '#FFE4EA',
-  brandPale: '#FFF1F4',
-  brandStrong: '#BE123C',
-  accentRose: '#FB7185',
-  accentRoseSoft: '#FDA4AF', // "writing you a letter…" in the chat header
+  brandSoft: '#FFF0F4',
+  brandPale: '#FFF6F8',
+  brandStrong: '#B91C46',
+  accentRose: '#CE365F',
+  accentRoseSoft: '#AD3457', // "writing you a letter…" in the chat header
 
   // Love-signal cards in the chat ("Thinking of you", hugs…)
   loveBg: '#FFE4EC',
@@ -51,84 +52,100 @@ export const LIGHT = {
   loveButton: '#E11D48',
   loveButtonText: '#FFFFFF',
 
-  hero: '#FFE4EA',
-  heroText: '#2D1B2E',
-  heroMuted: '#6E5468',
-  heroField: 'rgba(255,255,255,0.75)',
-  heroBorder: 'rgba(255,255,255,0.95)',
+  hero: '#F9E7ED',
+  heroText: '#211C24',
+  heroMuted: '#6C5E6B',
+  heroField: 'rgba(255,255,255,0.83)',
+  heroBorder: '#E9D9E2',
   heroGlowA: '#FFFFFF', // soft light, top left
-  heroGlowB: '#FDA4AF', // rose glow, right
+  heroGlowB: '#E7A7BB', // rose glow, right
   heroBar: 'dark-content',
 
   header: '#FFFFFF',
-  headerText: '#2D1B2E',
-  headerMuted: '#6E5468',
-  headerField: '#FFF1F4',
-  headerBorder: '#F7DCE3',
+  headerText: '#211C24',
+  headerMuted: '#706572',
+  headerField: '#F5EEF2',
+  headerBorder: '#EDE5EB',
   headerGlowA: '#FDA4AF',
   headerGlowB: '#E11D48',
 
-  glass: 'rgba(225,29,72,0.07)',
-  glassStrong: 'rgba(225,29,72,0.12)',
-  glassBorder: 'rgba(225,29,72,0.14)',
+  glass: 'rgba(112,83,103,0.06)',
+  glassStrong: '#F5EEF2',
+  glassBorder: '#E8DFE6',
 
-  canvas: '#FFF5F7', // grouped screen background (Settings-style)
+  canvas: '#FAF8FA', // grouped screen background (Settings-style)
   surface: '#FFFFFF', // cards, rows, plain screen backgrounds
-  surfaceAlt: '#FFF0F3', // inputs, chips, soft fills on a surface
+  surfaceAlt: '#F5EEF2', // inputs, chips, soft fills on a surface
   elevated: '#FFFFFF', // sheets, modals, menus
-  border: '#F4D6DE',
-  divider: '#FBE8ED',
+  border: '#EDE5EB',
+  divider: '#F0E8ED',
 
-  text: '#2D1B2E',
-  textSecondary: '#4A3348',
-  muted: '#6E5468',
-  placeholder: '#9C8296',
+  text: '#211C24',
+  textSecondary: '#554D58',
+  muted: '#6F6572',
+  placeholder: '#736975',
 
-  ink: '#2D1B2E',
+  ink: '#211C24',
   inkText: '#FFFFFF',
-  selected: BRAND,
+  selected: '#C91840',
   selectedText: '#FFFFFF',
-  inverseSurface: '#2D1B2E',
-  inverseField: '#3E2A3F',
+  inverseSurface: '#302632',
+  inverseField: '#423644',
   inverseText: '#FFFFFF',
   inverseMuted: '#C9B3C4',
 
   tabBar: 'rgba(255,255,255,0.94)',
-  tabBarBorder: 'rgba(255,255,255,0.96)',
-  tabInactive: '#7D6478',
+  tabBarBorder: '#EBE3E9',
+  tabInactive: '#706674',
 
-  bubbleMe: '#FFD6E0',
-  bubbleMeText: '#2D1B2E',
+  bubbleMeta: '#615663',
+  bubbleMe: '#FCE4EC',
+  bubbleMeText: '#211C24',
   bubbleThem: '#FFFFFF',
-  bubbleThemText: '#2D1B2E',
+  bubbleThemText: '#211C24',
   chatBg: '#FFF5F7', // default ("Classic") chat wallpaper
 
-  danger: '#D92D20',
+  danger: '#C6273C',
   dangerSoft: '#FEF0EE',
-  success: '#10B981',
-  successSoft: '#E8FAF3',
-  info: '#3B82F6',
+  success: '#047954',
+  successSoft: '#E6F5EE',
+  info: '#315CB5',
   infoSoft: '#EEF4FF',
-  online: '#22C55E',
+  online: '#059669',
 
-  track: '#EBD5DD',
+  warning: '#895817',
+  warningSoft: '#FAF1DF',
+
+  attachments: {
+    gallery: { bg: '#F0E9FA', ink: '#73459F' },
+    stickers: { bg: '#FBF1D8', ink: '#906319' },
+    document: { bg: '#E9EEFC', ink: '#485BA8' },
+    flash: { bg: '#FBE9F1', ink: '#AB3B67' },
+    split: { bg: '#E3F4EC', ink: '#247452' },
+    vault: { bg: '#EEE9FB', ink: '#66509B' },
+    vibe: { bg: '#F4EAF3', ink: '#84537E' },
+    love: { bg: '#FBE6EA', ink: '#B33152' },
+  },
+
+  track: '#DBD0D8',
   overlay: 'rgba(45,27,46,0.45)',
   menuScrim: 'rgba(15,17,21,0.18)', // lighter dim behind small popup menus
-  partnerBorder: '#FBCFDA', // the pinned "your person" card
-  shadow: '#7A1030',
+  partnerBorder: '#EACBD6', // the pinned "your person" card
+  shadow: '#453144',
   statusBar: 'dark-content', // over the white headers
 };
 
-/* Dark ("Midnight love"): deep plum-navy with soft rose; rose marks what's selected. */
+/* Dark ("Midnight love"): midnight blue with soft rose; rose marks what's selected. */
 export const DARK: typeof LIGHT = {
   dark: true,
-  brand: '#FB7185',
-  brandText: '#2A0B1A',
-  brandSoft: '#4A1D3A',
-  brandPale: '#2A1A3A',
-  brandStrong: '#FDA4AF',
-  accentRose: '#FB7185',
-  accentRoseSoft: '#FDA4AF',
+  brand: '#F05283',
+  brandPressed: '#DB3F70',
+  brandText: '#200C19',
+  brandSoft: '#382337',
+  brandPale: '#2B2030',
+  brandStrong: '#FF92B2',
+  accentRose: '#F5789F',
+  accentRoseSoft: '#FFA1BC',
 
   loveBg: '#4A1A2E',
   loveBorder: '#9F2D55',
@@ -136,70 +153,85 @@ export const DARK: typeof LIGHT = {
   loveButton: '#9F2D55',
   loveButtonText: '#FFFFFF',
 
-  hero: '#1F1638',
-  heroText: '#F7EAF2',
-  heroMuted: '#B9A6C9',
-  heroField: 'rgba(255,255,255,0.07)',
-  heroBorder: 'rgba(255,255,255,0.1)',
-  heroGlowA: '#FB7185',
-  heroGlowB: '#7C5CFF',
+  hero: '#10192B',
+  heroText: '#F3F5FA',
+  heroMuted: '#AFBBD0',
+  heroField: '#1B273D',
+  heroBorder: '#324059',
+  heroGlowA: '#495D82',
+  heroGlowB: '#65435D',
   heroBar: 'light-content',
 
-  header: '#1F1638',
-  headerText: '#F7EAF2',
-  headerMuted: '#B9A6C9',
-  headerField: 'rgba(255,255,255,0.07)',
-  headerBorder: 'rgba(255,255,255,0.1)',
-  headerGlowA: '#FB7185',
-  headerGlowB: '#7C5CFF',
+  header: '#111A2C',
+  headerText: '#F3F5FA',
+  headerMuted: '#A9B6CB',
+  headerField: '#19243A',
+  headerBorder: '#253149',
+  headerGlowA: '#495D82',
+  headerGlowB: '#65435D',
 
-  glass: 'rgba(255,255,255,0.06)',
-  glassStrong: 'rgba(36,26,64,0.9)',
-  glassBorder: 'rgba(255,255,255,0.1)',
+  glass: '#19243A',
+  glassStrong: '#202D43',
+  glassBorder: '#2C3950',
 
-  canvas: '#160F2B',
-  surface: '#1F1638',
-  surfaceAlt: '#2A1F4D',
-  elevated: '#241A40',
-  border: '#3A2F5E',
-  divider: '#2A1F4D',
+  canvas: '#080D19',
+  surface: '#111A2C',
+  surfaceAlt: '#19243A',
+  elevated: '#202D43',
+  border: '#2D3A51',
+  divider: '#202B40',
 
-  text: '#F7EAF2',
-  textSecondary: '#E2D3E6',
-  muted: '#B9A6C9',
-  placeholder: '#8E7EA3',
+  text: '#F3F5FA',
+  textSecondary: '#C7D1E1',
+  muted: '#A3B1C6',
+  placeholder: '#9BA9BF',
 
-  ink: '#F7EAF2',
-  inkText: '#160F2B',
-  selected: '#FB7185',
-  selectedText: '#2A0B1A',
-  inverseSurface: '#2F2450',
-  inverseField: '#3A2F5E',
-  inverseText: '#F7EAF2',
-  inverseMuted: '#B9A6C9',
+  ink: '#F3F5FA',
+  inkText: '#080D19',
+  selected: '#F05283',
+  selectedText: '#200C19',
+  inverseSurface: '#2A374E',
+  inverseField: '#35445D',
+  inverseText: '#F3F5FA',
+  inverseMuted: '#BCC7D8',
 
-  tabBar: 'rgba(31,22,56,0.95)',
-  tabBarBorder: 'rgba(255,255,255,0.08)',
-  tabInactive: '#A595B8',
+  tabBar: 'rgba(17,26,44,0.97)',
+  tabBarBorder: '#2C3950',
+  tabInactive: '#A7B4C9',
 
-  bubbleMe: '#5B2350',
-  bubbleMeText: '#FFF1F6',
-  bubbleThem: '#241A40',
-  bubbleThemText: '#F7EAF2',
+  bubbleMeta: '#C0CBDB',
+  bubbleMe: '#263B59',
+  bubbleMeText: '#F3F5FA',
+  bubbleThem: '#172338',
+  bubbleThemText: '#F3F5FA',
   chatBg: '#160F2B',
 
-  danger: '#F87171',
-  dangerSoft: '#3A1E2E',
+  danger: '#FB7185',
+  dangerSoft: '#3B2331',
   success: '#34D399',
   successSoft: '#173A2F',
   info: '#93C5FD',
-  infoSoft: '#1E2A4A',
+  infoSoft: '#1D314B',
   online: '#34D399',
 
-  track: '#3D3260',
+  warning: '#F0C37A',
+  warningSoft: '#332D28',
+
+  attachments: {
+    gallery: { bg: '#31283F', ink: '#D3ADEB' },
+    stickers: { bg: '#352E26', ink: '#E9C684' },
+    document: { bg: '#252E48', ink: '#B4C4FC' },
+    flash: { bg: '#3B2637', ink: '#F2A9C5' },
+    split: { bg: '#1D3431', ink: '#8AD6B6' },
+    vault: { bg: '#2D2A43', ink: '#C6B9F0' },
+    vibe: { bg: '#352C3B', ink: '#D8B5D2' },
+    love: { bg: '#3B2733', ink: '#FFA2B5' },
+  },
+
+  track: '#37445D',
   overlay: 'rgba(0,0,0,0.6)',
   menuScrim: 'rgba(0,0,0,0.35)',
-  partnerBorder: '#3A2F5E',
+  partnerBorder: '#4C3346',
   shadow: '#000000',
   statusBar: 'light-content',
 };
@@ -208,7 +240,7 @@ export type Palette = typeof LIGHT;
 
 /**
  * Colours that stay the same in both themes: the photo viewer (always a black canvas), the
- * polaroid's paper, the chat wallpaper's doodles and the attachment sheet's category circles.
+ * polaroid's paper, the chat wallpaper's doodles and media controls.
  */
 export const FIXED = {
   white: '#FFFFFF',
@@ -223,12 +255,6 @@ export const FIXED = {
   polaroidPhoto: '#E5E7EB',
   polaroidInk: '#3F3F46',
   wallpaperDoodle: '#7A6A4F',
-  // Attachment sheet circles
-  violet: '#8B5CF6',
-  amber: '#F59E0B',
-  indigo: '#5B6CFF',
-  emerald: '#10B981',
-  iris: '#6366F1',
 } as const;
 
 /* -------------------------------- spacing -------------------------------- */
@@ -276,10 +302,10 @@ type TextToken = { fontFamily: string; fontSize: number; lineHeight: number; let
  */
 export const TYPE = {
   largeTitle: { fontFamily: FONTS.heavy, fontSize: 28, lineHeight: 34, letterSpacing: -0.2 }, // tab screen titles
-  title: { fontFamily: FONTS.heavy, fontSize: 20, lineHeight: 26 }, // sheet / pushed-screen titles, empty states
+  title: { fontFamily: FONTS.bold, fontSize: 22, lineHeight: 28 }, // sheet / pushed-screen titles, empty states
   headline: { fontFamily: FONTS.bold, fontSize: 17, lineHeight: 22 }, // chat header name, important rows
   callout: { fontFamily: FONTS.bold, fontSize: 16, lineHeight: 22 }, // list row titles
-  body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 21 }, // messages, inputs, body copy
+  body: { fontFamily: FONTS.regular, fontSize: 15, lineHeight: 22 }, // messages, inputs, body copy
   subhead: { fontFamily: FONTS.regular, fontSize: 14, lineHeight: 20 }, // previews, secondary copy, buttons
   footnote: { fontFamily: FONTS.regular, fontSize: 13, lineHeight: 18 }, // hints, notices
   caption: { fontFamily: FONTS.semibold, fontSize: 12, lineHeight: 16 }, // meta, day chips, section labels
@@ -299,7 +325,7 @@ export const scaledType = (fs: (n: number) => number): TypeScale => {
 };
 
 /** Section labels above grouped lists (Me, Settings): one look everywhere. */
-export const SECTION_LABEL = { ...TYPE.caption, fontFamily: FONTS.heavy, letterSpacing: 1, textTransform: 'uppercase' as const };
+export const SECTION_LABEL = { ...TYPE.caption, fontFamily: FONTS.bold, letterSpacing: 0.8, textTransform: 'uppercase' as const };
 
 /* --------------------------------- sizes --------------------------------- */
 
@@ -336,9 +362,9 @@ const shadowLevel = (y: number, radius: number, opacity: number, elevation: numb
 });
 
 export const SHADOW = {
-  sm: shadowLevel(1, 3, 0.1, 2), // inputs, chips, small buttons
-  md: shadowLevel(4, 10, 0.16, 5), // cards, the scroll-down button
-  lg: shadowLevel(6, 14, 0.22, 8), // FAB, menus, floating bars
+  sm: shadowLevel(1, 3, 0.07, 1), // inputs, chips, small buttons
+  md: shadowLevel(3, 8, 0.10, 3), // cards, the scroll-down button
+  lg: shadowLevel(4, 12, 0.14, 5), // FAB, menus, floating bars
 } as const;
 
 /* --------------------------------- motion -------------------------------- */

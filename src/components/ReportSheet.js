@@ -15,6 +15,7 @@ import {
 import CustomIcon from './CustomIcon';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { REPORT_REASONS, report } from '../services/blocking';
+import { SHADOW } from '../theme/theme';
 import { FONTS } from '../theme/fonts';
 
 /**
@@ -232,11 +233,9 @@ const makeStyles = t =>
       paddingTop: 22,
       paddingHorizontal: 20,
       paddingBottom: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: t.dark ? 0.5 : 0.18,
-      shadowRadius: 24,
-      elevation: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.border,
+      ...SHADOW.lg(t),
     },
     title: {
       fontSize: t.fs(18),

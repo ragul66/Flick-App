@@ -383,8 +383,8 @@ export default function DetailsScreen({ navigation, route }) {
     return (
         <SafeAreaView style={styles.container} edges={['top']}>
             <StatusBar
-                barStyle="light-content"
-                backgroundColor={theme.dark ? theme.header : theme.brand}
+                barStyle={theme.heroBar}
+                backgroundColor={theme.hero}
             />
 
             {/* Top bar */}
@@ -398,7 +398,7 @@ export default function DetailsScreen({ navigation, route }) {
                         accessibilityRole="button"
                         accessibilityLabel="Back"
                     >
-                        <CustomIcon name="arrow-left" size={22} color={theme.dark ? theme.headerText : theme.brandText} />
+                        <CustomIcon name="arrow-left" size={22} color={theme.heroText} />
                     </TouchableOpacity>
                 ) : (
                     <View style={{ width: 40 }} />
@@ -683,11 +683,8 @@ export default function DetailsScreen({ navigation, route }) {
 
 /* ----------------------------- Styles ----------------------------- */
 
-// Light has a rose hero; dark uses the plum header colour.
 const makeStyles = (t) => {
-    const hero = t.dark ? t.header : t.brand;
-    const onHero = t.dark ? t.headerText : t.brandText;
-    const onHeroMuted = t.dark ? t.headerMuted : 'rgba(255,255,255,0.88)';
+    const { hero, heroText: onHero, heroMuted: onHeroMuted } = t;
 
     return StyleSheet.create({
         container: { flex: 1, backgroundColor: hero },
@@ -708,13 +705,13 @@ const makeStyles = (t) => {
             borderRadius: 20,
             alignItems: 'center',
             justifyContent: 'center',
-            backgroundColor: t.dark ? t.surfaceAlt : 'rgba(255,255,255,0.45)',
+            backgroundColor: t.heroField,
         },
         pill: {
             paddingVertical: 8,
             paddingHorizontal: 16,
             borderRadius: 18,
-            backgroundColor: t.dark ? 'rgba(255,255,255,0.1)' : 'rgba(18,18,18,0.1)',
+            backgroundColor: t.heroField,
         },
         // White pill on the rose bar; brand pill on the dark bar
         pillDark: { backgroundColor: t.dark ? t.brand : t.header },
@@ -730,9 +727,9 @@ const makeStyles = (t) => {
             overflow: 'hidden',
         },
         // Decorative circles: lighter rose on the rose hero, warm tint on the dark one
-        circle: { position: 'absolute', borderRadius: 999, backgroundColor: t.dark ? t.brandSoft : '#FB7185' },
-        circleA: { width: 200, height: 200, top: -90, right: -60, opacity: 0.6 },
-        circleB: { width: 160, height: 160, bottom: -70, left: -50, opacity: 0.45 },
+        circle: { position: 'absolute', borderRadius: 999, backgroundColor: t.heroGlowB },
+        circleA: { width: 200, height: 200, top: -90, right: -60, opacity: 0.32 },
+        circleB: { width: 160, height: 160, bottom: -70, left: -50, opacity: 0.24 },
         progressRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
         progressDot: { width: 22, height: 6, borderRadius: 3, marginRight: 5 },
         progressDotDone: { backgroundColor: onHero },
@@ -829,14 +826,14 @@ const makeStyles = (t) => {
             borderRadius: 16,
             justifyContent: 'center',
             alignItems: 'center',
-            shadowColor: t.brand,
+            shadowColor: t.shadow,
             shadowOffset: { width: 0, height: 6 },
-            shadowOpacity: 0.35,
+            shadowOpacity: 0.12,
             shadowRadius: 10,
             elevation: 4,
         },
         buttonInner: { flexDirection: 'row', alignItems: 'center' },
-        primaryButtonText: { color: t.brandText, fontSize: 16.5, fontFamily: FONTS.heavy, letterSpacing: 0.3 },
+        primaryButtonText: { color: t.brandText, fontSize: 16, fontFamily: FONTS.bold, letterSpacing: 0.3 },
         footerNote: { textAlign: 'center', marginTop: 16, fontSize: 12.5, fontFamily: FONTS.regular, color: t.muted },
 
         /* Sheet */

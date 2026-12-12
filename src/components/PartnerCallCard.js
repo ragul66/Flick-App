@@ -6,7 +6,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useThemedStyles } from '../theme/ThemeProvider';
-import { FONTS } from '../theme/fonts';
+import { FW, SHADOW, TYPE } from '../theme/theme';
 import { PressScale } from './motion';
 import { MiniAvatar } from './GroupBits';
 import CustomIcon from './CustomIcon';
@@ -98,15 +98,13 @@ const makeStyles = (t) =>
       borderRadius: 28,
       padding: 18,
       alignItems: 'center',
-      shadowColor: t.brand,
-      shadowOpacity: t.dark ? 0 : 0.12,
-      shadowRadius: 18,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 3,
+      borderColor: t.partnerBorder,
+      borderWidth: StyleSheet.hairlineWidth,
+      ...SHADOW.sm(t),
     },
     ring: { padding: 4, borderRadius: 44, borderWidth: 3, borderColor: t.brand },
-    name: { fontFamily: FONTS.heavy, fontSize: 20, color: t.text, marginTop: 10 },
-    sub: { fontFamily: FONTS.regular, fontSize: 13, color: t.muted },
+    name: { ...t.type.title, color: t.text, marginTop: 10 },
+    sub: { ...t.type.footnote, color: t.muted },
     btnRow: { flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 14 },
     voiceBtn: {
       flex: 1,
@@ -118,27 +116,28 @@ const makeStyles = (t) =>
       justifyContent: 'center',
       gap: 8,
     },
-    voiceText: { fontFamily: FONTS.heavy, fontSize: 15, color: t.brandText },
+    voiceText: { ...TYPE.body, ...FW.bold, color: t.brandText },
     videoBtn: {
       flex: 1,
       height: 50,
       borderRadius: 25,
-      borderWidth: 1.5,
-      borderColor: t.brand,
+      backgroundColor: t.brandSoft,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.partnerBorder,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
     },
-    videoText: { fontFamily: FONTS.heavy, fontSize: 15, color: t.brandStrong },
-    week: { backgroundColor: t.brandSoft, borderRadius: 22, padding: 14, marginTop: 12 },
+    videoText: { ...TYPE.body, ...FW.bold, color: t.brandStrong },
+    week: { backgroundColor: t.surfaceAlt, borderRadius: 22, padding: 14, marginTop: 12 },
     weekHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
-    weekTitle: { fontFamily: FONTS.heavy, fontSize: 15, color: t.text },
-    weekTotal: { fontFamily: FONTS.heavy, fontSize: 17, color: t.brandStrong },
+    weekTitle: { ...TYPE.body, ...FW.bold, color: t.text },
+    weekTotal: { ...t.type.headline, color: t.brandStrong },
     bars: { flexDirection: 'row', alignItems: 'flex-end', height: 74, marginTop: 10, gap: 8 },
     barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-    bar: { width: '100%', maxWidth: 26, borderRadius: 6, backgroundColor: t.brand, opacity: 0.85 },
-    barToday: { opacity: 1 },
-    barDay: { fontFamily: FONTS.bold, fontSize: 11, color: t.muted, marginTop: 4 },
+    bar: { width: '100%', maxWidth: 26, borderRadius: 6, backgroundColor: t.accentRoseSoft },
+    barToday: { backgroundColor: t.brandStrong },
+    barDay: { ...TYPE.micro, color: t.muted, marginTop: 4 },
     barDayToday: { color: t.brandStrong },
   });

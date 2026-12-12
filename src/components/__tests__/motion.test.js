@@ -31,11 +31,11 @@ describe('onColor', () => {
 
 describe('avatarTint', () => {
   it('gives a light wash with deep initials in light mode, the reverse in dark mode', () => {
-    expect(avatarTint('#10B981', false)).toEqual({ bg: '#cff1e6', fg: '#096b4b' });
-    expect(avatarTint('#10B981', true)).toEqual({ bg: '#144438', fg: '#64d2ad' });
+    expect(avatarTint('#10B981', false)).toEqual({ bg: '#dbf5ec', fg: '#08593e' });
+    expect(avatarTint('#10B981', true)).toEqual({ bg: '#114040', fg: '#9be2ca' });
   });
 
-  it('falls back to Flick yellow for a missing colour', () => {
+  it('falls back to Flick rose for a missing colour', () => {
     expect(avatarTint(undefined)).toEqual(avatarTint(BRAND));
   });
 });

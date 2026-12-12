@@ -1,5 +1,6 @@
 // Chat screen: the sticker tray. Tabs for Recent, my own stickers and each built-in category;
-// tap a sticker to send it. "Mine" has an Add tile (pick a picture) and long-press removes one.
+// tap a sticker to send it. "Mine" has an Add tile (pick a picture, a GIF or a short video) and
+// long-press removes one.
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
@@ -10,7 +11,15 @@ import { PressScale } from '../../components/motion';
 import { useTheme } from '../../theme/ThemeProvider';
 import { appAlert } from '../../services/dialog';
 import { STICKER_CATEGORIES, stickersIn } from '../../data/stickers';
-import { addStickerFromAsset, removeMySticker, useStickers } from '../../services/stickers';
+import {
+  MAX_STICKER_VIDEO_SECONDS,
+  STICKER_MAX_PX,
+  addStickerFromAsset,
+  addStickerFromVideo,
+  isVideoAsset,
+  removeMySticker,
+  useStickers,
+} from '../../services/stickers';
 import { Sheet } from './ChatControls';
 import { FONTS } from '../../theme/fonts';
 
@@ -26,7 +35,7 @@ export default function StickerTray({ visible, onClose, onSend }) {
   const theme = useTheme();
   const { mine, recent } = useStickers();
   const [tab, setTab] = useState(lastTab || FIRST_TAB);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(null); // null, 'picture' or 'video' (the server makes it a GIF)
 
   // Opening the tray: where I left it, else Recent when there is something in it
   useEffect(() => {
@@ -49,15 +58,19 @@ export default function StickerTray({ visible, onClose, onSend }) {
 
   const handleAdd = () => {
     if (adding) return;
-    // The system photo picker: no storage permission needed. Stickers are small: 512 px is plenty.
+    // The system photo picker: no storage permission needed. Stickers are small: pictures bigger than
+    // STICKER_MAX_PX are shrunk to it. Quality 1 leaves smaller ones exactly as they are: with any lower
+    // quality, Android re-saves every picture as a still JPEG, and a moving GIF or WebP stops moving.
+    // Videos come as they are (no base64 copy): the server makes them into moving stickers.
     launchImageLibrary(
-      { mediaType: 'photo', selectionLimit: 1, maxWidth: 512, maxHeight: 512, quality: 0.9, includeBase64: true },
+      { mediaType: 'mixed', selectionLimit: 1, maxWidth: STICKER_MAX_PX, maxHeight: STICKER_MAX_PX, quality: 1, includeBase64: true },
       async (res) => {
         const asset = res?.assets?.[0];
         if (res?.didCancel || !asset) return;
-        setAdding(true);
-        const result = await addStickerFromAsset(asset);
-        setAdding(false);
+        const video = isVideoAsset(asset);
+        setAdding(video ? 'video' : 'picture');
+        const result = video ? await addStickerFromVideo(asset) : await addStickerFromAsset(asset);
+        setAdding(null);
         if (!result.ok) appAlert('Couldn’t add sticker', result.error, [{ text: 'OK' }]);
       }
     );
@@ -98,9 +111,9 @@ export default function StickerTray({ visible, onClose, onSend }) {
           <TouchableOpacity
             style={styles.tile}
             onPress={handleAdd}
-            disabled={adding}
+            disabled={!!adding}
             accessibilityRole="button"
-            accessibilityLabel="Add a sticker from your photos"
+            accessibilityLabel="Add a sticker from your photos or videos"
           >
             <View style={[styles.addTile, { borderColor: theme.border, backgroundColor: theme.surfaceAlt }]}>
               {adding ? (
@@ -131,9 +144,11 @@ export default function StickerTray({ visible, onClose, onSend }) {
 
       {current === 'mine' && (
         <Text style={[styles.hint, { color: theme.muted }]}>
-          {mine.length
+          {adding === 'video'
+            ? 'Making your moving sticker… this takes a few seconds.'
+            : mine.length
             ? 'Long-press one of yours to remove it.'
-            : 'Add a picture from your photos to make it a sticker. A PNG with a see-through background looks best.'}
+            : `Add a photo, a GIF or a short video (up to ${MAX_STICKER_VIDEO_SECONDS} s) to make your own sticker. GIFs and videos move! A PNG with a see-through background looks best.`}
         </Text>
       )}
     </Sheet>

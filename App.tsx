@@ -366,8 +366,8 @@ function TabBadge({ count }: { count: number }) {
   }, [count, pop]);
 
   return (
-    <Animated.View style={[styles.badge, { borderColor: theme.tabBar, transform: [{ scale: pop }] }]}>
-      <Text style={styles.badgeText} allowFontScaling={false}>
+    <Animated.View style={[styles.badge, { borderColor: theme.tabBar, backgroundColor: theme.brand, transform: [{ scale: pop }] }]}>
+      <Text style={[styles.badgeText, { color: theme.brandText }]} allowFontScaling={false}>
         {count > 99 ? '99+' : count}
       </Text>
     </Animated.View>
@@ -386,7 +386,7 @@ function AnimatedTabItem({
   width,
 }: any) {
   const scaleAnim = useRef(new Animated.Value(isFocused ? 1.05 : 0.95)).current;
-  const opacityAnim = useRef(new Animated.Value(isFocused ? 1 : 0.65)).current;
+  const opacityAnim = useRef(new Animated.Value(isFocused ? 1 : 0.94)).current;
 
   useEffect(() => {
     Animated.parallel([
@@ -397,7 +397,7 @@ function AnimatedTabItem({
         useNativeDriver: true,
       }),
       Animated.timing(opacityAnim, {
-        toValue: isFocused ? 1 : 0.65,
+        toValue: isFocused ? 1 : 0.94,
         duration: 180,
         useNativeDriver: true,
       }),
@@ -599,11 +599,12 @@ function FloatingTabBar({ state, navigation }: any) {
             width: itemWidth * TAB_COUNT + TAB_PADDING_H * 2,
             backgroundColor: theme.tabBar,
             borderColor: theme.tabBarBorder,
-            shadowOpacity: theme.dark ? 0.35 : 0.1,
+            shadowColor: theme.shadow,
+            shadowOpacity: theme.dark ? 0.18 : 0.09,
           },
         ]}
       >
-        <GlassSheen radius={36} strength={theme.dark ? 0.12 : 0.6} />
+        <GlassSheen radius={36} strength={theme.dark ? 0.06 : 0.24} rim={false} />
         <Animated.View
           style={[
             styles.activeIndicator,
@@ -617,7 +618,7 @@ function FloatingTabBar({ state, navigation }: any) {
             },
           ]}
         >
-          <View style={[styles.activePillBackground, { backgroundColor: theme.dark ? `${theme.brand}2E` : theme.brandSoft }]} />
+          <View style={[styles.activePillBackground, { backgroundColor: theme.brandSoft }]} />
         </Animated.View>
 
         {state.routes.map((route: any, index: number) => {
@@ -982,7 +983,7 @@ function AppContent() {
   return (
     <SafeAreaProvider>
       <View style={[styles.root, { backgroundColor: theme.canvas }]}>
-        <ErrorBoundary>
+        <ErrorBoundary theme={theme}>
           {appReady && (
             <Animated.View style={revealStyle}>
             <NavigationContainer
@@ -1005,6 +1006,7 @@ function AppContent() {
                 // Android) and can be swiped back
                 screenOptions={{
                   headerShown: false,
+                  contentStyle: { backgroundColor: theme.canvas },
                   animation: Platform.OS === 'android' ? 'ios_from_right' : 'default',
                   gestureEnabled: true,
                 }}
@@ -1077,7 +1079,7 @@ function AppContent() {
 /* ----------------------------- Styles ----------------------------- */
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF' },
+  root: { flex: 1 },
 
   /* Splash */
   splashContainer: {
@@ -1127,14 +1129,12 @@ const styles = StyleSheet.create({
   tabBarPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#FFFFFF',
     borderRadius: 36,
     paddingHorizontal: TAB_PADDING_H,
     paddingVertical: SPACE.xs,
     height: 64,
     borderWidth: 1,
-    borderColor: 'rgba(0, 0, 0, 0.05)',
-    elevation: 10,
+    elevation: 5,
     shadowColor: '#000000',
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.12,
@@ -1171,12 +1171,10 @@ const styles = StyleSheet.create({
     height: SPACE.lg + SPACE.xxs,
     borderRadius: RADIUS.pill,
     paddingHorizontal: SPACE.xs,
-    backgroundColor: COLORS.brand,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
   },
-  badgeText: { ...TYPE.micro, color: COLORS.ink, fontFamily: FONTS.heavy },
+  badgeText: { ...TYPE.micro, fontFamily: FONTS.heavy },
 
 });

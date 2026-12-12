@@ -21,19 +21,9 @@ import { CallConnection } from '../services/callEngine';
 import { appAlert } from '../services/dialog';
 import { getCachedContactsOnFlick } from '../services/contactSync';
 import { initialsOf } from '../components/GroupBits';
-import { BRAND, onColor } from '../theme/ThemeProvider';
+import { BRAND, onColor, useTheme } from '../theme/ThemeProvider';
+import { DARK, FIXED, LIGHT, SHADOW, TYPE } from '../theme/theme';
 import { FONTS } from '../theme/fonts';
-
-const THEME = {
-  bg: '#0F172A',
-  accentYellow: BRAND,
-  textLight: '#F8FAFC',
-  textMuted: '#94A3B8',
-  danger: '#EF4444',
-  success: '#10B981',
-  controlBg: 'rgba(255, 255, 255, 0.14)',
-  controlActive: '#FFFFFF',
-};
 
 const NO_ANSWER_MS = 45000;
 const STATUS_POLL_MS = 1500;
@@ -67,6 +57,10 @@ export default function VoiceCallScreen({ route, navigation }) {
   const { contact, isOutgoing = true, incomingOffer = null } = route.params || {};
   const insets = useSafeAreaInsets();
   const isVideo = asBool(route.params?.video ?? incomingOffer?.video);
+  const theme = useTheme();
+  // Video controls always use the dark media palette over the camera feed.
+  const palette = isVideo ? DARK : theme;
+  const styles = palette.dark ? darkStyles : lightStyles;
   const otherUserId = contact?.id || contact?.phone_number || incomingOffer?.caller_id;
 
   const initialName = contact?.name || contact?.username || incomingOffer?.caller_name || 'Flick Contact';
@@ -74,7 +68,7 @@ export default function VoiceCallScreen({ route, navigation }) {
     name: initialName,
     avatar: contact?.avatar || incomingOffer?.caller_avatar || initialsOf(initialName),
     avatarUrl: getResolvedAvatarUrl(contact?.avatar_url || contact?.avatarUrl || incomingOffer?.caller_avatar_url),
-    color: contact?.avatar_color || contact?.avatarColor || incomingOffer?.caller_color || THEME.accentYellow,
+    color: contact?.avatar_color || contact?.avatarColor || incomingOffer?.caller_color || BRAND,
   });
   const [imageError, setImageError] = useState(false);
   // Latest resolved name/photo: the call log is written from callbacks created on the first
@@ -555,7 +549,7 @@ export default function VoiceCallScreen({ route, navigation }) {
       accessibilityState={{ selected: !!active }}
     >
       <View style={[styles.controlBtn, active && styles.controlBtnActive]}>
-        <CustomIcon name={icon} size={22} color={active ? '#121212' : '#FFFFFF'} />
+        <CustomIcon name={icon} size={22} color={active ? palette.inkText : palette.text} />
       </View>
       <Text style={styles.controlLabel}>{label}</Text>
     </TouchableOpacity>
@@ -563,7 +557,7 @@ export default function VoiceCallScreen({ route, navigation }) {
 
   return (
     <View style={styles.root}>
-      <StatusBar backgroundColor="transparent" translucent barStyle="light-content" />
+      <StatusBar backgroundColor="transparent" translucent barStyle={palette.statusBar} />
 
       {/* Video layers */}
       {showRemoteVideo && (
@@ -578,7 +572,7 @@ export default function VoiceCallScreen({ route, navigation }) {
       <View style={[styles.container, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
         <View style={styles.header}>
           <View style={styles.encryptionBadge}>
-            <CustomIcon name="lock" size={13} color="#CBD5E1" style={{ marginRight: 5 }} />
+            <CustomIcon name="lock" size={13} color={palette.textSecondary} style={{ marginRight: 5 }} />
             <Text style={styles.encryptionText}>
               {isVideo ? 'Encrypted video call' : 'Encrypted voice call'} · direct between phones
             </Text>
@@ -615,7 +609,7 @@ export default function VoiceCallScreen({ route, navigation }) {
                   activeOpacity={0.8}
                   accessibilityLabel="Decline call"
                 >
-                  <CustomIcon name="phone-off" size={28} color="#FFFFFF" />
+                  <CustomIcon name="phone-off" size={28} color={palette.brandText} />
                 </TouchableOpacity>
                 <Text style={styles.actionLabel}>Decline</Text>
               </View>
@@ -626,7 +620,7 @@ export default function VoiceCallScreen({ route, navigation }) {
                   activeOpacity={0.8}
                   accessibilityLabel={isVideo ? 'Accept video call' : 'Accept call'}
                 >
-                  <CustomIcon name={isVideo ? 'video' : 'phone'} size={28} color="#FFFFFF" />
+                  <CustomIcon name={isVideo ? 'video' : 'phone'} size={28} color={palette.brandText} />
                 </TouchableOpacity>
                 <Text style={styles.actionLabel}>Accept</Text>
               </View>
@@ -652,7 +646,7 @@ export default function VoiceCallScreen({ route, navigation }) {
                 activeOpacity={0.8}
                 accessibilityLabel="End call"
               >
-                <CustomIcon name="phone-off" size={28} color="#FFFFFF" />
+                <CustomIcon name="phone-off" size={28} color={palette.brandText} />
               </TouchableOpacity>
             </>
           )}
@@ -662,20 +656,20 @@ export default function VoiceCallScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: THEME.bg },
+const makeStyles = (t) => StyleSheet.create({
+  root: { flex: 1, backgroundColor: t.canvas },
   videoScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(0,0,0,0.25)' },
   container: { flex: 1, justifyContent: 'space-between' },
   header: { alignItems: 'center', paddingTop: 10 },
   encryptionBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
+    backgroundColor: t.surfaceAlt,
     paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 20,
   },
-  encryptionText: { color: '#E2E8F0', fontSize: 12, fontFamily: FONTS.semibold },
+  encryptionText: { color: t.textSecondary, fontSize: 12, fontFamily: FONTS.semibold },
   centerSection: { alignItems: 'center', justifyContent: 'center' },
   avatarWrapper: { width: 140, height: 140, justifyContent: 'center', alignItems: 'center', marginBottom: 24 },
   radarRing: {
@@ -684,7 +678,7 @@ const styles = StyleSheet.create({
     height: 140,
     borderRadius: 70,
     borderWidth: 2,
-    borderColor: THEME.accentYellow,
+    borderColor: t.brandStrong,
   },
   avatarCircle: {
     width: 120,
@@ -698,14 +692,14 @@ const styles = StyleSheet.create({
   },
   avatarImg: { width: '100%', height: '100%' },
   avatarText: { fontSize: 42, fontFamily: FONTS.heavy, color: '#FFFFFF' },
-  callerName: { fontSize: 26, fontFamily: FONTS.heavy, color: THEME.textLight, marginBottom: 8 },
+  callerName: { fontSize: 26, fontFamily: FONTS.heavy, color: t.text, marginBottom: 8 },
   callerNameOnVideo: {
     fontSize: 20, fontFamily: FONTS.regular,
     textShadowColor: 'rgba(0,0,0,0.6)',
     textShadowRadius: 6,
     textShadowOffset: { width: 0, height: 1 },
   },
-  callStatus: { fontSize: 16, color: THEME.accentYellow, fontFamily: FONTS.semibold, letterSpacing: 0.5 },
+  callStatus: { fontSize: 16, color: t.brandStrong, fontFamily: FONTS.semibold, letterSpacing: 0.5 },
   callStatusConnected: { fontSize: 18, fontFamily: FONTS.bold },
   cameraOffPill: {
     flexDirection: 'row',
@@ -726,15 +720,15 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     overflow: 'hidden',
     borderWidth: 2,
-    borderColor: 'rgba(255,255,255,0.6)',
-    backgroundColor: '#000',
+    borderColor: FIXED.photoOutline,
+    backgroundColor: FIXED.black,
     elevation: 6,
   },
   pipVideo: { width: '100%', height: '100%' },
   controlsContainer: { paddingHorizontal: 24, paddingBottom: 28, alignItems: 'center' },
   incomingActionRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', alignSelf: 'stretch' },
   actionCol: { alignItems: 'center' },
-  actionLabel: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.semibold, marginTop: 8 },
+  actionLabel: { color: t.text, fontSize: 13, fontFamily: FONTS.semibold, marginTop: 8 },
   activeToolbar: {
     flexDirection: 'row',
     justifyContent: 'space-around',
@@ -749,23 +743,22 @@ const styles = StyleSheet.create({
     borderRadius: 34,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 5,
+    ...SHADOW.md(t),
   },
-  declineBtn: { backgroundColor: THEME.danger },
-  endCallBtn: { backgroundColor: THEME.danger },
-  acceptBtn: { backgroundColor: THEME.success },
+  declineBtn: { backgroundColor: t.danger },
+  endCallBtn: { backgroundColor: t.danger },
+  acceptBtn: { backgroundColor: t.success },
   controlBtn: {
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: THEME.controlBg,
+    backgroundColor: t.elevated,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  controlBtnActive: { backgroundColor: THEME.controlActive },
-  controlLabel: { color: '#FFFFFF', fontSize: 11, marginTop: 6, fontFamily: FONTS.semibold },
+  controlBtnActive: { backgroundColor: t.ink },
+  controlLabel: { ...TYPE.micro, color: t.text, marginTop: 6 },
 });
+
+const lightStyles = makeStyles(LIGHT);
+const darkStyles = makeStyles(DARK);

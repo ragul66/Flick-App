@@ -97,13 +97,13 @@ afterEach(async () => {
   }
 });
 
-async function renderScreen() {
+async function renderScreen(screenRoute = route) {
   let tree;
   await act(async () => {
     tree = ReactTestRenderer.create(
       <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 844 }, insets: { top: 47, left: 0, right: 0, bottom: 34 } }}>
         <PreferencesProvider>
-          <ChatDetailScreen route={route} navigation={navigation} />
+          <ChatDetailScreen route={screenRoute} navigation={navigation} />
         </PreferencesProvider>
       </SafeAreaProvider>
     );
@@ -738,4 +738,24 @@ describe('view once and videos', () => {
       restore();
     }
   });
+});
+
+test.each(['light', 'dark'])('restores the saved couple wallpaper in %s appearance', async (appearance) => {
+  const storage = require('@react-native-async-storage/async-storage');
+  const peer = appearance === 'dark' ? '+919800000003' : '+919800000004';
+  const key = `@flick_chat_theme_v1:${peer}`;
+  const saved = JSON.stringify({ id: 'blush', seen: null });
+  await storage.setItem(key, saved);
+  await storage.setItem('@flick_settings_v1', JSON.stringify({ appearance }));
+  try {
+    mockGetMessages.mockResolvedValueOnce([]);
+    const tree = await renderScreen({ params: { chat: { id: peer, name: 'Vibe test' } } });
+    const { Composer } = require('../chat/Composer');
+    expect(tree.root.findByType(Composer).props.theme.dark).toBe(appearance === 'dark');
+    expect(wallpaper(tree)).toMatchObject({ bg: '#FDECE3', ink: '#F43F5E', pattern: 'love', dark: false });
+    expect(await storage.getItem(key)).toBe(saved);
+  } finally {
+    await storage.removeItem(key);
+    await storage.removeItem('@flick_settings_v1');
+  }
 });

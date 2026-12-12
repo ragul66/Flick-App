@@ -38,7 +38,7 @@ import {
   syncContactsWithFlick,
 } from '../services/contactSync';
 import { FONTS } from '../theme/fonts';
-import { RADIUS, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
+import { RADIUS, SECTION_LABEL, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
 import EmptyState from '../components/EmptyState';
 
 /* ----------------------------- constants ----------------------------- */
@@ -550,8 +550,8 @@ export default function CallsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <GlassBackdrop />
-      <StatusBar backgroundColor={theme.header} barStyle={theme.statusBar} />
+      <GlassBackdrop variant="hero" />
+      <StatusBar backgroundColor={theme.hero} barStyle={theme.heroBar} />
 
       {/* ------------ header ------------ */}
       <View style={styles.header}>
@@ -616,13 +616,16 @@ export default function CallsScreen({ navigation }) {
               <TouchableOpacity
                 key={f.key}
                 activeOpacity={0.8}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                hitSlop={SPACE.xs}
                 onPress={() => setFilter(f.key)}
                 style={[styles.chip, active && styles.chipActive]}
               >
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
                 {f.key === 'missed' && missedCount > 0 && (
-                  <View style={[styles.chipBadge, active && { backgroundColor: theme.brandText }]}>
-                    <Text style={[styles.chipBadgeText, active && { color: theme.brand }]}>{missedCount}</Text>
+                  <View style={styles.chipBadge}>
+                    <Text style={styles.chipBadgeText}>{missedCount}</Text>
                   </View>
                 )}
               </TouchableOpacity>
@@ -693,14 +696,14 @@ export default function CallsScreen({ navigation }) {
 
               <View style={styles.detailActions}>
                 <TouchableOpacity style={styles.detailCallBtn} onPress={() => handleStartCallWithContact(selectedCall)}>
-                  <CustomIcon name="phone" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <CustomIcon name="phone" size={18} color={theme.brandText} style={{ marginRight: 8 }} />
                   <Text style={styles.detailCallBtnText}>Voice</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   style={[styles.detailCallBtn, styles.detailVideoBtn]}
                   onPress={() => handleStartCallWithContact(selectedCall, true)}
                 >
-                  <CustomIcon name="video" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                  <CustomIcon name="video" size={18} color={theme.brandText} style={{ marginRight: 8 }} />
                   <Text style={styles.detailCallBtnText}>Video</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={styles.detailMsgBtn} onPress={() => openMessage(selectedCall)}>
@@ -849,7 +852,7 @@ export default function CallsScreen({ navigation }) {
 /* ------------------------------- styles ------------------------------ */
 
 const makeStyles = (t) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: t.header },
+  container: { flex: 1, backgroundColor: t.hero },
 
   /* header */
   header: {
@@ -860,9 +863,9 @@ const makeStyles = (t) => StyleSheet.create({
     justifyContent: 'space-between',
     backgroundColor: 'transparent', // the glowing GlassBackdrop shows through
   },
-  headerTitle: { ...TYPE.largeTitle, color: t.headerText },
+  headerTitle: { ...TYPE.largeTitle, color: t.heroText },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  iconBtn: { padding: 8, marginLeft: 8, borderRadius: 20, backgroundColor: t.glass, borderWidth: 1, borderColor: t.glassBorder },
+  iconBtn: { padding: SPACE.sm, marginLeft: SPACE.sm, borderRadius: RADIUS.pill, backgroundColor: t.heroField, borderWidth: 1, borderColor: t.heroBorder },
   searchBar: {
     flex: 1,
     flexDirection: 'row',
@@ -870,9 +873,9 @@ const makeStyles = (t) => StyleSheet.create({
     height: 42,
     borderRadius: 21,
     paddingHorizontal: 14,
-    backgroundColor: t.headerField, // frosted search field on the header
+    backgroundColor: t.heroField,
     borderWidth: 1,
-    borderColor: t.headerBorder,
+    borderColor: t.heroBorder,
   },
   searchBarInput: { flex: 1, color: t.headerText, fontSize: 15, fontFamily: FONTS.regular, paddingVertical: 0 },
 
@@ -887,17 +890,17 @@ const makeStyles = (t) => StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 34,
-    paddingHorizontal: 14,
+    minHeight: 36,
+    paddingHorizontal: SPACE.md,
     borderRadius: 17,
     borderWidth: 1,
-    borderColor: t.glassBorder,
-    backgroundColor: t.glass,
+    borderColor: t.heroBorder,
+    backgroundColor: t.heroField,
     marginRight: 8,
   },
-  chipActive: { backgroundColor: t.selected, borderColor: t.selected },
+  chipActive: { backgroundColor: t.brandSoft, borderColor: t.brandStrong },
   chipText: { color: t.headerText, fontSize: 13, fontFamily: FONTS.semibold },
-  chipTextActive: { color: t.selectedText, fontFamily: FONTS.bold },
+  chipTextActive: { color: t.brandStrong, fontFamily: FONTS.bold },
   chipBadge: {
     minWidth: 18,
     height: 18,
@@ -908,7 +911,7 @@ const makeStyles = (t) => StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  chipBadgeText: { color: '#FFFFFF', fontSize: 11, fontFamily: FONTS.heavy },
+  chipBadgeText: { color: t.brandText, fontSize: 11, fontFamily: FONTS.heavy },
 
   /* list */
   listContainer: {
@@ -919,10 +922,9 @@ const makeStyles = (t) => StyleSheet.create({
     overflow: 'hidden',
   },
   listSectionTitle: {
-    fontSize: 13,
-    fontFamily: FONTS.bold,
+    ...SECTION_LABEL,
     color: t.muted,
-    paddingHorizontal: 20,
+    paddingHorizontal: SPACE.lg,
     paddingTop: 14,
     paddingBottom: 6,
   },
@@ -941,20 +943,20 @@ const makeStyles = (t) => StyleSheet.create({
   },
   callBodyDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border },
   callTextWrap: { flex: 1, paddingRight: 8 },
-  contactName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text, marginBottom: 4 },
+  contactName: { ...t.type.callout, color: t.text, marginBottom: 4 },
   callMetaRow: { flexDirection: 'row', alignItems: 'center' },
-  callTimeText: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, flexShrink: 1 },
+  callTimeText: { ...t.type.footnote, color: t.muted, flexShrink: 1 },
   callActionBtn: {
     width: 40,
     height: 40,
     borderRadius: 20,
-    backgroundColor: `${t.success}1F`,
+    backgroundColor: t.successSoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   /* empty states */
-  emptySecurityNote: { ...TYPE.caption, color: t.success, marginTop: SPACE.md },
+  emptySecurityNote: { ...TYPE.caption, color: t.success, backgroundColor: t.successSoft, borderRadius: RADIUS.sm, paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xs, marginTop: SPACE.md },
   noMatch: { alignItems: 'center', paddingTop: SPACE.xxl * 2, paddingHorizontal: SPACE.xl },
   noMatchTitle: { fontSize: 16, fontFamily: FONTS.bold, color: t.text, marginTop: 12 },
   noMatchSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 4, textAlign: 'center' },
@@ -985,7 +987,7 @@ const makeStyles = (t) => StyleSheet.create({
   pickerSheet: { height: '82%' },
   grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 14 },
   modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
-  modalTitle: { fontSize: 20, fontFamily: FONTS.heavy, color: t.text },
+  modalTitle: { ...TYPE.title, color: t.text },
   modalCloseBtn: { padding: 6 },
 
 
@@ -993,17 +995,19 @@ const makeStyles = (t) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: t.surfaceAlt,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    height: 44,
+    borderRadius: RADIUS.md,
+    borderColor: t.border,
+    borderWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SPACE.md,
+    height: SIZE.hit,
     marginBottom: 8,
   },
   searchInput: { flex: 1, fontSize: 15, fontFamily: FONTS.regular, color: t.text, paddingVertical: 0 },
 
   contactRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   contactInfo: { flex: 1, paddingRight: 8 },
-  contactInfoName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
-  contactInfoPhone: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
+  contactInfoName: { ...t.type.callout, color: t.text },
+  contactInfoPhone: { ...t.type.footnote, color: t.muted, marginTop: 2 },
   allowIcon: {
     width: 46,
     height: 46,
@@ -1016,15 +1020,15 @@ const makeStyles = (t) => StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: `${t.success}1F`,
+    backgroundColor: t.successSoft,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   /* call info */
   detailProfile: { alignItems: 'center', marginBottom: 18 },
-  detailName: { fontSize: 22, fontFamily: FONTS.heavy, color: t.text, marginTop: 12, maxWidth: '90%' },
-  detailPhone: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted, marginTop: 4 },
+  detailName: { ...t.type.title, color: t.text, marginTop: 12, maxWidth: '90%' },
+  detailPhone: { ...t.type.subhead, color: t.muted, marginTop: 4 },
   detailActions: { flexDirection: 'row', marginBottom: 18 },
   detailCallBtn: {
     flex: 1,
@@ -1036,7 +1040,7 @@ const makeStyles = (t) => StyleSheet.create({
     height: 50,
     marginRight: 12,
   },
-  detailCallBtnText: { color: '#FFFFFF', fontSize: 15, fontFamily: FONTS.bold },
+  detailCallBtnText: { color: t.brandText, fontSize: 15, fontFamily: FONTS.bold },
   detailVideoBtn: { marginLeft: 8 },
   detailMsgBtn: {
     flex: 1,

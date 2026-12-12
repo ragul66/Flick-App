@@ -42,7 +42,7 @@ import { appAlert } from '../services/dialog';
 import ReportSheet from '../components/ReportSheet';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
-import { TYPE } from '../theme/theme';
+import { SHADOW, TYPE } from '../theme/theme';
 
 const MAX_NAME = 60;
 const personName = p =>
@@ -780,11 +780,7 @@ const makeStyles = t =>
       paddingHorizontal: 20,
       paddingTop: 20,
       paddingBottom: 8,
-      elevation: 12,
-      shadowColor: t.shadow,
-      shadowOffset: { width: 0, height: 8 },
-      shadowOpacity: 0.25,
-      shadowRadius: 18,
+      ...SHADOW.md(t),
     },
     pickerCard: { paddingHorizontal: 12 },
     cardTitle: {

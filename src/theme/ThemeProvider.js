@@ -69,10 +69,10 @@ export function avatarTint(hex, dark = false) {
   const rgb = parseHex(hex) || parseHex(BRAND);
   const white = [255, 255, 255];
   const black = [0, 0, 0];
-  const base = dark ? [21, 23, 28] : white;
+  const base = dark ? [17, 26, 44] : white;
   return {
-    bg: toHex(mix(base, rgb, dark ? 0.28 : 0.2)),
-    fg: toHex(dark ? mix(rgb, white, 0.35) : mix(rgb, black, 0.42)),
+    bg: toHex(mix(base, rgb, dark ? 0.24 : 0.15)),
+    fg: toHex(dark ? mix(rgb, white, 0.58) : mix(rgb, black, 0.52)),
   };
 }
 

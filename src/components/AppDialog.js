@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CustomIcon from './CustomIcon';
 import { useThemedStyles, useTheme } from '../theme/ThemeProvider';
+import { SHADOW, SIZE } from '../theme/theme';
 import { FONTS } from '../theme/fonts';
 
 /**
@@ -127,11 +128,9 @@ const makeStyles = (t) =>
       paddingTop: 22,
       paddingHorizontal: 20,
       paddingBottom: 12,
-      shadowColor: '#000',
-      shadowOffset: { width: 0, height: 10 },
-      shadowOpacity: t.dark ? 0.5 : 0.18,
-      shadowRadius: 24,
-      elevation: 12,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.border,
+      ...SHADOW.lg(t),
     },
     title: { fontSize: t.fs(18), fontFamily: FONTS.heavy, color: t.text, marginBottom: 6 },
     message: { fontSize: t.fs(14.5), fontFamily: FONTS.regular, lineHeight: t.fs(21), color: t.muted, marginBottom: 8 },
@@ -167,10 +166,10 @@ const makeStyles = (t) =>
 
     buttons: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 10 },
     buttonsStacked: { flexDirection: 'column-reverse', alignItems: 'stretch' },
-    button: { paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, marginLeft: 4, minWidth: 64, alignItems: 'center' },
+    button: { minHeight: SIZE.hit, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 12, marginLeft: 4, minWidth: 64, alignItems: 'center' },
     buttonStacked: { marginLeft: 0, marginTop: 6, paddingVertical: 12, backgroundColor: t.surfaceAlt },
     buttonDanger: { backgroundColor: t.dangerSoft },
-    buttonText: { fontSize: t.fs(15), fontFamily: FONTS.heavy, color: t.brandStrong },
+    buttonText: { fontSize: t.fs(15), fontFamily: FONTS.bold, color: t.brandStrong },
     buttonTextCancel: { color: t.muted, fontFamily: FONTS.bold },
     buttonTextDanger: { color: t.danger },
   });

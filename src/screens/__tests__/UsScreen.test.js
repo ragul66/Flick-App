@@ -1,5 +1,5 @@
 // The Us tab, rendered with the server mocked: not paired shows "Find your person" with my code and
-// joins with theirs; paired shows our days, sends love signals and today's answer to my person.
+// joins with theirs; paired shows our days and sends today's answer to my person.
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -130,7 +130,7 @@ it('joins with their code', async () => {
   expect(texts(tree)).toContain('Arjun is away');
 });
 
-it('paired: shows our days, sends a hug and today’s answer', async () => {
+it('paired: shows our days and sends today’s answer', async () => {
   const start = new Date();
   start.setDate(start.getDate() - 9);
   mockServer = {
@@ -149,16 +149,12 @@ it('paired: shows our days, sends a hug and today’s answer', async () => {
   expect(all).toContain('10 days');
   expect(all).toContain('Meera & Arjun');
   expect(all).toContain('Mood: 🥺 Missing you');
-
-  await press(tree, 'Send a hug');
-  expect(mockEnqueue).toHaveBeenCalledWith(
-    expect.objectContaining({ peerId: PEER, text: '🤗 A big hug for you, Arjun', metadata: { type: 'love_signal', signal: 'hug', to_name: 'Arjun' } })
-  );
+  expect(all).not.toContain('Send some love');
 
   const answer = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Your answer' && n.props.onChangeText)[0];
   await act(async () => answer.props.onChangeText('Your morning texts'));
   await press(tree, 'Send answer');
-  const sent = mockEnqueue.mock.calls[1][0];
+  const sent = mockEnqueue.mock.calls[0][0];
   expect(sent.metadata).toMatchObject({ type: 'daily_answer', day: iso(new Date()) });
   expect(sent.text).toContain('Your morning texts');
   expect(texts(tree)).toContain('Arjun hasn\'t answered yet');

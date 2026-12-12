@@ -1,7 +1,7 @@
 import React, { Component } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, StatusBar } from 'react-native';
 import CustomIcon from './CustomIcon';
-import { getPreferences, DARK, BRAND } from '../theme/ThemeProvider';
+import { LIGHT, SHADOW, TYPE } from '../theme/theme';
 import { FONTS } from '../theme/fonts';
 
 export default class ErrorBoundary extends Component {
@@ -27,24 +27,25 @@ export default class ErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      const t = this.props.theme || LIGHT;
       return (
-        <View style={[styles.container, getPreferences().appearance === 'dark' && { backgroundColor: DARK.header }]}>
-          <StatusBar backgroundColor={getPreferences().appearance === 'dark' ? DARK.header : '#121212'} barStyle="light-content" />
+        <View style={[styles.container, { backgroundColor: t.canvas }]}>
+          <StatusBar backgroundColor={t.canvas} barStyle={t.statusBar} />
           <View style={styles.content}>
-            <View style={styles.iconCircle}>
-              <CustomIcon name="alert-triangle" size={42} color={BRAND} />
+            <View style={[styles.iconCircle, { backgroundColor: t.dangerSoft }]}>
+              <CustomIcon name="alert-triangle" size={42} color={t.danger} />
             </View>
-            <Text style={styles.title}>Something went wrong</Text>
-            <Text style={styles.subtitle}>
+            <Text style={[styles.title, { color: t.text }]}>Something went wrong</Text>
+            <Text style={[styles.subtitle, { color: t.muted }]}>
               Flick encountered an unexpected glitch, but your data is safe. Tap below to reload.
             </Text>
             <TouchableOpacity
-              style={styles.retryBtn}
+              style={[styles.retryBtn, { backgroundColor: t.brand }, SHADOW.sm(t)]}
               activeOpacity={0.8}
               onPress={this.handleRestart}
             >
-              <CustomIcon name="refresh-cw" size={18} color="#121212" style={{ marginRight: 8 }} />
-              <Text style={styles.retryText}>Reload Flick</Text>
+              <CustomIcon name="refresh-cw" size={18} color={t.brandText} style={{ marginRight: 8 }} />
+              <Text style={[styles.retryText, { color: t.brandText }]}>Reload Flick</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -58,7 +59,6 @@ export default class ErrorBoundary extends Component {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#121212',
     justifyContent: 'center',
     alignItems: 'center',
     padding: 24,
@@ -71,23 +71,17 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: `${BRAND}1F`,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 24,
-    borderWidth: 1,
-    borderColor: `${BRAND}4D`,
   },
   title: {
-    fontSize: 22,
-    fontFamily: FONTS.bold,
-    color: '#FFFFFF',
+    ...TYPE.title,
     marginBottom: 10,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 14, fontFamily: FONTS.regular,
-    color: '#A1A1AA',
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 32,
@@ -95,15 +89,12 @@ const styles = StyleSheet.create({
   retryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: BRAND,
     paddingVertical: 14,
     paddingHorizontal: 28,
     borderRadius: 14,
-    elevation: 3,
   },
   retryText: {
     fontSize: 15,
     fontFamily: FONTS.bold,
-    color: '#121212',
   },
 });

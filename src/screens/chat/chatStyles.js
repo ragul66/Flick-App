@@ -38,7 +38,7 @@ export const makeStyles = (t) => {
     avatar: { marginRight: SPACE.sm },
     headerTitleWrap: { flex: 1, justifyContent: 'center' },
     headerTapArea: { flex: 1, flexDirection: 'row', alignItems: 'center', minHeight: SIZE.hit },
-    headerName: { ...TYPE.headline, color: t.headerText },
+    headerName: { ...type.headline, color: t.headerText },
     headerStatus: { ...TYPE.caption, ...FW.regular, color: t.headerMuted },
     headerStatusOn: { color: t.success, ...FW.semibold },
     headerStatusLetter: { color: t.accentRoseSoft, ...FW.semibold },
@@ -70,16 +70,15 @@ export const makeStyles = (t) => {
       maxWidth: '92%',
       alignItems: 'center',
     },
-    noticeCardDark: { opacity: 0.95 },
     noticeIcon: { marginRight: SPACE.xs + SPACE.xxs },
-    noticeText: { ...TYPE.micro, ...FW.regular, lineHeight: 15, color: a.noticeText, textAlign: 'center', flexShrink: 1 },
+    noticeText: { ...TYPE.caption, ...FW.regular, color: a.noticeText, textAlign: 'center', flexShrink: 1 },
     dayChipWrap: { alignItems: 'center', marginVertical: SPACE.md },
     unreadDivider: {
       alignSelf: 'stretch',
       alignItems: 'center',
       paddingVertical: SPACE.sm,
       marginVertical: SPACE.sm,
-      backgroundColor: t.dark ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.75)',
+      backgroundColor: t.brandSoft,
     },
     unreadDividerText: { ...TYPE.caption, ...FW.heavy, color: t.brandStrong, letterSpacing: 0.3 },
     dayChip: {
@@ -268,8 +267,8 @@ export const makeStyles = (t) => {
     // Android ignores a fully transparent colour on nested text (it falls back to the parent's), so
     // the spacer uses an alpha too small to see
     metaSpacer: { ...TYPE.micro, color: 'rgba(0,0,0,0.004)' },
-    editedTag: { ...TYPE.micro, ...FW.regular, fontStyle: 'italic', color: t.muted, marginRight: SPACE.xs },
-    timeText: { ...TYPE.micro, ...FW.regular, color: t.muted },
+    editedTag: { ...TYPE.micro, ...FW.regular, fontStyle: 'italic', color: t.bubbleMeta, marginRight: SPACE.xs },
+    timeText: { ...TYPE.micro, color: t.bubbleMeta },
     ticksText: { ...TYPE.caption, ...FW.bold, marginLeft: SPACE.xs },
     letterTick: { marginLeft: SPACE.xs, marginBottom: -1 },
     ticksSent: { color: t.placeholder },
@@ -277,7 +276,7 @@ export const makeStyles = (t) => {
     ticksRead: { color: t.info },
     ticksFailed: { color: t.danger },
     // "Not sent · Tap to retry" under a failed / waiting message
-    failedNote: { flexDirection: 'row', alignItems: 'center', marginTop: SPACE.xs, paddingHorizontal: SPACE.xs, minHeight: 20 },
+    failedNote: { backgroundColor: t.surface, borderRadius: RADIUS.sm, flexDirection: 'row', alignItems: 'center', marginTop: SPACE.xs, paddingHorizontal: SPACE.xs, minHeight: 20 },
     failedNoteText: { ...TYPE.caption, color: t.danger, marginLeft: SPACE.xs },
     pendingNoteText: { ...TYPE.caption, ...FW.regular, color: t.muted, marginLeft: SPACE.xs },
 
@@ -400,7 +399,8 @@ export const makeStyles = (t) => {
       paddingHorizontal: SPACE.md,
       borderRadius: RADIUS.md,
     },
-    splitBtnSettled: { backgroundColor: '#A7F3D0' }, // pastel green pill with brandText on top, same in both themes
+    splitBtnSettled: { backgroundColor: t.surface },
+    splitBtnSettledText: { color: t.success },
     splitBtnText: { ...TYPE.caption, ...FW.heavy, color: t.brandText },
 
     /* meeting cards */
@@ -513,6 +513,8 @@ export const makeStyles = (t) => {
       alignItems: 'flex-end',
       backgroundColor: t.surface,
       borderRadius: RADIUS.xl,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.border,
       paddingHorizontal: SPACE.xxs,
       minHeight: SIZE.input,
       marginRight: SPACE.sm,
@@ -634,7 +636,7 @@ export const makeStyles = (t) => {
     },
     primaryBtn: { backgroundColor: t.brand, height: SIZE.button, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
     primaryBtnText: { ...TYPE.body, ...FW.heavy, color: t.brandText },
-    primaryBtnTextOnColor: { color: FIXED.white }, // white label on the green success buttons
+    primaryBtnTextOnColor: { color: t.brandText },
     cancelBtn: { paddingHorizontal: SPACE.lg, height: SIZE.button, justifyContent: 'center', marginRight: SPACE.sm },
     cancelBtnText: { ...TYPE.body, ...FW.bold, color: t.muted },
 
@@ -646,10 +648,9 @@ export const makeStyles = (t) => {
       borderRadius: RADIUS.pill,
       justifyContent: 'center',
       alignItems: 'center',
-      elevation: 2,
       marginBottom: SPACE.sm,
     },
-    attachLabel: { ...TYPE.caption, ...FW.bold, color: t.textSecondary, textAlign: 'center' },
+    attachLabel: { ...TYPE.caption, color: t.textSecondary, textAlign: 'center' },
 
     flashTypeRow: { flexDirection: 'row', marginVertical: SPACE.md },
     flashTypeBtn: {

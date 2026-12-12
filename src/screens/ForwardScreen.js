@@ -161,7 +161,7 @@ export default function ForwardScreen({ route, navigation }) {
           <MiniAvatar name={t.name} color={t.avatar_color} url={t.avatar_url} size={46} />
           {on && (
             <View style={styles.tick}>
-              <CustomIcon name="check" size={12} color="#FFFFFF" />
+              <CustomIcon name="check" size={12} color={theme.brandText} />
             </View>
           )}
         </View>
@@ -229,7 +229,7 @@ export default function ForwardScreen({ route, navigation }) {
               canCheckNumber ? (
                 <Pressable style={({ pressed }) => [styles.row, pressed && styles.rowPressed]} onPress={checkNumber}>
                   <View style={styles.actionIcon}>
-                    {checking ? <ActivityIndicator color="#FFFFFF" /> : <CustomIcon name="search" size={20} color="#FFFFFF" />}
+                    {checking ? <ActivityIndicator color={theme.brandText} /> : <CustomIcon name="search" size={20} color={theme.brandText} />}
                   </View>
                   <View style={styles.rowText}>
                     <Text style={styles.rowTitle}>Find {typedPhone} on Flick</Text>
@@ -322,7 +322,7 @@ const makeStyles = (t) =>
       paddingTop: 10,
       backgroundColor: t.surfaceAlt,
       borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: t.border || 'rgba(0,0,0,0.1)',
+      borderTopColor: t.border,
     },
     barNames: { flex: 1, fontSize: 14, fontFamily: FONTS.regular, color: t.text, marginRight: 12 },
     sendBtn: { width: 52, height: 52, borderRadius: 26, backgroundColor: t.brand, alignItems: 'center', justifyContent: 'center' },

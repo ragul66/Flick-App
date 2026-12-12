@@ -4,10 +4,10 @@
  * Not paired yet: "Find your person": my invite code to share, or their code to join, plus our
  * anniversary and what I call them (backend couple_routes.py).
  *
- * Paired: days together, my person's presence, mood and local time, one-tap love signals, the
- * anniversary countdown, today's question, and "open when" letters. Love signals, answers and
- * letters are normal chat messages (services/couple.js sendToPartner), so they work offline, by
- * push and on Flick Web, and show in the chat too.
+ * Paired: days together, my person's presence, mood and local time, the anniversary countdown,
+ * today's question, and "open when" letters. Answers and letters are normal chat messages
+ * (services/couple.js sendToPartner), so they work offline, by push and on Flick Web, and show in
+ * the chat too.
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -31,7 +31,7 @@ import Svg, { Circle, Path } from 'react-native-svg';
 
 import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
-import { SIZE, SPACE } from '../theme/theme';
+import { RADIUS, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
 import { tabBarClearance } from '../components/tabBarLayout';
 import { PressScale, FadeIn } from '../components/motion';
 import { CoupleAvatars, DateField, HEART_PATH, HeartbeatDot, LoveSheet } from '../components/LoveBits';
@@ -41,7 +41,6 @@ import {
   daysTogether,
   formatDay,
   isoDay,
-  loveNameFor,
   nextAnniversary,
   partnerChat,
   partnerFirstName,
@@ -61,14 +60,12 @@ import {
   openWhenText,
   questionOfDay,
 } from '../services/loveContent';
-import { LOVE_SIGNALS, LOVE_SIGNAL_ORDER, isSameUser, loveSignalMetadata, loveSignalText } from './chat/chatHelpers';
+import { isSameUser } from './chat/chatHelpers';
 import { loveSignals } from '../services/loveSignals';
 import { chatSocket } from '../services/chatSocket';
 import { localStorageService } from '../services/localStorage';
 import { getAuthSession } from '../services/api';
 
-const SIGNAL_EMOJI = { thinking: '💭', hug: '🤗', kiss: '😘', morning: '☀️', night: '🌙', angry: '😠', sorry: '🥺' };
-const SIGNAL_LABEL = { thinking: 'Thinking', hug: 'Hug', kiss: 'Kiss', morning: 'Morning', night: 'Night', angry: 'Angry', sorry: 'Sorry' };
 const SEALS = ['#E11D48', '#7C3AED', '#B45309', '#0F766E', '#BE185D'];
 
 const parseMeta = (meta) => {
@@ -294,7 +291,6 @@ function PairedHome({ couple, navigation }) {
   const [letterOpen, setLetterOpen] = useState(null); // a received letter being read
   const [writeOpen, setWriteOpen] = useState(false);
   const typingTimer = useRef(null);
-  const sentAt = useRef(0);
 
   /* ---- what's in our chat: today's answers and letters ---- */
   const loadChat = useCallback(async () => {
@@ -366,17 +362,6 @@ function PairedHome({ couple, navigation }) {
       clearTimeout(typingTimer.current);
     };
   }, [partner.id, partner.phone_number]);
-
-  /* ---- love signals ---- */
-  const sendSignal = (id) => {
-    const t = Date.now();
-    if (t - sentAt.current < 3000) return; // one at a time, not a flood
-    sentAt.current = t;
-    Vibration.vibrate(20);
-    loveSignals.burst('sent', { signal: id });
-    const name = loveNameFor(couple);
-    sendToPartner(couple, loveSignalText(id, name), loveSignalMetadata(id, name));
-  };
 
   /* ---- today's question ---- */
   const today = isoDay(now);
@@ -452,32 +437,6 @@ function PairedHome({ couple, navigation }) {
           </PressScale>
         </View>
       </FadeIn>
-
-      {/* ---- love signals ---- */}
-      <Text style={styles.sectionTitle}>Send some love</Text>
-      {/* Seven signals: a row that scrolls sideways on narrow phones */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.signalScroll}
-        contentContainerStyle={styles.signalRow}
-      >
-        {LOVE_SIGNAL_ORDER.map((id) => (
-          <PressScale
-            key={id}
-            style={styles.signal}
-            scaleTo={0.88}
-            onPress={() => sendSignal(id)}
-            accessibilityRole="button"
-            accessibilityLabel={LOVE_SIGNALS[id].menu}
-          >
-            <View style={styles.signalCircle}>
-              <Text style={styles.signalEmoji}>{SIGNAL_EMOJI[id]}</Text>
-            </View>
-            <Text style={styles.signalLabel}>{SIGNAL_LABEL[id]}</Text>
-          </PressScale>
-        ))}
-      </ScrollView>
 
       {/* ---- countdown ---- */}
       {next && (
@@ -762,25 +721,21 @@ export const makeStyles = (t) =>
       backgroundColor: t.surface,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: t.shadow,
-      shadowOpacity: t.dark ? 0 : 0.08,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 2 },
-      elevation: 2,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.border,
+      ...SHADOW.sm(t),
     },
 
-    card: { backgroundColor: t.surface, borderRadius: 24, padding: 16, marginTop: 14 },
+    card: { backgroundColor: t.surface, borderRadius: RADIUS.xl, padding: SPACE.lg, marginTop: 14 },
     cardRaised: {
-      shadowColor: t.brand,
-      shadowOpacity: t.dark ? 0 : 0.12,
-      shadowRadius: 18,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 3,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: t.border,
+      ...SHADOW.sm(t),
     },
     blushCard: { backgroundColor: t.brandSoft },
     eyebrow: { fontFamily: FONTS.heavy, fontSize: 11.5, letterSpacing: 1.2, color: t.brandStrong },
-    sectionTitle: { fontFamily: FONTS.heavy, fontSize: 17, color: t.text, marginTop: 22, marginBottom: 10 },
-    hint: { fontFamily: FONTS.regular, fontSize: 13, color: t.muted, marginTop: 10, lineHeight: 18 },
+    sectionTitle: { ...t.type.headline, color: t.text, marginTop: 22, marginBottom: 10 },
+    hint: { ...t.type.footnote, color: t.muted, marginTop: 10 },
     label: { fontFamily: FONTS.bold, fontSize: 13.5, color: t.text, marginTop: 14, marginBottom: 6 },
     errorText: { fontFamily: FONTS.semibold, fontSize: 13.5, color: t.danger, marginTop: 10 },
     divider: { height: 1, backgroundColor: t.divider, marginVertical: 14 },
@@ -806,7 +761,7 @@ export const makeStyles = (t) =>
       justifyContent: 'center',
       marginTop: 12,
     },
-    primaryBtnText: { fontFamily: FONTS.heavy, fontSize: 15, color: t.brandText },
+    primaryBtnText: { ...TYPE.body, fontFamily: FONTS.bold, color: t.brandText },
     outlineBtn: {
       height: 44,
       borderRadius: 22,
@@ -824,11 +779,7 @@ export const makeStyles = (t) =>
       alignItems: 'center',
       justifyContent: 'center',
       marginTop: 18,
-      shadowColor: t.brand,
-      shadowOpacity: t.dark ? 0 : 0.3,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 8 },
-      elevation: 4,
+      ...SHADOW.md(t),
     },
     bigBtnText: { fontFamily: FONTS.heavy, fontSize: 17, color: t.brandText },
     btnDisabled: { opacity: 0.45 },
@@ -852,7 +803,7 @@ export const makeStyles = (t) =>
     statusRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     statusLeft: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
     statusTitle: { fontFamily: FONTS.bold, fontSize: 14.5, color: t.text },
-    statusSub: { fontFamily: FONTS.regular, fontSize: 13, color: t.muted },
+    statusSub: { ...t.type.footnote, color: t.muted },
     timeBox: { alignItems: 'flex-end', marginLeft: 10 },
     timeLabel: { fontFamily: FONTS.regular, fontSize: 12, color: t.muted },
     timeValue: { fontFamily: FONTS.bold, fontSize: 14.5, color: t.text },
@@ -865,26 +816,6 @@ export const makeStyles = (t) =>
       justifyContent: 'center',
     },
     moodChipText: { fontFamily: FONTS.bold, fontSize: 13.5, color: t.brandStrong },
-
-    /* signals */
-    signalScroll: { flexGrow: 0, marginHorizontal: -6 },
-    signalRow: { flexDirection: 'row', paddingHorizontal: 6, paddingBottom: 8 },
-    signal: { alignItems: 'center', width: 62 },
-    signalCircle: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
-      backgroundColor: t.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      shadowColor: t.brand,
-      shadowOpacity: t.dark ? 0 : 0.12,
-      shadowRadius: 10,
-      shadowOffset: { width: 0, height: 4 },
-      elevation: 2,
-    },
-    signalEmoji: { fontSize: 26, fontFamily: FONTS.regular },
-    signalLabel: { fontFamily: FONTS.bold, fontSize: 12, color: t.muted, marginTop: 6 },
 
     /* countdown */
     countRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

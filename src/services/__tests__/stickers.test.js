@@ -5,6 +5,9 @@ jest.mock('../api', () => ({
   BASE_URL: 'https://flick.test',
   getAuthSession: () => ({ user: mockUserId ? { id: mockUserId } : null }),
   uploadImageApi: jest.fn(),
+  uploadStickerVideoApi: jest.fn(),
+  MAX_VIDEO_BYTES: 100 * 1024 * 1024,
+  MAX_VIDEO_LABEL: '100 MB',
 }));
 
 const AsyncStorage = require('@react-native-async-storage/async-storage');
@@ -102,6 +105,87 @@ describe('my stickers', () => {
     stickers.__resetStickersForTests(); // app restarted
     await stickers.loadStickers();
     expect(stickers.getStickers().mine.map((s) => s.url)).toEqual(['https://x/uploads/a.png']);
+  });
+
+  // The first bytes of each kind of picture, as the photo picker's base64
+  const { Buffer } = require('buffer');
+  const b64 =(bytes) => Buffer.from(bytes).toString('base64');
+  const GIF = b64([...Buffer.from('GIF89a'), 1, 0, 1, 0, 0x80, 0, 0, 0]);
+  const WEBP = b64([...Buffer.from('RIFF'), 0x1a, 0, 0, 0, ...Buffer.from('WEBPVP8X')]);
+  const JPEG = b64([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, ...Buffer.from('JFIF'), 0, 1, 1, 0]);
+  const PNG = b64([0x89, ...Buffer.from('PNG'), 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0, 0]);
+
+  test('a picture is known by its first bytes, not by what the picker calls it', () => {
+    expect(stickers.imageKindOf(GIF)).toBe('gif');
+    expect(stickers.imageKindOf(WEBP)).toBe('webp');
+    expect(stickers.imageKindOf(JPEG)).toBe('jpg');
+    expect(stickers.imageKindOf(PNG)).toBe('png');
+    expect(stickers.imageKindOf('AAAA')).toBeNull(); // too short to tell
+    expect(stickers.imageKindOf(b64(Buffer.from('not a picture!')))).toBeNull();
+    expect(stickers.imageKindOf(undefined)).toBeNull();
+  });
+
+  test('a moving GIF or WebP is uploaded as it is, also when the picker calls it a JPEG', async () => {
+    api.uploadImageApi.mockResolvedValue({ media_url: 'https://x/uploads/m.gif' });
+    expect((await stickers.addStickerFromAsset({ uri: 'file:///m.gif', base64: GIF, type: 'image/gif' })).ok).toBe(true);
+    expect(api.uploadImageApi).toHaveBeenLastCalledWith(GIF, 'gif', { fileUri: 'file:///m.gif' });
+
+    // An iPhone reports a WebP as "image/jpg"
+    api.uploadImageApi.mockResolvedValue({ media_url: 'https://x/uploads/w.webp' });
+    expect((await stickers.addStickerFromAsset({ uri: 'file:///w.jpg', base64: WEBP, type: 'image/jpg' })).ok).toBe(true);
+    expect(api.uploadImageApi).toHaveBeenLastCalledWith(WEBP, 'webp', { fileUri: 'file:///w.jpg' });
+  });
+
+  test('a GIF or WebP the picker turned into a still picture is refused, saying why', async () => {
+    for (const type of ['image/gif', 'image/webp']) {
+      const res = await stickers.addStickerFromAsset({ uri: 'file:///big', base64: JPEG, type });
+      expect(res.ok).toBe(false);
+      expect(res.error).toMatch(/512 × 512 px.*stop moving/);
+    }
+    expect(api.uploadImageApi).not.toHaveBeenCalled();
+    expect(stickers.getStickers().mine).toEqual([]);
+  });
+
+  test('a still photo shrunk by the picker is still added', async () => {
+    api.uploadImageApi.mockResolvedValue({ media_url: 'https://x/uploads/p.jpg' });
+    expect((await stickers.addStickerFromAsset({ uri: 'file:///p.jpg', base64: JPEG, type: 'image/jpeg' })).ok).toBe(true);
+    expect(api.uploadImageApi).toHaveBeenLastCalledWith(JPEG, 'jpg', { fileUri: 'file:///p.jpg' });
+  });
+
+  test('a video from the picker is told apart from a picture', () => {
+    expect(stickers.isVideoAsset({ type: 'video/mp4', duration: 4 })).toBe(true);
+    expect(stickers.isVideoAsset({ type: 'video/quicktime' })).toBe(true); // iPhone
+    expect(stickers.isVideoAsset({ uri: 'file:///c.mp4', duration: 3 })).toBe(true); // no type given
+    expect(stickers.isVideoAsset({ type: 'image/gif', base64: GIF })).toBe(false);
+    expect(stickers.isVideoAsset({ type: 'image/jpeg', base64: JPEG })).toBe(false);
+  });
+
+  const CLIP = { uri: 'file:///cache/funny.mp4', type: 'video/mp4', fileName: 'funny.mp4', fileSize: 3000000, duration: 4 };
+
+  test('a short video becomes a moving sticker: the GIF the server made is kept', async () => {
+    api.uploadStickerVideoApi.mockResolvedValue({ ok: true, media_url: 'https://x/uploads/images/sticker_1.gif' });
+    const res = await stickers.addStickerFromVideo(CLIP);
+    expect(res.ok).toBe(true);
+    expect(api.uploadStickerVideoApi).toHaveBeenCalledWith(CLIP);
+    expect(stickers.getStickers().mine.map((s) => s.url)).toEqual(['https://x/uploads/images/sticker_1.gif']);
+  });
+
+  test('a long or huge video is refused before uploading, saying what to choose', async () => {
+    const long = await stickers.addStickerFromVideo({ ...CLIP, duration: 16.2 });
+    expect(long.ok).toBe(false);
+    expect(long.error).toMatch(/up to 15 seconds.*first 5 seconds/);
+    // 15 seconds is still fine: it goes up
+    api.uploadStickerVideoApi.mockResolvedValue({ ok: true, media_url: 'https://x/uploads/images/sticker_15.gif' });
+    expect((await stickers.addStickerFromVideo({ ...CLIP, duration: 15 })).ok).toBe(true);
+    const huge = await stickers.addStickerFromVideo({ ...CLIP, fileSize: 101 * 1024 * 1024 });
+    expect(huge.error).toMatch(/100 MB/);
+    expect(api.uploadStickerVideoApi).toHaveBeenCalledTimes(1); // only the 15-second one went up
+  });
+
+  test('when the server can’t make the sticker, its reason is shown and nothing is added', async () => {
+    api.uploadStickerVideoApi.mockResolvedValue({ ok: false, error: 'That video couldn’t be read. Try another clip.' });
+    expect(await stickers.addStickerFromVideo(CLIP)).toEqual({ ok: false, error: 'That video couldn’t be read. Try another clip.' });
+    expect(stickers.getStickers().mine).toEqual([]);
   });
 
   test('a failed upload adds nothing and says why', async () => {

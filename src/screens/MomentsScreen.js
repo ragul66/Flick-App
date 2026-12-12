@@ -13,7 +13,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
-import { TYPE } from '../theme/theme';
+import { RADIUS, SIZE, SPACE, TYPE } from '../theme/theme';
 import { tabBarClearance } from '../components/tabBarLayout';
 import { FadeIn, PressScale } from '../components/motion';
 import { DateField, LoveSheet } from '../components/LoveBits';
@@ -24,7 +24,7 @@ import { fillChatHistorySometimes } from '../services/historyFill';
 import { resolveImageUrl } from './chat/chatHelpers';
 import { makeStyles as makeUsStyles } from './UsScreen';
 
-const DOT_COLORS = ['#E11D48', '#B45309', '#7C3AED', '#0F766E', '#BE185D'];
+const STORY_TONES = ['brandStrong', 'warning', 'info', 'success', 'accentRose'];
 
 const parseMeta = (meta) => {
   if (!meta) return null;
@@ -133,7 +133,7 @@ export default function MomentsScreen({ navigation }) {
 
         {!paired ? (
           <View style={[us.card, us.cardRaised, { alignItems: 'center' }]}>
-            <Text style={styles.emptyEmoji}>📸</Text>
+            <View style={styles.cameraTile}><Text style={styles.emptyEmoji}>📸</Text></View>
             <Text style={styles.emptyTitle}>Your story starts here</Text>
             <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person on the Us tab. Your photos and milestones will gather here.</Text>
             <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('Us')} accessibilityRole="button">
@@ -185,14 +185,14 @@ export default function MomentsScreen({ navigation }) {
                 {story.map((m, i) => (
                   <Pressable
                     key={m.id}
-                    style={styles.storyItem}
+                    style={({ pressed }) => [styles.storyItem, pressed && styles.storyPressed]}
                     onPress={m.editable ? () => setEditing(m) : undefined}
                     disabled={!m.editable}
                     accessibilityRole={m.editable ? 'button' : 'text'}
                     accessibilityLabel={`${m.title}${m.date ? `, ${formatDay(m.date)}` : ''}`}
                   >
                     <View style={styles.rail}>
-                      <View style={[styles.dot, { backgroundColor: DOT_COLORS[i % DOT_COLORS.length] }]} />
+                      <View style={[styles.dot, { backgroundColor: theme[STORY_TONES[i % STORY_TONES.length]] }]} />
                       {i < story.length - 1 && <View style={styles.line} />}
                     </View>
                     <View style={styles.storyText}>
@@ -322,33 +322,35 @@ const makeStyles = (t) =>
       position: 'absolute',
       left: 10,
       top: 10,
-      height: 28,
+      minHeight: 28,
       paddingHorizontal: 12,
       borderRadius: 14,
       backgroundColor: t.surface,
       justifyContent: 'center',
     },
-    memoryBadgeText: { fontFamily: FONTS.heavy, fontSize: 12, color: t.brandStrong },
+    memoryBadgeText: { ...TYPE.caption, color: t.brandStrong },
     memoryFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4, paddingTop: 10 },
     memoryCaption: { fontFamily: FONTS.hand, fontSize: 24, color: t.text, flex: 1, marginRight: 10 },
-    heartBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: t.brandSoft, alignItems: 'center', justifyContent: 'center' },
+    heartBtn: { width: SIZE.hit, height: SIZE.hit, borderRadius: RADIUS.pill, backgroundColor: t.brandSoft, alignItems: 'center', justifyContent: 'center' },
     heartBtnText: { fontSize: 18, fontFamily: FONTS.regular, color: t.brand },
 
+    cameraTile: { minWidth: SIZE.fab, minHeight: SIZE.fab, borderRadius: RADIUS.card, alignItems: 'center', justifyContent: 'center', backgroundColor: t.brandSoft },
     emptyEmoji: { fontSize: 34, fontFamily: FONTS.regular },
-    emptyTitle: { fontFamily: FONTS.heavy, fontSize: 18, color: t.text, marginTop: 6 },
+    emptyTitle: { ...t.type.headline, color: t.text, marginTop: SPACE.sm },
 
     timeline: { marginTop: 2 },
     storyItem: { flexDirection: 'row', minHeight: 56 },
+    storyPressed: { backgroundColor: t.surfaceAlt, borderRadius: RADIUS.md },
     rail: { width: 22, alignItems: 'center' },
     dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 4, borderColor: t.brandSoft },
     line: { flex: 1, width: 2, backgroundColor: t.border, marginVertical: 2 },
     storyText: { flex: 1, marginLeft: 14, paddingBottom: 14 },
-    storyTitle: { fontFamily: FONTS.heavy, fontSize: 15.5, color: t.text },
+    storyTitle: { ...t.type.callout, color: t.text },
 
     photosHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 22, marginBottom: 10 },
-    seeAll: { fontFamily: FONTS.heavy, fontSize: 14, color: t.brandStrong },
+    seeAll: { ...TYPE.subhead, fontFamily: FONTS.bold, color: t.brandStrong },
     gridRow: { marginBottom: 8 },
-    gridCell: { width: '32%', aspectRatio: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: t.brandPale },
+    gridCell: { width: '32%', aspectRatio: 1, borderRadius: 14, overflow: 'hidden', backgroundColor: t.surfaceAlt },
     gridGap: { marginRight: '2%' },
     gridImg: { width: '100%', height: '100%' },
 

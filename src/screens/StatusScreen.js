@@ -38,7 +38,7 @@ import { useTheme, useThemedStyles, BRAND, avatarTint } from '../theme/ThemeProv
 import { serverDate } from '../services/time';
 import { appAlert } from '../services/dialog';
 import { FONTS } from '../theme/fonts';
-import { TYPE } from '../theme/theme';
+import { SHADOW, TYPE } from '../theme/theme';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -1250,11 +1250,7 @@ const makeStyles = (t) => StyleSheet.create({
     backgroundColor: t.brand,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: t.shadow,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 6,
-    elevation: 7,
+    ...SHADOW.md(t),
   },
 
   toast: {
@@ -1336,12 +1332,12 @@ const makeStyles = (t) => StyleSheet.create({
     minWidth: 20,
     height: 20,
     borderRadius: 10,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: t.ink,
     paddingHorizontal: 5,
     justifyContent: 'center',
     alignItems: 'center',
   },
-  publishCountText: { fontSize: 11, fontFamily: FONTS.heavy, color: t.brandText },
+  publishCountText: { fontSize: 11, fontFamily: FONTS.heavy, color: t.inkText },
 
   /* story viewer */
   storyViewerContainer: { flex: 1, backgroundColor: '#000000' },

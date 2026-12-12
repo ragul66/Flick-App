@@ -40,7 +40,7 @@ export function SendMicButton({ canSend, onSend, onRecord }) {
   });
   return (
     <PressScale
-      style={styles.sendMicBtn}
+      style={({ pressed }) => [styles.sendMicBtn, pressed && { backgroundColor: theme.brandPressed }]}
       scaleTo={0.88}
       onPress={canSend ? onSend : onRecord}
       accessibilityRole="button"

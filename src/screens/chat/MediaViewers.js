@@ -7,8 +7,8 @@
  *       a view-once photo or video: nothing to save or share, and closing it is what uses up the
  *       one view (the caller tells the server, which then deletes the file)
  *
- * Until the video player is built into the app (components/VideoPlayer), a video can't play here:
- * the viewer says so, and an ordinary video can still be opened in another app.
+ * Videos play in the app's own player (components/VideoPlayer). On a phone still running a build from
+ * before the player was added, the viewer says so, and an ordinary video can be opened in another app.
  */
 
 import React, { useState } from 'react';

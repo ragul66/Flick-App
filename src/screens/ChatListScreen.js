@@ -409,6 +409,7 @@ export default function ChatListScreen({ navigation }) {
 
   const [chats, setChats] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [filter, setFilter] = useState('all');
   const [menuVisible, setMenuVisible] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -1005,7 +1006,7 @@ export default function ChatListScreen({ navigation }) {
             <Text style={styles.headerTitle}>Chats</Text>
             {!online && (
               <FadeIn offset={4} duration={200} style={styles.connectingPill}>
-                <ActivityIndicator size="small" color={theme.heroText} style={styles.connectingSpinner} />
+                <ActivityIndicator size="small" color={theme.heroMuted} style={styles.connectingSpinner} />
                 <Text style={styles.connectingText}>Connecting…</Text>
               </FadeIn>
             )}
@@ -1017,7 +1018,7 @@ export default function ChatListScreen({ navigation }) {
       )}
 
       <View style={styles.searchWrap}>
-        <View style={styles.searchBar}>
+        <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
           <CustomIcon name="search" size={SIZE.icon - 2} color={theme.heroMuted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
@@ -1027,6 +1028,8 @@ export default function ChatListScreen({ navigation }) {
             onChangeText={setSearchQuery}
             returnKeyType="search"
             autoCorrect={false}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             accessibilityLabel="Search chats"
           />
           {searchQuery.length > 0 && (
@@ -1058,7 +1061,7 @@ export default function ChatListScreen({ navigation }) {
                 <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
                 {count > 0 && (
                   <View style={[styles.filterCount, active && styles.filterCountActive]}>
-                    <Text style={[styles.filterCountText, active && styles.filterCountTextActive]}>
+                    <Text style={styles.filterCountText}>
                       {count > 99 ? '99+' : count}
                     </Text>
                   </View>
@@ -1284,7 +1287,7 @@ const makeStyles = (t) => {
       borderColor: t.heroBorder,
     },
     connectingSpinner: { transform: [{ scale: 0.7 }], marginRight: SPACE.xxs },
-    connectingText: { ...TYPE.caption, ...FW.bold, color: onTop },
+    connectingText: { ...TYPE.caption, color: t.heroMuted },
 
     /* Search */
     searchWrap: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md },
@@ -1298,9 +1301,10 @@ const makeStyles = (t) => {
       borderWidth: 1,
       borderColor: t.heroBorder,
     },
+    searchBarFocused: { borderColor: t.brandStrong },
     searchIcon: { marginRight: SPACE.sm },
     // no lineHeight: a single-line TextInput clips its text with one on Android
-    searchInput: { flex: 1, fontSize: TYPE.body.fontSize, ...FW.semibold, color: t.heroText, paddingVertical: 0 },
+    searchInput: { flex: 1, fontSize: type.body.fontSize, ...FW.regular, color: t.heroText, paddingVertical: 0 },
     searchClear: {
       width: SIZE.hit,
       height: SIZE.hit,
@@ -1326,9 +1330,9 @@ const makeStyles = (t) => {
       borderRadius: RADIUS.pill,
       backgroundColor: t.surfaceAlt,
     },
-    filterChipActive: { backgroundColor: t.brand },
+    filterChipActive: { backgroundColor: t.brandSoft },
     filterText: { ...TYPE.footnote, ...FW.bold, color: t.textSecondary },
-    filterTextActive: { color: t.brandText },
+    filterTextActive: { color: t.brandStrong },
     filterCount: {
       minWidth: SPACE.lg + SPACE.xxs,
       height: SPACE.lg + SPACE.xxs,
@@ -1339,9 +1343,8 @@ const makeStyles = (t) => {
       justifyContent: 'center',
       backgroundColor: t.brand,
     },
-    filterCountActive: { backgroundColor: t.brandText },
+    filterCountActive: { backgroundColor: t.brandStrong },
     filterCountText: { ...TYPE.micro, ...FW.heavy, color: t.brandText },
-    filterCountTextActive: { color: t.brand },
 
     /* My person, pinned (Flick for lovers) */
     pin: {
@@ -1373,7 +1376,7 @@ const makeStyles = (t) => {
     },
     pinHeartText: { ...TYPE.micro, ...FW.regular, color: t.brandText },
     pinBody: { flex: 1, marginLeft: SPACE.md, gap: SPACE.xxs },
-    pinName: { ...type.headline, ...FW.heavy, color: t.text, flexShrink: 1, marginRight: SPACE.sm },
+    pinName: { ...type.headline, color: t.text, flexShrink: 1, marginRight: SPACE.sm },
     pinTime: { ...TYPE.caption, ...FW.bold, color: t.brandStrong },
     pinLast: { ...type.subhead, ...FW.semibold, color: t.muted },
     pinTyping: { ...FW.bold, color: t.brandStrong },
@@ -1436,7 +1439,7 @@ const makeStyles = (t) => {
     nameWithBadgeRow: { flexDirection: 'row', alignItems: 'center', flex: 1, marginRight: SPACE.sm },
     contactName: { ...type.callout, color: t.text, flexShrink: 1 },
     timeText: { ...TYPE.caption, color: t.muted },
-    timeTextUnread: { ...FW.heavy, color: t.dark ? t.brand : t.text },
+    timeTextUnread: { ...FW.bold, color: t.brandStrong },
     bottomLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
     lastMessage: { ...type.subhead, color: t.muted, flex: 1, marginRight: SPACE.sm },
     // Ticks in front of my last message

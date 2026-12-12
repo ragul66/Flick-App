@@ -53,7 +53,7 @@ import { loveSignals } from '../services/loveSignals';
 import { loveNameFor, useCouple } from '../services/couple';
 import { latestThemeMessage, loadChatTheme, saveChatTheme, themeKeyOf } from '../services/chatThemes';
 import { unreadDividerAnchor } from '../services/historyReconcile';
-import { BRAND, DARK, onColor, usePreferences, useThemedStyles } from '../theme/ThemeProvider';
+import { DARK, usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FadeIn, PressScale } from '../components/motion';
 import { serverDate } from '../services/time';
 import { appAlert } from '../services/dialog';
@@ -1606,14 +1606,14 @@ export default function ChatDetailScreen({ route, navigation }) {
   };
 
   const attachItems = [
-    { key: 'gallery', label: 'Gallery', icon: 'image', color: FIXED.violet, onPress: () => handleOpenPhotoPicker(false) },
-    { key: 'stickers', label: 'Stickers', icon: 'smile', color: FIXED.amber, onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setStickerTrayVisible(true), 300); } },
-    { key: 'document', label: 'Document', icon: 'file', color: FIXED.indigo, onPress: handlePickDocument },
-    { key: 'flash', label: 'Flash drop', icon: 'zap', color: BRAND, onPress: () => { setAttachmentSheetVisible(false); setFlashModalVisible(true); } },
-    { key: 'split', label: 'Split bill', icon: 'file-text', color: FIXED.emerald, onPress: () => { setAttachmentSheetVisible(false); setSplitModalVisible(true); } },
-    { key: 'vault', label: 'Chat vault', icon: 'lock', color: FIXED.iris, onPress: () => { setAttachmentSheetVisible(false); setVaultVisible(true); } },
-    { key: 'vibe', label: 'Chat vibe', icon: 'moon', color: currentVibe.color, onPress: () => { setAttachmentSheetVisible(false); setVibeModalVisible(true); } },
-    canShareVibe && { key: 'love', label: 'Love signals', icon: 'heart', color: BRAND, onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setLoveSheetVisible(true), 300); } },
+    { key: 'gallery', label: 'Gallery', icon: 'image', onPress: () => handleOpenPhotoPicker(false) },
+    { key: 'stickers', label: 'Stickers', icon: 'smile', onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setStickerTrayVisible(true), 300); } },
+    { key: 'document', label: 'Document', icon: 'file', onPress: handlePickDocument },
+    { key: 'flash', label: 'Flash drop', icon: 'zap', onPress: () => { setAttachmentSheetVisible(false); setFlashModalVisible(true); } },
+    { key: 'split', label: 'Split bill', icon: 'file-text', onPress: () => { setAttachmentSheetVisible(false); setSplitModalVisible(true); } },
+    { key: 'vault', label: 'Chat vault', icon: 'lock', onPress: () => { setAttachmentSheetVisible(false); setVaultVisible(true); } },
+    { key: 'vibe', label: 'Chat vibe', icon: 'moon', onPress: () => { setAttachmentSheetVisible(false); setVibeModalVisible(true); } },
+    canShareVibe && { key: 'love', label: 'Love signals', icon: 'heart', onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setLoveSheetVisible(true), 300); } },
   ].filter(Boolean);
 
   const footer =
@@ -1889,7 +1889,7 @@ export default function ChatDetailScreen({ route, navigation }) {
             }}
             ListHeaderComponent={
               <View style={styles.noticeWrap}>
-                <View style={[styles.noticeCard, chatVibe.dark && styles.noticeCardDark]}>
+                <View style={styles.noticeCard}>
                   <CustomIcon name="lock" size={12} color={accent.noticeText} style={styles.noticeIcon} />
                   <Text style={styles.noticeText}>
                     {isGroup
@@ -2138,9 +2138,9 @@ export default function ChatDetailScreen({ route, navigation }) {
         <Text style={styles.sheetSubtitle}>Photos, videos, documents, love signals and more</Text>
         <View style={styles.attachGrid}>
           {attachItems.map((a) => (
-            <PressScale key={a.key} style={styles.attachOption} scaleTo={0.9} onPress={a.onPress}>
-              <View style={[styles.attachCircle, { backgroundColor: a.color }]}>
-                <CustomIcon name={a.icon} size={22} color={onColor(a.color)} />
+            <PressScale key={a.key} style={styles.attachOption} scaleTo={0.9} onPress={a.onPress} accessibilityRole="button" accessibilityLabel={a.label}>
+              <View style={[styles.attachCircle, { backgroundColor: theme.attachments[a.key].bg }]}>
+                <CustomIcon name={a.icon} size={22} color={theme.attachments[a.key].ink} />
               </View>
               <Text style={styles.attachLabel}>{a.label}</Text>
             </PressScale>
@@ -2229,7 +2229,7 @@ export default function ChatDetailScreen({ route, navigation }) {
             <Switch
               value={shareVibe}
               onValueChange={setShareVibe}
-              trackColor={{ true: '#FB7185', false: theme.track }}
+              trackColor={{ true: theme.brand, false: theme.track }}
               thumbColor="#FFFFFF"
             />
           </TouchableOpacity>

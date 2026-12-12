@@ -19,7 +19,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sendOtpApi, verifyOtpApi, consumeSessionEndReason, SESSION_END } from '../services/api';
-import { useTheme, useThemedStyles, BRAND } from '../theme/ThemeProvider';
+import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
 import { SPACE } from '../theme/theme';
 import KeyboardAvoider, { KEYBOARD_MEASURED } from '../components/KeyboardAvoider';
@@ -37,15 +37,6 @@ const RESEND_SECONDS = 30;
 
 const HERO_FULL = 290;
 const HERO_COMPACT = 124;
-
-// Fixed colours for the rose hero (same in light and dark mode).
-// Everything below the hero follows the app theme.
-const COLORS = {
-  brand: BRAND,
-  brandSoft: '#FB7185',
-  ink: '#2D1B2E',
-  onBrand: '#FFFFFF',
-};
 
 const COUNTRIES = [
   { code: 'IN', name: 'India', dial: '+91', flag: '🇮🇳', len: 10 },
@@ -146,7 +137,7 @@ function PrimaryButton({ title, onPress, loading, disabled }) {
       disabled={disabled}
       color={theme.brand}
       textColor={theme.brandText}
-      shadowColor="#B07A00"
+      shadowColor={theme.shadow}
     />
   );
 }
@@ -639,7 +630,7 @@ export default function LoginScreen() {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.brand} />
+      <StatusBar barStyle={theme.heroBar} backgroundColor={theme.hero} />
 
       {/* The card's bottom padding stays put; the avoider lets its safe-area part go behind the
           keyboard (no second layout change, so nothing jumps when it opens) */}
@@ -658,9 +649,9 @@ export default function LoginScreen() {
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <Animated.View style={[styles.hero, { height: heroHeight, paddingBottom: heroPaddingBottom }]}>
               {/* Liquid blobs slowly flowing behind everything */}
-              <LiquidBlob size={240} color={COLORS.brandSoft} opacity={0.65} duration={17000} style={{ top: -90, left: -80 }} />
-              <LiquidBlob size={290} color={COLORS.brandSoft} opacity={0.5} duration={21000} delay={400} drift={-16} style={{ bottom: -150, right: -110 }} />
-              <LiquidBlob size={120} color="#FFFFFF" opacity={0.18} duration={13000} delay={800} style={{ top: 70, right: -30 }} />
+              <LiquidBlob size={240} color={theme.heroGlowB} opacity={0.36} duration={17000} style={{ top: -90, left: -80 }} />
+              <LiquidBlob size={290} color={theme.heroGlowB} opacity={0.28} duration={21000} delay={400} drift={-16} style={{ bottom: -150, right: -110 }} />
+              <LiquidBlob size={120} color={theme.heroGlowA} opacity={0.18} duration={13000} delay={800} style={{ top: 70, right: -30 }} />
 
               {/* Chat bubbles: fade out when the keyboard opens (JS opacity wrapper) */}
               <Animated.View
@@ -669,14 +660,14 @@ export default function LoginScreen() {
               >
                 <Floating style={{ top: 18, left: 22 }} delay={0}>
                   <View style={[styles.miniBubble, styles.bubbleIn]}>
-                    <View style={[styles.line, { width: 58, backgroundColor: '#D4D4D8' }]} />
-                    <View style={[styles.line, { width: 38, marginTop: 5, backgroundColor: '#E4E4E7' }]} />
+                    <View style={[styles.line, { width: 58, backgroundColor: theme.track }]} />
+                    <View style={[styles.line, { width: 38, marginTop: 5, backgroundColor: theme.border }]} />
                   </View>
                 </Floating>
 
                 <Floating style={{ top: 52, right: 22 }} delay={500} distance={10}>
                   <View style={[styles.miniBubble, styles.bubbleOut]}>
-                    <View style={[styles.line, { width: 50, backgroundColor: COLORS.brand }]} />
+                    <View style={[styles.line, { width: 50, backgroundColor: theme.brandStrong }]} />
                     <Text style={styles.ticks}>✓✓</Text>
                   </View>
                 </Floating>
@@ -940,11 +931,11 @@ export default function LoginScreen() {
 
 const makeStyles = (t) =>
   StyleSheet.create({
-    container: { flex: 1, backgroundColor: COLORS.brand },
+    container: { flex: 1, backgroundColor: t.hero },
     // The space the keyboard covers is white like the card (the iOS keyboard is see-through);
     // the scroll area stays rose so pulling down past the top shows the hero colour
     keyboardArea: { flex: 1, backgroundColor: t.surface },
-    scroll: { backgroundColor: COLORS.brand },
+    scroll: { backgroundColor: t.hero },
     scrollContent: { flexGrow: 1 },
     center: { alignItems: 'center', justifyContent: 'center' },
 
@@ -952,7 +943,7 @@ const makeStyles = (t) =>
     hero: {
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: COLORS.brand,
+      backgroundColor: t.hero,
       overflow: 'hidden',
     },
 
@@ -960,26 +951,26 @@ const makeStyles = (t) =>
       paddingHorizontal: 12,
       paddingVertical: 10,
       borderRadius: 16,
-      shadowColor: '#000',
+      shadowColor: t.shadow,
       shadowOffset: { width: 0, height: 3 },
       shadowOpacity: 0.12,
       shadowRadius: 6,
       elevation: 3,
     },
-    bubbleIn: { backgroundColor: '#FFFFFF', borderBottomLeftRadius: 4 },
-    bubbleOut: { backgroundColor: COLORS.ink, borderBottomRightRadius: 4 },
+    bubbleIn: { backgroundColor: t.surface, borderBottomLeftRadius: 4 },
+    bubbleOut: { backgroundColor: t.bubbleMe, borderBottomRightRadius: 4 },
     line: { height: 6, borderRadius: 3 },
-    ticks: { color: COLORS.brand, fontSize: 10, fontFamily: FONTS.heavy, alignSelf: 'flex-end', marginTop: 4 },
+    ticks: { color: t.brandStrong, fontSize: 10, fontFamily: FONTS.heavy, alignSelf: 'flex-end', marginTop: 4 },
     typingBubble: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 12 },
-    typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: COLORS.ink },
+    typingDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: t.muted },
     reaction: {
       width: 38,
       height: 38,
       borderRadius: 19,
-      backgroundColor: '#FFFFFF',
+      backgroundColor: t.surface,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000',
+      shadowColor: t.shadow,
       shadowOffset: { width: 0, height: 3 },
       shadowOpacity: 0.12,
       shadowRadius: 6,
@@ -991,22 +982,22 @@ const makeStyles = (t) =>
       height: 92,
       borderRadius: 26,
       borderWidth: 2,
-      borderColor: '#FFFFFF',
+      borderColor: t.heroBorder,
     },
     logoRingAbs: { position: 'absolute' },
     logo: {
-      shadowColor: '#000',
+      shadowColor: t.shadow,
       shadowOffset: { width: 0, height: 6 },
       shadowOpacity: 0.2,
       shadowRadius: 10,
       elevation: 8,
     },
     titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
-    title: { fontFamily: FONTS.heavy, color: COLORS.onBrand, letterSpacing: 0.4 },
-    titleDot: { borderRadius: 5, backgroundColor: COLORS.onBrand, marginLeft: 4 },
+    title: { fontFamily: FONTS.heavy, color: t.heroText, letterSpacing: 0.4 },
+    titleDot: { borderRadius: 5, backgroundColor: t.brand, marginLeft: 4 },
     tagline: {
       fontSize: 14.5,
-      color: 'rgba(255,255,255,0.92)',
+      color: t.heroMuted,
       marginTop: 4,
       textAlign: 'center',
       paddingHorizontal: 40,
@@ -1068,7 +1059,7 @@ const makeStyles = (t) =>
       justifyContent: 'center',
       marginRight: 4,
     },
-    completeCheckText: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.heavy },
+    completeCheckText: { color: t.brandText, fontSize: 13, fontFamily: FONTS.heavy },
     inputError: { borderColor: t.danger, backgroundColor: t.dangerSoft },
     codeBox: {
       flexDirection: 'row',

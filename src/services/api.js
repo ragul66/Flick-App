@@ -742,6 +742,40 @@ export async function uploadImageApi(imageBase64, ext = 'jpg', { fileUri = null 
   }
 }
 
+// The server turns the clip into a GIF: allow for that on top of the upload itself
+const STICKER_CONVERT_MS = 90000;
+
+/**
+ * Sends a short video (a picker asset: uri, type, fileName, fileSize) to be made into a moving
+ * sticker: the server keeps its first seconds as a looping GIF. Returns { ok: true, media_url }
+ * or { ok: false, error } with the server's reason when it gave one (too big, unreadable, ...).
+ */
+export async function uploadStickerVideoApi({ uri, type, fileName, fileSize } = {}) {
+  if (!uri) return { ok: false, error: 'That video couldn’t be read' };
+  const file = { uri, name: fileName || 'clip.mp4', type: type || 'video/mp4' };
+  let response;
+  try {
+    response = await apiUploadFile('/api/upload/sticker-video', file, {
+      timeoutMs: uploadTimeoutFor(fileSize || 0) + STICKER_CONVERT_MS,
+    });
+  } catch (error) {
+    console.warn('uploadStickerVideoApi error:', error.message);
+    return { ok: false, error: 'Couldn’t upload the video. Check your connection and try again.' };
+  }
+  let data = {};
+  try {
+    data = (await response.json()) || {};
+  } catch (_) {}
+  if (response.ok && data.media_url) return { ok: true, ...absoluteMediaUrl(data) };
+  // The server's reasons are written for people (a crash's and a sign-in error's aren't)
+  const { status } = response;
+  const reason = (status < 500 && status !== 401) || status === 503 ? data.detail : null;
+  return {
+    ok: false,
+    error: typeof reason === 'string' && reason ? reason : 'Couldn’t make a sticker from that video. Try again.',
+  };
+}
+
 /**
  * Uploads recorded voice audio to Cloud Backend.
  */

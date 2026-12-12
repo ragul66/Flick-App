@@ -302,8 +302,8 @@ const makeStyles = (t) =>
       borderWidth: 1,
     },
     // each look is previewed in its own colours, whichever look is on
-    lookBlush: { backgroundColor: LIGHT.chatBg, borderColor: LIGHT.border },
-    lookNight: { backgroundColor: DARK.chatBg, borderColor: DARK.border },
+    lookBlush: { backgroundColor: LIGHT.canvas, borderColor: LIGHT.border },
+    lookNight: { backgroundColor: DARK.canvas, borderColor: DARK.border },
     lookOn: { borderWidth: 2.5, borderColor: t.brand },
     swatch: { width: SPACE.xxl, height: SPACE.xxl, borderRadius: RADIUS.pill, borderWidth: 6 },
     swatchBlush: { backgroundColor: LIGHT.bubbleMe, borderColor: FIXED.white },
@@ -315,13 +315,13 @@ const makeStyles = (t) =>
     systemLink: { ...TYPE.footnote, ...FW.bold, color: t.muted },
     systemLinkOn: { color: t.brandStrong },
 
-    group: { backgroundColor: t.surface, borderRadius: RADIUS.card, paddingHorizontal: SPACE.lg },
+    group: { backgroundColor: t.surface, borderRadius: RADIUS.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, paddingHorizontal: SPACE.lg },
     row: { flexDirection: 'row', alignItems: 'center', minHeight: SIZE.header, paddingVertical: SPACE.sm },
     rowLine: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border },
     pressed: { opacity: 0.6 },
     toggleText: { flex: 1, marginRight: SPACE.md },
     rowTitle: { ...t.type.body, ...FW.bold, color: t.text },
-    rowHint: { ...TYPE.footnote, color: t.muted, marginTop: 1 },
+    rowHint: { ...t.type.footnote, color: t.muted, marginTop: 1 },
     linkIcon: {
       width: SPACE.xxl,
       height: SPACE.xxl,

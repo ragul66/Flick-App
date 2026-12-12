@@ -35,7 +35,7 @@ import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { serverDate } from '../services/time';
 import { appAlert } from '../services/dialog';
 import { FONTS } from '../theme/fonts';
-import { TYPE } from '../theme/theme';
+import { SHADOW, TYPE } from '../theme/theme';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -1236,11 +1236,7 @@ const makeStyles = (t) =>
       backgroundColor: t.brand,
       justifyContent: 'center',
       alignItems: 'center',
-      shadowColor: t.shadow,
-      shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.3,
-      shadowRadius: 6,
-      elevation: 7,
+      ...SHADOW.md(t),
     },
 
     toast: {
@@ -1266,7 +1262,7 @@ const makeStyles = (t) =>
     },
     grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: t.border, marginBottom: 12 },
     sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-    sheetTitle: { fontSize: 20, fontFamily: FONTS.heavy, color: t.text },
+    sheetTitle: { ...TYPE.title, color: t.text },
     sheetClose: { padding: 6 },
     conflictBanner: {
       backgroundColor: t.brandSoft,

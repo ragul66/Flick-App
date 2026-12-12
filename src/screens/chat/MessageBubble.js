@@ -720,8 +720,8 @@ export function MessageRow({
             onPress={() => onToggleSplit(item.id)}
             accessibilityRole="button"
           >
-            <CustomIcon name={item.metadata.settled ? 'check-circle' : 'check'} size={15} color={theme.brandText} style={styles.iconGap} />
-            <Text style={styles.splitBtnText}>{item.metadata.settled ? 'Settled' : 'Mark as paid'}</Text>
+            <CustomIcon name={item.metadata.settled ? 'check-circle' : 'check'} size={15} color={item.metadata.settled ? theme.success : theme.brandText} style={styles.iconGap} />
+            <Text style={[styles.splitBtnText, item.metadata.settled && styles.splitBtnSettledText]}>{item.metadata.settled ? 'Settled' : 'Mark as paid'}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -841,7 +841,7 @@ export function MessageRow({
                   {metaContent}
                 </View>
               ) : (
-                <View style={[styles.metaRow, isSticker && (isMe ? styles.stickerMetaMe : styles.stickerMetaThem)]}>
+                <View style={[styles.metaRow, (isSticker || isPolaroid) && (isMe ? styles.stickerMetaMe : styles.stickerMetaThem)]}>
                   {metaContent}
                 </View>
               ))}

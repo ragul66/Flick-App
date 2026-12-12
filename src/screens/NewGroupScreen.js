@@ -41,7 +41,7 @@ import {
 import { appAlert } from '../services/dialog';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
-import { TYPE } from '../theme/theme';
+import { SHADOW, TYPE } from '../theme/theme';
 
 const MAX_NAME = 60;
 
@@ -436,7 +436,7 @@ export default function NewGroupScreen({ navigation }) {
                       size={44}
                     />
                     <View style={styles.selChipX}>
-                      <CustomIcon name="x" size={10} color="#FFFFFF" />
+                      <CustomIcon name="x" size={10} color={theme.brandText} />
                     </View>
                   </View>
                   <Text style={styles.selChipName} numberOfLines={1}>
@@ -679,11 +679,7 @@ const makeStyles = t =>
       backgroundColor: t.brand,
       alignItems: 'center',
       justifyContent: 'center',
-      elevation: 6,
-      shadowColor: t.shadow,
-      shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.25,
-      shadowRadius: 6,
+      ...SHADOW.md(t),
     },
 
     detailsBody: { padding: 20, alignItems: 'stretch' },

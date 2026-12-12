@@ -88,17 +88,17 @@ function Row({ icon, label, value, onPress, right, danger, warn, last, soon }) {
       activeOpacity={0.6}
       onPress={onPress}
       disabled={!onPress}
-      style={[styles.row, soon && styles.rowSoon]}
+      style={styles.row}
       accessibilityRole="button"
       accessibilityState={soon ? { disabled: true } : undefined}
       accessibilityHint={soon ? 'Coming soon' : undefined}
     >
-      <View style={[styles.tile, danger && styles.tileDanger]}>
-        <CustomIcon name={icon} size={SIZE.icon - 2} color={danger ? theme.danger : theme.brandStrong} />
+      <View style={[styles.tile, soon && styles.tileSoon, danger && styles.tileDanger]}>
+        <CustomIcon name={icon} size={SIZE.icon - 2} color={danger ? theme.danger : soon ? theme.muted : theme.brandStrong} />
       </View>
       <View style={[styles.rowBody, !last && styles.rowLine]}>
         <View style={styles.rowTextWrap}>
-          <Text style={[styles.rowLabel, danger && styles.rowLabelDanger]}>{label}</Text>
+          <Text style={[styles.rowLabel, soon && styles.rowLabelSoon, danger && styles.rowLabelDanger]}>{label}</Text>
           {!!value && (
             <Text style={[styles.rowValue, warn && styles.rowValueWarn]} numberOfLines={2}>
               {warn ? `⚠ ${value}` : value}
@@ -289,7 +289,7 @@ export default function SettingsScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <StatusBar backgroundColor={theme.header} barStyle={theme.statusBar} />
+      <StatusBar backgroundColor={theme.hero} barStyle={theme.heroBar} />
 
       <View style={styles.header}>
         <HeaderBack navigation={navigation} />
@@ -548,7 +548,7 @@ export default function SettingsScreen({ navigation }) {
 /* ------------------------------- styles ------------------------------ */
 
 const makeStyles = (t) => StyleSheet.create({
-  container: { flex: 1, backgroundColor: t.header },
+  container: { flex: 1, backgroundColor: t.hero },
   scroll: { backgroundColor: t.canvas },
 
   header: {
@@ -556,13 +556,13 @@ const makeStyles = (t) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: SPACE.lg,
-    backgroundColor: t.header,
+    backgroundColor: t.hero,
   },
-  headerTitle: { ...TYPE.title, color: t.headerText },
+  headerTitle: { ...TYPE.title, color: t.heroText },
 
   /* hero: the negative margin + padding trick keeps the dark colour visible when iOS bounces */
   hero: {
-    backgroundColor: t.header,
+    backgroundColor: t.hero,
     marginTop: -1000,
     paddingTop: 1000 + SPACE.sm,
     paddingBottom: SPACE.xl + SPACE.xs,
@@ -572,7 +572,7 @@ const makeStyles = (t) => StyleSheet.create({
     borderBottomRightRadius: SPACE.xxl,
   },
   avatarWrap: { marginBottom: SPACE.md },
-  avatarRing: { borderWidth: 3, borderColor: t.dark ? t.border : t.surface },
+  avatarRing: { borderWidth: 3, borderColor: t.surface },
   cameraBadge: {
     position: 'absolute',
     right: 0,
@@ -584,10 +584,10 @@ const makeStyles = (t) => StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
-    borderColor: t.header,
+    borderColor: t.hero,
   },
-  heroName: { ...TYPE.largeTitle, color: t.headerText, maxWidth: '90%' },
-  heroPhone: { ...TYPE.subhead, color: t.headerMuted, marginTop: SPACE.xs },
+  heroName: { ...TYPE.largeTitle, color: t.heroText, maxWidth: '90%' },
+  heroPhone: { ...TYPE.subhead, color: t.heroMuted, marginTop: SPACE.xs },
 
   // your status, shown like a message you sent (a bubble, not another button)
   quoteBubble: {
@@ -619,18 +619,18 @@ const makeStyles = (t) => StyleSheet.create({
     paddingHorizontal: SPACE.lg,
     height: SIZE.hit,
     borderRadius: RADIUS.pill,
-    backgroundColor: t.glass,
+    backgroundColor: t.heroField,
     borderWidth: 1,
-    borderColor: t.dark ? t.border : t.glassBorder,
+    borderColor: t.heroBorder,
   },
-  heroBtnGhostText: { ...TYPE.subhead, ...FW.bold, color: t.headerText },
+  heroBtnGhostText: { ...TYPE.subhead, ...FW.bold, color: t.heroText },
 
   /* body */
   body: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.xl },
   section: { marginBottom: SPACE.xl },
   // the same section label as Me & Us
   sectionTitle: { ...SECTION_LABEL, color: t.brandStrong, marginLeft: SPACE.xs, marginBottom: SPACE.sm },
-  group: { backgroundColor: t.surface, borderRadius: RADIUS.card, overflow: 'hidden' },
+  group: { backgroundColor: t.surface, borderRadius: RADIUS.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, overflow: 'hidden' },
 
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: SPACE.md },
   tile: {
@@ -657,7 +657,8 @@ const makeStyles = (t) => StyleSheet.create({
   rowLabelDanger: { color: t.danger },
   rowValue: { ...t.type.footnote, color: t.muted, marginTop: SPACE.xxs },
   rowValueWarn: { color: t.danger },
-  rowSoon: { opacity: 0.55 },
+  tileSoon: { backgroundColor: t.surfaceAlt },
+  rowLabelSoon: { color: t.muted },
   soonBadge: { paddingHorizontal: SPACE.sm, paddingVertical: SPACE.xxs, borderRadius: RADIUS.sm, backgroundColor: t.surfaceAlt },
   soonBadgeText: { ...t.type.micro, ...FW.bold, color: t.muted },
 

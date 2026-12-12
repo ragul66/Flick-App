@@ -118,4 +118,12 @@ dependencies {
     } else {
         implementation jscFlavor
     }
+
+    // Moving pictures: GIF and animated WebP stickers play, instead of standing still on their first
+    // frame. These Fresco add-ons must match the Fresco inside React Native, so the version is read
+    // from React Native's own version list (it changes when React Native is upgraded).
+    def frescoVersion = (file("../../node_modules/react-native/gradle/libs.versions.toml").text =~ /(?m)^fresco\s*=\s*"([^"]+)"/)[0][1]
+    implementation("com.facebook.fresco:animated-gif:${frescoVersion}")
+    implementation("com.facebook.fresco:animated-webp:${frescoVersion}")
+    implementation("com.facebook.fresco:webpsupport:${frescoVersion}")
 }

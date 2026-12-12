@@ -2,10 +2,11 @@
  * The in-app video player: react-native-video (a native package).
  *
  *   <VideoPlayer source={{ uri }} controls resizeMode="contain" style={...} />
- *   videoPlayerAvailable()   false until the package is installed and the app is rebuilt
+ *   videoPlayerAvailable()   false when the native side isn't in this build (an app built before
+ *                            the package was added, or Jest)
  *
- * The package is optional on purpose: without it the app still builds and runs, and screens fall
- * back (the video opens in another app instead). Metro bundles an optional require only when it
+ * The package is in package.json; it's still loaded as optional, so a build without its native side
+ * runs fine and screens fall back (the video opens in another app instead). Metro bundles an optional require only when it
  * sits in a try / catch (allowOptionalDependencies, on in @react-native/metro-config).
  */
 

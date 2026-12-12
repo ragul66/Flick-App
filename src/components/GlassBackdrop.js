@@ -9,7 +9,7 @@ import { useTheme } from '../theme/ThemeProvider';
  * are see-through, so this glow shows through them, which is what makes them read as glass.
  *
  *   variant="header"  the plain header colour (most screens, both themes): no glow
- *   variant="hero"    the Chats home: glowing blush in light mode, plain plum in dark mode
+ *   variant="hero"    the Chats home: glowing blush in light mode, tonal navy in dark mode
  *
  * Put it as the first child of the screen's container (it fills it and ignores touches):
  *   <SafeAreaView style={styles.container}><GlassBackdrop />…</SafeAreaView>
@@ -18,12 +18,11 @@ import { useTheme } from '../theme/ThemeProvider';
  */
 function GlassBackdrop({ variant = 'header', height = 360, style }) {
   const t = useTheme();
-  const bright = variant === 'hero' && !t.dark; // the blush home header
+  const bright = !t.dark;
   const bg = variant === 'hero' ? t.hero : t.header;
   const glowA = variant === 'hero' ? t.heroGlowA : t.headerGlowA;
   const glowB = variant === 'hero' ? t.heroGlowB : t.headerGlowB;
-  // Other headers are a plain solid colour: the glow is only for the blush Chats header
-  if (!bright) return <View style={[styles.wrap, { height, backgroundColor: bg }, style]} pointerEvents="none" />;
+  if (variant !== 'hero') return <View style={[styles.wrap, { height, backgroundColor: bg }, style]} pointerEvents="none" />;
   return (
     <View style={[styles.wrap, { height, backgroundColor: bg }, style]} pointerEvents="none">
       <Svg width="100%" height="100%">
@@ -34,11 +33,11 @@ function GlassBackdrop({ variant = 'header', height = 360, style }) {
             <Stop offset="1" stopColor={bright ? glowB : '#000000'} stopOpacity={bright ? 0.14 : 0.25} />
           </LinearGradient>
           <RadialGradient id="spotA" cx="0.1" cy="0.05" rx="0.65" ry="0.55">
-            <Stop offset="0" stopColor={glowA} stopOpacity={bright ? 0.75 : 0.26} />
+            <Stop offset="0" stopColor={glowA} stopOpacity={bright ? 0.68 : 0.22} />
             <Stop offset="1" stopColor={glowA} stopOpacity={0} />
           </RadialGradient>
           <RadialGradient id="spotB" cx="0.95" cy="0.5" rx="0.55" ry="0.45">
-            <Stop offset="0" stopColor={glowB} stopOpacity={bright ? 0.45 : 0.14} />
+            <Stop offset="0" stopColor={glowB} stopOpacity={bright ? 0.35 : 0.16} />
             <Stop offset="1" stopColor={glowB} stopOpacity={0} />
           </RadialGradient>
         </Defs>
