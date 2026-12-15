@@ -372,25 +372,25 @@ test('the heart in the header sends "Thinking of you" (never as a reply) with fl
     expect(enqueue).toHaveBeenCalledTimes(1);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
       peerId: PEER,
-      text: '💭 Thinking of you',
+      text: '💭 You’re always on my mind',
       metadata: { type: 'thinking_of_you' },
       replyTo: null,
     }));
     expect(burst).toHaveBeenCalledWith(expect.objectContaining({ kind: 'sent' }));
-    expect(texts(tree)).toEqual(expect.arrayContaining(['Thinking of you']));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['You’re always on my mind']));
   } finally {
     off();
     enqueue.mockRestore();
   }
 });
 
-test('a received "Thinking of you" shows its card with "Send one back"', async () => {
+test('a received "Thinking of you" shows its card with "Thinking of you too"', async () => {
   const saved = ALL[74];
   ALL[74] = serverMsg(74, { sender_id: PEER, receiver_id: ME, content: '💭 Thinking of you', metadata: { type: 'thinking_of_you' } });
   try {
     await localStorageService.saveMessagesLocal(PEER, []);
     const tree = await renderScreen();
-    expect(texts(tree)).toEqual(expect.arrayContaining(['Thinking of you', 'Send one back 💕']));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['You’re always on my mind', 'Thinking of you too ❤️']));
   } finally {
     ALL[74] = saved;
   }
@@ -534,7 +534,34 @@ test('every message I send shows its own letter; the time shows once per run, on
   }
 });
 
-test('press and hold the heart → "Send a hug" sends a hug (its own message type) with its animation', async () => {
+test('opened from a note: the reply quotes it, and tapping the quote goes nowhere', async () => {
+  const { outbox } = require('../../services/outbox');
+  const enqueue = jest.spyOn(outbox, 'enqueueMessage').mockResolvedValue(undefined);
+  try {
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const tree = await renderScreen({ ...route, params: { ...route.params, replyNote: { id: 'n1', text: 'exam tomorrow' } } });
+    expect(texts(tree)).toEqual(expect.arrayContaining(['📝 Note', 'exam tomorrow']));
+    const input = tree.root.findAll((n) => n.props?.onChangeText && n.props.multiline)[0];
+    await act(async () => input.props.onChangeText('good luck!'));
+    const send = tree.root.find((n) => n.props?.accessibilityLabel === 'Send message' && n.props.onPress);
+    await act(async () => send.props.onPress());
+    await settle(2);
+    expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
+      peerId: PEER,
+      text: 'good luck!',
+      replyTo: { id: 'note_n1', sender: '📝 Note', text: 'exam tomorrow' },
+    }));
+    mockGetMessages.mockClear();
+    const quote = tree.root.findAll((n) => /quot|repl/i.test(n.props?.accessibilityLabel || '') && n.props.onPress).pop();
+    await act(async () => quote.props.onPress());
+    await settle(2);
+    expect(mockGetMessages).not.toHaveBeenCalled(); // no hunting through older messages
+  } finally {
+    enqueue.mockRestore();
+  }
+});
+
+test('press and hold the heart → "A warm hug" sends a hug (its own message type) with its animation', async () => {
   const { outbox } = require('../../services/outbox');
   const { loveSignals } = require('../../services/loveSignals');
   loveSignals._reset();
@@ -547,12 +574,12 @@ test('press and hold the heart → "Send a hug" sends a hug (its own message typ
     const heart = tree.root.find((n) => n.props?.accessibilityLabel === 'Send thinking of you to Priya' && n.props.onLongPress);
     await act(async () => heart.props.onLongPress());
     await settle(2);
-    expect(texts(tree)).toEqual(expect.arrayContaining(['Send some love 💕', 'Send a hug', 'Send a kiss', 'Good morning', 'Good night']));
-    const hug = tree.root.find((n) => n.props?.accessibilityLabel === 'Send a hug' && n.props.onPress);
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Send some love 💕', 'A warm hug', 'A little kiss', 'Good morning', 'Good night', 'I’m upset', 'I’m sorry']));
+    const hug = tree.root.find((n) => n.props?.accessibilityLabel === 'A warm hug' && n.props.onPress);
     await act(async () => hug.props.onPress());
     await settle(2);
     expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({
-      text: '🤗 A big hug for you',
+      text: '🤗 Wish I could hold you right now',
       metadata: { type: 'love_signal', signal: 'hug' },
       replyTo: null,
     }));
@@ -565,11 +592,11 @@ test('press and hold the heart → "Send a hug" sends a hug (its own message typ
 
 test('a received good night shows its card with "Good night 🌙" to send one back', async () => {
   const saved = ALL[74];
-  ALL[74] = serverMsg(74, { sender_id: PEER, receiver_id: ME, content: '🌙 Good night, sweet dreams', metadata: { type: 'love_signal', signal: 'night' } });
+  ALL[74] = serverMsg(74, { sender_id: PEER, receiver_id: ME, content: '🌙 Sleep well, my love', metadata: { type: 'love_signal', signal: 'night' } });
   try {
     await localStorageService.saveMessagesLocal(PEER, []);
     const tree = await renderScreen();
-    expect(texts(tree)).toEqual(expect.arrayContaining(['Good night, sweet dreams', 'Good night 🌙']));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Sleep well, my love', 'Good night 🌙']));
   } finally {
     ALL[74] = saved;
   }

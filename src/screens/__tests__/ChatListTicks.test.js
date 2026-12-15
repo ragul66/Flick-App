@@ -1,5 +1,6 @@
 // Chat list: the ticks in front of my last message (like WhatsApp), drawn as love letters by
-// default, and kept up to date by the receipts that arrive over the socket.
+// default, and kept up to date by the receipts that arrive over the socket. And notes, which show
+// inside their person's chat.
 import React from 'react';
 import { Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
@@ -14,11 +15,13 @@ jest.mock('../../services/api', () => ({
   getAuthSession: () => ({ token: 't', user: { id: '+919800000001', username: 'Me' } }),
   logoutApi: jest.fn(),
   archiveChatApi: jest.fn(async () => true),
+  apiRequest: jest.fn(async () => ({ ok: true, status: 200, json: async () => mockNotes })),
   getResolvedAvatarUrl: (u) => u,
   BASE_URL: 'https://example.test',
   WS_BASE_URL: 'wss://example.test',
 }));
 
+let mockNotes = { mine: null, notes: [] };
 const mockSocketListeners = [];
 jest.mock('../../services/chatSocket', () => ({
   chatSocket: {
@@ -39,10 +42,11 @@ jest.mock('../../services/syncEngine', () => {
   };
 });
 
+let mockCouple = { status: 'none' };
 jest.mock('../../services/couple', () => ({
-  useCouple: () => ({ couple: { status: 'none' }, loading: false, refresh: jest.fn() }),
+  useCouple: () => ({ couple: mockCouple, loading: false, refresh: jest.fn() }),
   partnerChat: () => null,
-  partnerName: () => 'Your person',
+  partnerName: (c) => c.nickname || 'Your person',
 }));
 jest.mock('../../services/permissions', () => ({ requestAppPermissions: jest.fn(async () => {}) }));
 jest.mock('../../services/contactSync', () => ({ refreshContactsIfStale: jest.fn(async () => {}) }));
@@ -160,4 +164,33 @@ test('with love-letter ticks off it shows ✓ / ✓✓ like WhatsApp', async () 
   expect(ticks()).toEqual(['✓']);
   await send({ type: 'ack_read', data: { reader_id: PRIYA, sender_id: ME, message_ids: ['m1'] } });
   expect(ticks()).toEqual(['✓✓']);
+});
+
+test('a note shows inside its person’s chat: my person’s on the pinned card, a friend’s in their row', async () => {
+  const note = (id, text) => ({
+    id: `n-${text}`,
+    user_id: id,
+    text,
+    audience: 'everyone',
+    user: { id, phone_number: id, name: text },
+    expires_at: new Date(Date.now() + 3600000).toISOString(),
+  });
+  mockNotes = { mine: null, notes: [note(PRIYA, 'exam tomorrow'), note(ARUN, 'miss you')] };
+  mockCouple = { status: 'paired', nickname: 'Kutty', partner: { id: ARUN, phone_number: ARUN, name: 'Arun' } };
+  navigation.navigate.mockClear();
+  try {
+    const tree = await renderList();
+    const find = (label) => tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function');
+    expect(find('Share a note').length).toBeGreaterThan(0); // mine: my photo in the header
+    expect(find('Kutty’s note: miss you. Reply').length).toBeGreaterThan(0);
+
+    await act(async () => find('Priya’s note: exam tomorrow. Reply')[0].props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('ChatDetail', {
+      chat: expect.objectContaining({ id: PRIYA }),
+      replyNote: { id: 'n-exam tomorrow', text: 'exam tomorrow' },
+    });
+  } finally {
+    mockNotes = { mine: null, notes: [] };
+    mockCouple = { status: 'none' };
+  }
 });

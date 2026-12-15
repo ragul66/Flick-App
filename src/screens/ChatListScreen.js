@@ -37,7 +37,9 @@ import KeyboardAvoider from '../components/KeyboardAvoider';
 import GlassBackdrop from '../components/GlassBackdrop';
 import useConnection from '../components/useConnection';
 import { partnerChat, partnerName, useCouple } from '../services/couple';
+import { notes, useNotes } from '../services/notes';
 import LetterTick, { LETTER_LABELS } from '../components/LetterTick';
+import { MyNoteButton, NoteBubble } from '../components/Notes';
 import { lastMessageTicks, renderStatusTicks, tickFromServer } from './chat/chatHelpers';
 
 /* ----------------------------- Config ----------------------------- */
@@ -214,7 +216,7 @@ function PreviewTicks({ status }) {
   );
 }
 
-function PartnerPin({ couple, chat, onOpen }) {
+function PartnerPin({ couple, chat, note, onOpen, onReplyNote }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const { prefs } = usePreferences();
@@ -244,7 +246,7 @@ function PartnerPin({ couple, chat, onOpen }) {
   return (
     <PressScale
       scaleTo={0.985}
-      style={styles.pin}
+      style={[styles.pin, !!note && styles.chatRowWithNote]}
       onPress={() => onOpen({ ...row, online: chat?.online })}
       accessibilityRole="button"
       accessibilityLabel={`Open chat with ${partnerName(couple)}${unread ? `, ${chat.unread} unread` : ''}`}
@@ -276,6 +278,7 @@ function PartnerPin({ couple, chat, onOpen }) {
             </View>
           )}
         </View>
+        {!!note && <NoteBubble note={note} name={partnerName(couple)} love onPress={() => onReplyNote(note)} />}
       </View>
     </PressScale>
   );
@@ -334,7 +337,7 @@ function ArchivedRow({ count, unread, onOpen }) {
   );
 }
 
-const ChatRow = React.memo(function ChatRow({ item, onOpen, onPeek, onSelect, selecting, selected, typers, introDelay }) {
+const ChatRow = React.memo(function ChatRow({ item, note, onReplyNote, onOpen, onPeek, onSelect, selecting, selected, typers, introDelay }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const isGroup = isGroupChat(item);
@@ -347,7 +350,7 @@ const ChatRow = React.memo(function ChatRow({ item, onOpen, onPeek, onSelect, se
     <FadeIn enabled={introDelay != null} delay={introDelay || 0} offset={14}>
     <PressScale
       scaleTo={0.985}
-      style={({ pressed }) => [styles.chatRow, pressed && styles.chatRowPressed, selected && styles.chatRowSelected]}
+      style={({ pressed }) => [styles.chatRow, !!note && styles.chatRowWithNote, pressed && styles.chatRowPressed, selected && styles.chatRowSelected]}
       // Long press selects the chat (then Archive appears at the top); while selecting, taps add / remove
       onPress={() => (selecting ? onSelect(item) : onOpen(item))}
       onLongPress={() => onSelect(item)}
@@ -392,6 +395,14 @@ const ChatRow = React.memo(function ChatRow({ item, onOpen, onPeek, onSelect, se
             </View>
           )}
         </View>
+        {!!note && (
+          <NoteBubble
+            note={note}
+            name={item.name || item.username || item.phone_number}
+            onPress={() => (selecting ? onSelect(item) : onReplyNote(note))}
+            onLongPress={() => onSelect(item)}
+          />
+        )}
       </View>
     </PressScale>
     </FadeIn>
@@ -534,6 +545,7 @@ export default function ChatListScreen({ navigation }) {
     useCallback(() => {
       loadCachedConversations();
       triggerSync(false);
+      notes.refresh();
 
       const timer = setInterval(() => {
         if (!chatSocket.isConnected()) {
@@ -763,6 +775,7 @@ export default function ChatListScreen({ navigation }) {
   const onRefresh = () => {
     setRefreshing(true);
     triggerSync(false);
+    notes.refresh();
   };
 
   const retrySync = useCallback(() => {
@@ -777,6 +790,18 @@ export default function ChatListScreen({ navigation }) {
     (item) => {
       if (item.unread > 0) markRead(item);
       navigation.navigate('ChatDetail', { chat: item });
+    },
+    [navigation, markRead]
+  );
+
+  // Replying to a note: their chat, with the note quoted above the message bar
+  const chatsRef = useRef(chats); // so a new message doesn't change replyToNote and redraw every row
+  chatsRef.current = chats;
+  const replyToNote = useCallback(
+    (note) => {
+      const chat = chatsRef.current.find((c) => !isGroupChat(c) && isSameUser(c.id, note.user_id)) || { ...note.user, username: note.user.name };
+      if (chat.unread > 0) markRead(chat);
+      navigation.navigate('ChatDetail', { chat, replyNote: { id: note.id, text: note.text } });
     },
     [navigation, markRead]
   );
@@ -840,6 +865,17 @@ export default function ChatListScreen({ navigation }) {
     [partnerId, partnerPhone]
   );
   const partnerRow = useMemo(() => (partnerId ? chats.find(isPartnerChat) || null : null), [chats, partnerId, isPartnerChat]);
+
+  // Notes show inside their person's chat; mine is the photo in the header
+  const { mine: myNote, notes: othersNotes } = useNotes();
+  const noteByUser = useMemo(() => {
+    const map = new Map();
+    othersNotes.forEach((n) => {
+      if (n.user.phone_number) map.set(n.user.phone_number, n);
+      map.set(String(n.user_id), n);
+    });
+    return map;
+  }, [othersNotes]);
 
   // Newest conversation first; chats with no messages go last
   const rows = useMemo(() => {
@@ -907,6 +943,8 @@ export default function ChatListScreen({ navigation }) {
         // The first screenful glides in once, the first time the list appears
         introDelay={introRef.current && index < 10 ? 60 + index * 35 : undefined}
         item={item}
+        note={isGroupChat(item) ? undefined : noteByUser.get(String(item.id)) || noteByUser.get(item.phone_number)}
+        onReplyNote={replyToNote}
         onOpen={openChat}
         onPeek={setPeekChat}
         onSelect={toggleSelect}
@@ -915,7 +953,7 @@ export default function ChatListScreen({ navigation }) {
         typers={groupTyping[item.id]}
       />
     ),
-    [openChat, groupTyping, toggleSelect, selectedIds]
+    [openChat, replyToNote, noteByUser, groupTyping, toggleSelect, selectedIds]
   );
 
   // Rows only glide in the first time the list appears, never on later updates
@@ -1011,9 +1049,12 @@ export default function ChatListScreen({ navigation }) {
               </FadeIn>
             )}
           </View>
-          <PressScale style={styles.iconBtn} scaleTo={0.9} onPress={() => setMenuVisible(true)} accessibilityLabel="More options">
-            <CustomIcon name="more-vertical" size={SIZE.icon} color={theme.heroText} />
-          </PressScale>
+          <View style={styles.headerActions}>
+            <MyNoteButton couple={couple} mine={myNote} />
+            <PressScale style={styles.iconBtn} scaleTo={0.9} onPress={() => setMenuVisible(true)} accessibilityLabel="More options">
+              <CustomIcon name="more-vertical" size={SIZE.icon} color={theme.heroText} />
+            </PressScale>
+          </View>
         </View>
       )}
 
@@ -1077,7 +1118,7 @@ export default function ChatListScreen({ navigation }) {
           <FlashList
             data={rows}
             renderItem={renderChatItem}
-            extraData={[groupTyping, selectedIds]}
+            extraData={[groupTyping, selectedIds, noteByUser]}
             estimatedItemSize={ROW_HEIGHT}
             keyExtractor={(item, index) => String(item.id || item.phone_number || index)}
             contentContainerStyle={{ paddingBottom: tabBarClearance(insets) + FAB_GAP + SIZE.fab + SPACE.lg }}
@@ -1086,7 +1127,15 @@ export default function ChatListScreen({ navigation }) {
                 <Text style={styles.archivedNote}>These chats stay archived when new messages arrive.</Text>
               ) : showHero ? (
                 <>
-                  {!!partnerId && <PartnerPin couple={couple} chat={partnerRow} onOpen={openChat} />}
+                  {!!partnerId && (
+                    <PartnerPin
+                      couple={couple}
+                      chat={partnerRow}
+                      note={noteByUser.get(partnerId)}
+                      onOpen={openChat}
+                      onReplyNote={replyToNote}
+                    />
+                  )}
                   {counts.archived > 0 && (
                     <ArchivedRow
                       count={counts.archived}
@@ -1265,6 +1314,7 @@ const makeStyles = (t) => {
       marginLeft: -SPACE.md,
       marginRight: SPACE.xs,
     },
+    headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
     iconBtn: {
       width: SIZE.hit,
       height: SIZE.hit,
@@ -1394,6 +1444,7 @@ const makeStyles = (t) => {
 
     /* Rows */
     chatRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: SPACE.md, paddingHorizontal: SPACE.lg },
+    chatRowWithNote: { alignItems: 'flex-start' }, // the photo stays next to the name
     chatRowPressed: { backgroundColor: t.surfaceAlt },
     chatRowSelected: { backgroundColor: t.brandSoft },
     avatarWrap: { width: SIZE.avatarLg, height: SIZE.avatarLg, marginRight: SPACE.md },

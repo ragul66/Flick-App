@@ -88,12 +88,12 @@ test('each love signal round-trips through its message metadata ("Thinking of yo
   expect(LOVE_SIGNALS.hug.motion).toBe('hug');
 });
 
-test('"I\'m angry" shakes, and its back button answers with a sorry (which answers with a hug)', () => {
+test('"I\'m upset" shakes, and its back button answers with a sorry (which answers with a hug)', () => {
   const { loveSignalText } = require('../../screens/chat/chatHelpers');
   expect(LOVE_SIGNAL_ORDER).toEqual(expect.arrayContaining(['angry', 'sorry']));
   expect(loveSignalMetadata('angry')).toEqual({ type: 'love_signal', signal: 'angry' });
-  expect(loveSignalText('angry')).toBe('😠 I’m angry…');
-  expect(loveSignalText('angry', 'Kutty')).toBe("😠 I'm angry with you, Kutty…");
+  expect(loveSignalText('angry')).toBe('😤 I’m a little upset with you');
+  expect(loveSignalText('angry', 'Kutty')).toBe('😤 I’m a little upset with you, Kutty');
   expect(LOVE_SIGNALS.angry.shake).toBe(true);
   expect(LOVE_SIGNALS.angry.backId).toBe('sorry');
   expect(LOVE_SIGNALS[LOVE_SIGNALS.sorry.backId].id).toBe('hug');

@@ -159,17 +159,19 @@ export const vibeBubbleMe = (vibe, t) => (vibe?.bubbleMe ? (t.dark ? vibe.bubble
  */
 export const THINKING_OF_YOU = 'thinking_of_you';
 export const LOVE_SIGNAL = 'love_signal';
+// Soft, romantic words ("Wish I could hold you right now"), never "sending you…" sentences.
+// Without a nickname the lines say "my love". Bursts use one red heart.
 export const LOVE_SIGNALS = {
   thinking: {
     id: 'thinking',
     lead: '💭',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `Thinking of you, ${n}`,
+    named: (n) => `You’re always on my mind, ${n}`,
     emoji: '💭❤️',
-    title: 'Thinking of you',
-    text: '💭 Thinking of you',
+    title: 'You’re always on my mind',
+    text: '💭 You’re always on my mind',
     menu: 'Thinking of you',
-    back: 'Send one back 💕',
+    back: 'Thinking of you too ❤️',
     from: (name) => `${name} is thinking of you`,
     particles: ['❤️', '❤️', '❤️', '❤️', '❤️', '❤️', '❤️'],
     motion: 'up',
@@ -178,52 +180,52 @@ export const LOVE_SIGNALS = {
     id: 'hug',
     lead: '🤗',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `A big hug for you, ${n}`,
+    named: (n) => `Wish I could hold you right now, ${n}`,
     emoji: '🤗',
-    title: 'A big hug for you',
-    text: '🤗 A big hug for you',
-    menu: 'Send a hug',
-    back: 'Hug back 🤗',
-    from: (name) => `${name} sent you a hug`,
-    particles: ['💛', '🧡', '💕', '🤗', '💖'],
+    title: 'Wish I could hold you right now',
+    text: '🤗 Wish I could hold you right now',
+    menu: 'A warm hug',
+    back: 'Hug you back 🤗',
+    from: (name) => `${name} is holding you close`,
+    particles: ['❤️', '🤗', '❤️', '❤️', '❤️'],
     motion: 'hug',
   },
   kiss: {
     id: 'kiss',
     lead: '😘',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `Sending you a kiss, ${n}`,
+    named: (n) => `A little kiss for you, ${n}`,
     emoji: '😘',
-    title: 'Sending you a kiss',
-    text: '😘 Sending you a kiss',
-    menu: 'Send a kiss',
-    back: 'Kiss back 😘',
-    from: (name) => `${name} sent you a kiss`,
-    particles: ['💋', '😘', '💋', '❤️', '💕'],
+    title: 'A little kiss for you',
+    text: '😘 A little kiss for you',
+    menu: 'A little kiss',
+    back: 'Kiss you back 😘',
+    from: (name) => `A little kiss from ${name}`,
+    particles: ['💋', '😘', '❤️', '💋', '❤️'],
     motion: 'up',
   },
   morning: {
     id: 'morning',
     lead: '☀️',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `Good morning, ${n}`,
+    named: (n) => `Good morning ${n}, have a lovely day`,
     emoji: '☀️',
-    title: 'Good morning',
-    text: '☀️ Good morning',
+    title: 'Good morning, my love',
+    text: '☀️ Good morning, my love',
     menu: 'Good morning',
     back: 'Good morning ☀️',
     from: (name) => `Good morning from ${name}`,
-    particles: ['🌼', '🌸', '✨', '💛', '☀️', '🌷'],
+    particles: ['🌼', '🌸', '✨', '❤️', '☀️', '🌷'],
     motion: 'up',
   },
   night: {
     id: 'night',
     lead: '🌙',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `Good night ${n}, sweet dreams`,
+    named: (n) => `Sleep well ${n}, sweet dreams`,
     emoji: '🌙',
-    title: 'Good night, sweet dreams',
-    text: '🌙 Good night, sweet dreams',
+    title: 'Sleep well, my love',
+    text: '🌙 Sleep well, my love',
     menu: 'Good night',
     back: 'Good night 🌙',
     from: (name) => `Good night from ${name}`,
@@ -233,17 +235,17 @@ export const LOVE_SIGNALS = {
   // A playful sulk: the card shakes, and the "back" button sends a sorry instead of anger back
   angry: {
     id: 'angry',
-    lead: '😠',
+    lead: '😤',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `I'm angry with you, ${n}…`,
-    emoji: '😠',
-    title: 'I’m angry…',
-    text: '😠 I’m angry…',
-    menu: 'I’m angry',
+    named: (n) => `I’m a little upset with you, ${n}`,
+    emoji: '😤',
+    title: 'I’m a little upset with you',
+    text: '😤 I’m a little upset with you',
+    menu: 'I’m upset',
     back: 'Say sorry 🥺',
     backId: 'sorry',
-    from: (name) => `${name} is angry with you`,
-    particles: ['😠', '💢', '😤', '💢', '😠', '🔥'],
+    from: (name) => `${name} is a little upset with you`,
+    particles: ['😤', '💢', '😠', '💢', '😤', '🔥'],
     motion: 'up',
     shake: true,
   },
@@ -251,15 +253,15 @@ export const LOVE_SIGNALS = {
     id: 'sorry',
     lead: '🥺',
     // With the name I call them (nickname, else their first name)
-    named: (n) => `Sorry ${n}, forgive me?`,
+    named: (n) => `I’m sorry ${n}, forgive me?`,
     emoji: '🥺',
-    title: 'Sorry, forgive me?',
-    text: '🥺 Sorry, forgive me?',
-    menu: 'Say sorry',
-    back: 'Forgiven, hug 🤗',
+    title: 'I’m sorry, my love',
+    text: '🥺 I’m sorry, my love',
+    menu: 'I’m sorry',
+    back: 'All forgiven 🤗',
     backId: 'hug',
-    from: (name) => `${name} says sorry`,
-    particles: ['🥺', '💗', '🌸', '🙏', '💕'],
+    from: (name) => `${name} is sorry`,
+    particles: ['🥺', '❤️', '🌸', '❤️', '🙏'],
     motion: 'up',
   },
 };
@@ -298,11 +300,11 @@ export const loveSignalTitle = (signal, metadata) => {
 export const isThinkingOfYou = (m) => m?.metadata?.type === THINKING_OF_YOU;
 export const isLoveMessage = (m) => !!loveSignalOf(m?.metadata);
 
-// Reactions that make hearts float for the person whose message got them (💋 for kisses)
+// Reactions that make hearts float for the person whose message got them. Always the same red
+// heart, whichever love emoji it was: one kind of heart looks cleaner than a mix.
 export const LOVE_REACTIONS = ['❤️', '😘', '🥰', '😍', '💕', '💖', '💗', '💞', '🩷', '❤️‍🔥', '💋', '😻'];
 export const isLoveReaction = (emoji) => LOVE_REACTIONS.includes(emoji);
-export const reactionParticles = (emoji) =>
-  emoji === '😘' || emoji === '💋' ? ['💋', '😘', '💋', '❤️'] : ['❤️', '❤️', '❤️', '❤️', '❤️'];
+export const reactionParticles = () => ['❤️'];
 
 // A photo sent as a polaroid: white instant-photo frame, handwritten caption, heart sticker
 export const PHOTO_STYLE_POLAROID = 'polaroid';
@@ -338,7 +340,23 @@ export const UNSENT = new Set(['sending', 'queued', 'failed']);
 // Reactions: quick row in the long-press sheet (same set as Flick Web), plus more on "+"
 export const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
-export const MORE_REACTIONS = ['🔥', '🎉', '👏', '😍', '🥰', '😎', '🤔', '😅', '🤣', '😡', '😭', '😱', '🙌', '💯', '✅', '👌', '💪', '🤝', '🙂', '😴', '🤩', '🥳', '❌', '👀'];
+// Only one heart (❤️, in the quick row). No emoji newer than 2019, so older Androids show them all.
+export const MORE_REACTIONS = [
+  // love and sweet
+  '😍', '🥰', '😘', '😚', '🤗', '😊', '☺️', '😇', '🥺', '😻', '💋', '🌹',
+  // happy and silly
+  '🤣', '😆', '😁', '😄', '😅', '😉', '😜', '🤪', '😋', '😎', '🤩', '🥳', '🙂', '🙃', '😌', '😏',
+  // hmm
+  '🤔', '🧐', '🤨', '😐', '😑', '🙄', '😬', '🤭', '🤫', '😶', '😳',
+  // sad and cross
+  '😔', '😞', '😩', '😭', '😤', '😠', '😡', '🤯', '😱', '😨',
+  // tired, sick, cheeky
+  '😴', '🥱', '🤤', '🤢', '🤮', '🤒', '💀', '👻', '🙈', '🙉', '🙊',
+  // hands
+  '👏', '🙌', '👌', '✌️', '🤞', '🤝', '💪', '👊', '👋', '🤙', '👀', '👎',
+  // things
+  '🔥', '💯', '✨', '🎉', '🥂', '🎂', '🌸', '⭐', '⚡', '✅', '❌', '💤',
+];
 
 export const clock = (d = new Date()) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
 
@@ -551,6 +569,13 @@ export const renderStatusTicks = (status) => {
   if (s === 'sending' || s === 'queued') return '🕒';
   return '✓';
 };
+
+/**
+ * The quote of a reply to someone's note (services/notes.js). Both of us see the same label, and
+ * since a note isn't a message there is nothing to jump to when the quote is tapped.
+ */
+export const noteQuote = (note) => ({ id: `note_${note.id}`, sender: '📝 Note', text: note.text });
+export const isNoteQuote = (ref) => String(ref?.id || '').startsWith('note_');
 
 /**
  * Where the message a reply quotes is in `list`, or -1. `ref` is the reply's quote ({ id, text })

@@ -62,6 +62,7 @@ import {
 } from '../services/loveContent';
 import { isSameUser } from './chat/chatHelpers';
 import { loveSignals } from '../services/loveSignals';
+import { useNotes } from '../services/notes';
 import { chatSocket } from '../services/chatSocket';
 import { localStorageService } from '../services/localStorage';
 import { getAuthSession } from '../services/api';
@@ -381,6 +382,7 @@ function PairedHome({ couple, navigation }) {
   const next = nextAnniversary(couple.anniversary, now);
   const theirTime = partnerTime(couple.partner_tz, now);
   const theirMood = moodText(couple.partner_mood);
+  const theirNote = useNotes().notes.find((n) => n.user_id === partner.id) || null;
   const myMood = moodText(couple.my_mood);
 
   return (
@@ -432,6 +434,19 @@ function PairedHome({ couple, navigation }) {
               </View>
             )}
           </View>
+          {theirNote && (
+            <PressScale
+              style={styles.noteCard}
+              onPress={() =>
+                navigation.navigate('ChatDetail', { chat: partnerChat(couple), replyNote: { id: theirNote.id, text: theirNote.text } })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`${first}’s note: ${theirNote.text}. Reply`}
+            >
+              <Text style={styles.noteFrom}>{first}’s note</Text>
+              <Text style={styles.noteText}>{theirNote.text}</Text>
+            </PressScale>
+          )}
           <PressScale style={styles.moodChip} onPress={() => setMoodOpen(true)} accessibilityRole="button">
             <Text style={styles.moodChipText}>{myMood ? `Your mood: ${myMood}` : 'How are you feeling? Share your mood'}</Text>
           </PressScale>
@@ -807,6 +822,9 @@ export const makeStyles = (t) =>
     timeBox: { alignItems: 'flex-end', marginLeft: 10 },
     timeLabel: { fontFamily: FONTS.regular, fontSize: 12, color: t.muted },
     timeValue: { fontFamily: FONTS.bold, fontSize: 14.5, color: t.text },
+    noteCard: { marginTop: SPACE.md, padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: t.loveBg },
+    noteFrom: { ...TYPE.caption, color: t.loveInk },
+    noteText: { ...t.type.body, color: t.text },
     moodChip: {
       marginTop: 12,
       minHeight: 40,

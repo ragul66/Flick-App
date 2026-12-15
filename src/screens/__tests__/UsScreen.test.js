@@ -143,6 +143,10 @@ it('paired: shows our days and sends today’s answer', async () => {
       my_mood: null,
     },
     'PATCH /api/couple': { status: 'paired', code: 'FLK-8Q2M', anniversary: iso(start), partner: { id: PEER, name: 'Arjun' } },
+    'GET /api/notes': {
+      mine: null,
+      notes: [{ id: 'n1', user_id: PEER, text: 'miss you', audience: 'partner', user: { id: PEER, name: 'Arjun' }, expires_at: new Date(Date.now() + 3600000).toISOString() }],
+    },
   };
   const tree = await render();
   const all = texts(tree);
@@ -150,6 +154,14 @@ it('paired: shows our days and sends today’s answer', async () => {
   expect(all).toContain('Meera & Arjun');
   expect(all).toContain('Mood: 🥺 Missing you');
   expect(all).not.toContain('Send some love');
+
+  // Their note is on our card; tapping it replies to it in the chat
+  expect(all).toContain('miss you');
+  await press(tree, 'Arjun’s note: miss you. Reply');
+  expect(navigation.navigate).toHaveBeenCalledWith(
+    'ChatDetail',
+    expect.objectContaining({ chat: expect.objectContaining({ id: PEER }), replyNote: { id: 'n1', text: 'miss you' } })
+  );
 
   const answer = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Your answer' && n.props.onChangeText)[0];
   await act(async () => answer.props.onChangeText('Your morning texts'));

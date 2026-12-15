@@ -107,10 +107,10 @@ describe('the couple store', () => {
 
 describe('sending to my person', () => {
   it('saves the message in our chat and queues it', async () => {
-    await sendToPartner(PAIRED, '🤗 A big hug for you', { type: 'love_signal', signal: 'hug' });
+    await sendToPartner(PAIRED, '🤗 Wish I could hold you right now', { type: 'love_signal', signal: 'hug' });
     expect(mockAppend).toHaveBeenCalledWith(
       '+919800000002',
-      expect.objectContaining({ sender: 'me', text: '🤗 A big hug for you', status: 'queued' })
+      expect.objectContaining({ sender: 'me', text: '🤗 Wish I could hold you right now', status: 'queued' })
     );
     const queued = mockEnqueue.mock.calls[0][0];
     expect(queued).toMatchObject({ peerId: '+919800000002', metadata: { type: 'love_signal', signal: 'hug' } });
@@ -138,13 +138,13 @@ describe('love signals use the name I call them', () => {
     expect(loveNameFor({ status: 'none' })).toBeNull();
   });
   it('good morning with their name, plain without one', () => {
-    expect(loveSignalText('morning', 'Kutty')).toBe('☀️ Good morning, Kutty');
-    expect(loveSignalText('night', 'Kutty')).toBe('🌙 Good night Kutty, sweet dreams');
-    expect(loveSignalText('morning', null)).toBe('☀️ Good morning');
+    expect(loveSignalText('morning', 'Kutty')).toBe('☀️ Good morning Kutty, have a lovely day');
+    expect(loveSignalText('night', 'Kutty')).toBe('🌙 Sleep well Kutty, sweet dreams');
+    expect(loveSignalText('morning', null)).toBe('☀️ Good morning, my love');
     expect(loveSignalMetadata('morning', 'Kutty')).toEqual({ type: 'love_signal', signal: 'morning', to_name: 'Kutty' });
     expect(loveSignalMetadata('thinking')).toEqual({ type: 'thinking_of_you' });
-    expect(loveSignalTitle(LOVE_SIGNALS.morning, { to_name: 'Kutty' })).toBe('Good morning, Kutty');
-    expect(loveSignalTitle(LOVE_SIGNALS.morning, {})).toBe('Good morning');
+    expect(loveSignalTitle(LOVE_SIGNALS.morning, { to_name: 'Kutty' })).toBe('Good morning Kutty, have a lovely day');
+    expect(loveSignalTitle(LOVE_SIGNALS.morning, {})).toBe('Good morning, my love');
   });
 });
 

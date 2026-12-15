@@ -86,8 +86,10 @@ import {
   LOVE_SIGNAL_ORDER,
   PHOTO_STYLE_POLAROID,
   isLoveReaction,
+  isNoteQuote,
   loveSignalMetadata,
   loveSignalText,
+  noteQuote,
   reactionParticles,
   chatThemeText,
   vibeById,
@@ -1149,6 +1151,12 @@ export default function ChatDetailScreen({ route, navigation }) {
     if (t) setInputText(String(t));
   }, [route.params?.initialText]);
 
+  // Opened from someone's note (Chats, Us): the reply quotes it
+  useEffect(() => {
+    const note = route.params?.replyNote;
+    if (note?.text) setReplyingTo(noteQuote(note));
+  }, [route.params?.replyNote]);
+
   /* ---- block / report ---- */
   const blockPerson = { id: otherUserId, phone_number: otherUserPhone, name: contactName, avatar_url: chat?.avatar_url, avatar_color: chat?.avatarColor || chat?.avatar_color };
   const changeBlock = async (nextBlocked) => {
@@ -1497,6 +1505,7 @@ export default function ChatDetailScreen({ route, navigation }) {
   // Scrolls to a message (a search match's id, or the quote of a reply) and flashes it. A quoted
   // message older than what's loaded is fetched page by page, like scrolling up to it.
   const jumpToMessage = async (ref) => {
+    if (isNoteQuote(ref)) return;
     let idx = findQuotedMessage(messagesRef.current, ref);
     if (idx < 0 && hasMore) {
       showToast('Finding the message…');
@@ -2022,13 +2031,22 @@ export default function ChatDetailScreen({ route, navigation }) {
               </TouchableOpacity>
             </View>
             {moreReactionsOpen && (
-              <View style={styles.reactionGrid}>
-                {MORE_REACTIONS.map((e) => (
-                  <TouchableOpacity key={e} style={styles.reactionBarBtn} onPress={() => handleReact(selectedMsgForAction, e)} accessibilityLabel={`React ${e}`}>
-                    <Text style={styles.reactionBarEmoji}>{e}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              // Right here in the sheet, scrolling: about four rows show, the half row hints at more
+              <ScrollView style={styles.reactionGridScroll} contentContainerStyle={styles.reactionGrid} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                {MORE_REACTIONS.map((e) => {
+                  const on = selectedMsgForAction?.reactions?.some((r) => r.emoji === e && isSameUser(r.user_id, currentUserId));
+                  return (
+                    <TouchableOpacity
+                      key={e}
+                      style={[styles.reactionBarBtn, on && styles.reactionBarBtnOn]}
+                      onPress={() => handleReact(selectedMsgForAction, e)}
+                      accessibilityLabel={`React ${e}`}
+                    >
+                      <Text style={styles.reactionBarEmoji}>{e}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             )}
           </>
         )}
