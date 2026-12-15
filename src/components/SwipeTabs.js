@@ -1,5 +1,5 @@
 /**
- * Swipe between the bottom tabs (Chats ⇄ Updates ⇄ Calls ⇄ Meetings ⇄ Settings).
+ * Swipe between the bottom tabs (Chats ⇄ Updates ⇄ Us ⇄ Calls ⇄ You).
  *
  *   swipe left  → next tab        swipe right → previous tab
  *

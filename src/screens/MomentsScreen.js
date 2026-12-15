@@ -3,7 +3,7 @@
  *   On this day   a photo from our chat sent on this date in an earlier year (else our latest one)
  *   Our story     milestones we add together (kept on the server, so both phones show the same)
  *   Photos        everything we've shared in our chat, newest first
- * Status updates (the old Updates tab) open from the header.
+ * Opens from Us. Status updates open from the header.
  */
 
 import React, { useCallback, useMemo, useState } from 'react';
@@ -18,6 +18,7 @@ import { tabBarClearance } from '../components/tabBarLayout';
 import { FadeIn, PressScale } from '../components/motion';
 import { DateField, LoveSheet } from '../components/LoveBits';
 import CustomIcon from '../components/CustomIcon';
+import HeaderBack from '../components/HeaderBack';
 import { couple as coupleStore, formatDay, partnerChat, partnerFirstName, useCouple } from '../services/couple';
 import { localStorageService } from '../services/localStorage';
 import { fillChatHistorySometimes } from '../services/historyFill';
@@ -111,9 +112,12 @@ export default function MomentsScreen({ navigation }) {
       <StatusBar backgroundColor={theme.canvas} barStyle={theme.statusBar} />
       <ScrollView contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + 24 }]} showsVerticalScrollIndicator={false}>
         <View style={us.topBar}>
-          <Text style={styles.title} accessibilityRole="header">
-            Moments
-          </Text>
+          <View style={styles.titleRow}>
+            <HeaderBack navigation={navigation} color={theme.text} />
+            <Text style={styles.title} accessibilityRole="header">
+              Moments
+            </Text>
+          </View>
           <View style={styles.actions}>
             <PressScale style={us.roundBtn} onPress={() => navigation.navigate('Updates')} accessibilityRole="button" accessibilityLabel="Status updates">
               <CustomIcon name="status" size={20} color={theme.text} />
@@ -136,7 +140,7 @@ export default function MomentsScreen({ navigation }) {
             <View style={styles.cameraTile}><Text style={styles.emptyEmoji}>📸</Text></View>
             <Text style={styles.emptyTitle}>Your story starts here</Text>
             <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person on the Us tab. Your photos and milestones will gather here.</Text>
-            <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('Us')} accessibilityRole="button">
+            <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('MainTabs', { screen: 'Us' })} accessibilityRole="button">
               <Text style={us.primaryBtnText}>Go to Us</Text>
             </PressScale>
           </View>
@@ -311,6 +315,7 @@ function MilestoneSheet({ milestone, couple, onClose }) {
 const makeStyles = (t) =>
   StyleSheet.create({
     title: { ...TYPE.largeTitle, color: t.text },
+    titleRow: { flexDirection: 'row', alignItems: 'center' },
     actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     addBtn: { height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: t.brand, justifyContent: 'center' },
     addBtnText: { fontFamily: FONTS.heavy, fontSize: 15, color: t.brandText },

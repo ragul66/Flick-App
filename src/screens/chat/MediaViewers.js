@@ -6,15 +6,18 @@
  *   <ViewOnceViewer media={{ kind: 'image' | 'video', uri, caption }} onClose={...} />
  *       a view-once photo or video: nothing to save or share, and closing it is what uses up the
  *       one view (the caller tells the server, which then deletes the file)
+ *   <ProfilePhotoViewer visible name url color initials onClose={...} />
+ *       someone's profile photo, or their initials when they have none
  *
  * Videos play in the app's own player (components/VideoPlayer). On a phone still running a build from
  * before the player was added, the viewer says so, and an ordinary video can be opened in another app.
  */
 
 import React, { useState } from 'react';
-import { Linking, Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, Modal, StatusBar, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import Avatar from '../../components/Avatar';
 import CustomIcon from '../../components/CustomIcon';
 import VideoPlayer, { videoPlayerAvailable } from '../../components/VideoPlayer';
 import ZoomableImage from '../../components/ZoomableImage';
@@ -59,7 +62,7 @@ function Stage({ kind, uri, allowOutside }) {
   );
 }
 
-function ViewerFrame({ visible, onClose, closeLabel, badge, caption, children }) {
+function ViewerFrame({ visible, onClose, closeLabel, title, badge, caption, children }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onClose}>
@@ -71,6 +74,13 @@ function ViewerFrame({ visible, onClose, closeLabel, badge, caption, children })
             <TouchableOpacity onPress={onClose} style={styles.btn} accessibilityRole="button" accessibilityLabel={closeLabel}>
               <CustomIcon name="x" size={22} color={FIXED.white} />
             </TouchableOpacity>
+            {!!title && (
+              <View style={styles.titlePill}>
+                <Text style={styles.title} numberOfLines={1}>
+                  {title}
+                </Text>
+              </View>
+            )}
             {badge}
           </SafeAreaView>
           {!!caption && (
@@ -88,6 +98,24 @@ export function VideoViewer({ uri, onClose }) {
   return (
     <ViewerFrame visible={!!uri} onClose={onClose} closeLabel="Close video">
       {!!uri && <Stage kind="video" uri={uri} allowOutside />}
+    </ViewerFrame>
+  );
+}
+
+/** A profile photo, full screen: pinch or double-tap to zoom. Closing it returns to where it was opened. */
+export function ProfilePhotoViewer({ visible, name, url, color, initials, onClose }) {
+  const { width } = useWindowDimensions();
+  const [failedUrl, setFailedUrl] = useState(null); // e.g. offline: their initials instead of a black screen
+  const photo = url && url !== failedUrl ? url : null;
+  return (
+    <ViewerFrame visible={visible} onClose={onClose} closeLabel="Close photo" title={name}>
+      {photo ? (
+        <ZoomableImage key={photo} uri={photo} onError={() => setFailedUrl(photo)} testID="profile-photo" />
+      ) : (
+        <ZoomableImage testID="profile-photo">
+          <Avatar name={name} initials={initials} color={color} size={Math.round(width * 0.72)} />
+        </ZoomableImage>
+      )}
     </ViewerFrame>
   );
 }
@@ -150,6 +178,18 @@ const makeStyles = () =>
       paddingTop: SPACE.sm,
     },
     btn: { width: SIZE.hit, height: SIZE.hit, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: FIXED.photoScrim },
+    // On its own dark pill: readable over any photo, also zoomed in
+    titlePill: {
+      flexShrink: 1,
+      marginLeft: SPACE.sm,
+      marginRight: 'auto',
+      paddingHorizontal: SPACE.lg,
+      height: SIZE.hit,
+      justifyContent: 'center',
+      borderRadius: RADIUS.pill,
+      backgroundColor: FIXED.photoScrim,
+    },
+    title: { ...TYPE.callout, color: FIXED.white },
     badge: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -264,20 +264,23 @@ export default function StatusScreen({ navigation, route }) {
 
   /* ---- seen statuses (persisted per signed-in user) ---- */
   const myUserId = user.id;
-  useEffect(() => {
-    let alive = true;
-    localStorageService.getSeenStatusIdsLocal(myUserId).then((ids) => {
-      if (!alive || !ids.length) return;
-      setSeenIds((prev) => {
-        const next = new Set([...prev, ...ids]);
-        seenIdsRef.current = next;
-        return next;
+  // Every time the screen opens: a story may have been watched from a contact's profile meanwhile
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      localStorageService.getSeenStatusIdsLocal(myUserId).then((ids) => {
+        if (!alive || !ids.length) return;
+        setSeenIds((prev) => {
+          const next = new Set([...prev, ...ids]);
+          seenIdsRef.current = next;
+          return next;
+        });
       });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [myUserId]);
+      return () => {
+        alive = false;
+      };
+    }, [myUserId])
+  );
 
   const markSeen = useCallback(
     (statusId) => {

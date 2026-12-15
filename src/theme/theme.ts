@@ -41,6 +41,7 @@ export const LIGHT = {
   brandText: '#FFFFFF',
   brandSoft: '#FFF0F4',
   brandPale: '#FFF6F8',
+  brandPill: '#FFDFE7', // behind the open tab's icon and the chosen filter
   brandStrong: '#B91C46',
   accentRose: '#CE365F',
   accentRoseSoft: '#AD3457', // "writing you a letter…" in the chat header
@@ -143,6 +144,7 @@ export const DARK: typeof LIGHT = {
   brandText: '#200C19',
   brandSoft: '#382337',
   brandPale: '#2B2030',
+  brandPill: '#4A2A42',
   brandStrong: '#FF92B2',
   accentRose: '#F5789F',
   accentRoseSoft: '#FFA1BC',

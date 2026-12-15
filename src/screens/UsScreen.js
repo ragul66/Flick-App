@@ -33,6 +33,7 @@ import { usePreferences, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
 import { RADIUS, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
 import { tabBarClearance } from '../components/tabBarLayout';
+import CustomIcon from '../components/CustomIcon';
 import { PressScale, FadeIn } from '../components/motion';
 import { CoupleAvatars, DateField, HEART_PATH, HeartbeatDot, LoveSheet } from '../components/LoveBits';
 import {
@@ -453,6 +454,23 @@ function PairedHome({ couple, navigation }) {
         </View>
       </FadeIn>
 
+      {/* ---- our story ---- */}
+      <PressScale
+        style={[styles.card, styles.storyRow]}
+        onPress={() => navigation.navigate('Moments')}
+        accessibilityRole="button"
+        accessibilityLabel="Our story"
+      >
+        <View style={styles.storyIcon}>
+          <CustomIcon name="image" size={SIZE.icon} color={theme.brandStrong} />
+        </View>
+        <View style={styles.storyText}>
+          <Text style={styles.countTitle}>Our story</Text>
+          <Text style={styles.statusSub}>Your moments and shared photos</Text>
+        </View>
+        <CustomIcon name="chevron-right" size={SIZE.icon} color={theme.muted} />
+      </PressScale>
+
       {/* ---- countdown ---- */}
       {next && (
         <View style={[styles.card, styles.blushCard]}>
@@ -834,6 +852,18 @@ export const makeStyles = (t) =>
       justifyContent: 'center',
     },
     moodChipText: { fontFamily: FONTS.bold, fontSize: 13.5, color: t.brandStrong },
+
+    /* our story */
+    storyRow: { flexDirection: 'row', alignItems: 'center' },
+    storyIcon: {
+      width: SIZE.hit,
+      height: SIZE.hit,
+      borderRadius: RADIUS.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: t.brandSoft,
+    },
+    storyText: { flex: 1, marginHorizontal: SPACE.md },
 
     /* countdown */
     countRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },

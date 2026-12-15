@@ -1,5 +1,5 @@
 // Chat screen: the contact's profile, opened by tapping their name in a 1:1 chat.
-// Photo, name, about line, number; Audio / Video / Search; their live stories; and a short
+// Photo (tap it to see it full screen and zoom), name, about line, number; Audio / Video / Search; their live stories; and a short
 // list (shared media, chat wallpaper); at the bottom, Block / Unblock and Report.
 
 import React, { useEffect, useMemo, useState } from 'react';
@@ -10,6 +10,7 @@ import CustomIcon from '../../components/CustomIcon';
 import { getStatusFeedApi } from '../../services/api';
 import { avatarTint, useTheme, useThemedStyles } from '../../theme/ThemeProvider';
 import { isSameUser, resolveImageUrl } from './chatHelpers';
+import { ProfilePhotoViewer } from './MediaViewers';
 import { FONTS } from '../../theme/fonts';
 
 const AVATAR = 112;
@@ -96,6 +97,7 @@ export default function ContactProfileSheet({
   const insets = useSafeAreaInsets();
   const [storyGroup, setStoryGroup] = useState(null);
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   const contactId = chat?.id || chat?.phone_number || '';
   const phone = chat?.phone_number || '';
@@ -118,7 +120,9 @@ export default function ContactProfileSheet({
   }, [visible, contactId, phone]);
 
   useEffect(() => {
-    if (!visible) setMediaOpen(false);
+    if (visible) return;
+    setMediaOpen(false);
+    setPhotoOpen(false);
   }, [visible]);
 
   // Newest photos first
@@ -131,7 +135,7 @@ export default function ContactProfileSheet({
     [messages]
   );
 
-  const url = chat?.avatar_url || chat?.avatarUrl;
+  const url = resolveImageUrl(chat?.avatar_url || chat?.avatarUrl);
   const tint = avatarTint(avatarColor || theme.brand, theme.dark);
   const initials = chat?.avatar || String(name || '?').slice(0, 2).toUpperCase();
 
@@ -150,13 +154,19 @@ export default function ContactProfileSheet({
           >
             {/* Who */}
             <View style={styles.top}>
-              <View style={[styles.avatar, { backgroundColor: tint.bg }]}>
+              <TouchableOpacity
+                style={[styles.avatar, { backgroundColor: tint.bg }]}
+                onPress={() => setPhotoOpen(true)}
+                activeOpacity={0.8}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`View ${name}’s photo`}
+              >
                 {url ? (
                   <Image source={{ uri: url }} style={styles.fill} />
                 ) : (
                   <Text style={[styles.avatarText, { color: tint.fg }]}>{initials}</Text>
                 )}
-              </View>
+              </TouchableOpacity>
               <Text style={styles.name} numberOfLines={2}>
                 {name}
               </Text>
@@ -192,11 +202,11 @@ export default function ContactProfileSheet({
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.storyList}>
                   {storyGroup.stories.map((st, i) => {
-                    const img = st.type !== 'text' ? resolveImageUrl(st.media_url) : null;
+                    const img = st.type !== 'text' ? resolveImageUrl(st.uri) : null;
                     return (
                       <TouchableOpacity
                         key={String(st.id || i)}
-                        style={[styles.storyCard, !img && { backgroundColor: st.bg_gradient || theme.ink }]}
+                        style={[styles.storyCard, !img && { backgroundColor: st.bgGradient || theme.inverseSurface }]}
                         activeOpacity={0.85}
                         onPress={() => onViewStories(storyGroup)}
                         accessibilityLabel={st.caption ? `Story: ${st.caption}` : 'Story'}
@@ -252,6 +262,16 @@ export default function ContactProfileSheet({
           </ScrollView>
         </View>
       </View>
+
+      {/* Inside this sheet's Modal, so closing the photo comes back to the profile */}
+      <ProfilePhotoViewer
+        visible={photoOpen}
+        name={name}
+        url={url}
+        color={avatarColor}
+        initials={initials}
+        onClose={() => setPhotoOpen(false)}
+      />
     </Modal>
   );
 }

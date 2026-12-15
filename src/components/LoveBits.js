@@ -1,5 +1,5 @@
 /**
- * Small pieces shared by the lovers' screens (Us, Moments, Me & Us, Chats): the heartbeat dot,
+ * Small pieces shared by the lovers' screens (Us, Moments, You, Chats): the heartbeat dot,
  * the couple's overlapping avatars, a day field (DD/MM/YYYY) and a bottom sheet.
  */
 

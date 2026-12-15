@@ -194,3 +194,12 @@ test('a note shows inside its person’s chat: my person’s on the pinned card,
     mockCouple = { status: 'none' };
   }
 });
+
+test('the Groups filter shows only groups', async () => {
+  const tree = await renderList();
+  const names = () => tree.root.findAll((n) => n.type === 'Text').map((n) => n.props.children).filter((c) => ['Priya', 'Arun', 'Friends'].includes(c));
+  expect(names()).toEqual(expect.arrayContaining(['Priya', 'Arun', 'Friends']));
+  const chip = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Groups' && typeof n.props.onPress === 'function')[0];
+  await act(async () => chip.props.onPress());
+  expect([...new Set(names())]).toEqual(['Friends']);
+});

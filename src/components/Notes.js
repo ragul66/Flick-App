@@ -64,7 +64,7 @@ export function MyNoteButton({ couple, mine }) {
           name={me.username || 'You'}
           color={me.avatar_color}
           url={me.avatar_url ? getResolvedAvatarUrl(me.avatar_url) : null}
-          size={mine ? SIZE.hit - SPACE.sm : SIZE.hit}
+          size={SIZE.hit - SPACE.sm}
         />
         {!mine && (
           <View style={styles.addBadge}>
@@ -184,14 +184,16 @@ const makeStyles = (t) =>
     meOn: { borderWidth: SPACE.xxs, borderColor: t.brand },
     addBadge: {
       position: 'absolute',
-      right: -SPACE.xxs,
-      bottom: -SPACE.xxs,
-      width: SPACE.lg + SPACE.xxs,
-      height: SPACE.lg + SPACE.xxs,
+      right: 0,
+      bottom: 0,
+      width: SIZE.icon,
+      height: SIZE.icon,
       borderRadius: RADIUS.pill,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: t.brand,
+      borderWidth: SPACE.xxs,
+      borderColor: t.surface,
     },
 
     /* the sheet */

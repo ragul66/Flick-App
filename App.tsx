@@ -4,12 +4,9 @@ import {
   StyleSheet,
   View,
   Text,
-  TouchableOpacity,
-  Keyboard,
   Animated,
   Easing,
   Vibration,
-  useWindowDimensions,
   Image,
   StatusBar,
   AppState,
@@ -25,7 +22,7 @@ import {
 } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import LoginScreen from './src/screens/LoginScreen';
 import ChatListScreen from './src/screens/ChatListScreen';
@@ -49,14 +46,12 @@ import GroupInfoScreen from './src/screens/GroupInfoScreen';
 import LinkedDevicesScreen from './src/screens/LinkedDevicesScreen';
 import ChatBackupScreen from './src/screens/ChatBackupScreen';
 import BlockedContactsScreen from './src/screens/BlockedContactsScreen';
-import Ionicons from 'react-native-vector-icons/Ionicons';
 import DetailsScreen from './src/screens/DetailsScreen';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import LoveBurstHost from './src/components/LoveBurst';
-import { tabBarBottom } from './src/components/tabBarLayout';
+import TabBar from './src/components/TabBar';
 import { FONTS } from './src/theme/fonts';
-import { RADIUS, SPACE, TYPE } from './src/theme/theme';
-import { PreferencesProvider, usePreferences, useTheme, getPreferences, BRAND } from './src/theme/ThemeProvider';
+import { PreferencesProvider, usePreferences, getPreferences, BRAND } from './src/theme/ThemeProvider';
 import {
   loadPersistedAuthSession,
   registerDeviceApi,
@@ -70,14 +65,13 @@ import {
 import { chatSocket } from './src/services/chatSocket';
 import { requestAppPermissions } from './src/services/permissions';
 import { setupPushNotifications } from './src/services/notifications';
-import { localStorageService } from './src/services/localStorage';
 import { outbox } from './src/services/outbox';
 import { DialogHost } from './src/services/dialog';
 import { removeOldAiData } from './src/services/aiCleanup';
 import { CHAT_BACKUP_LINK, runBackupIfDue, startBackupSchedule } from './src/services/backup';
 import { startMessageInbox, stopMessageInbox } from './src/services/messageInbox';
 import { startBlocking, stopBlocking } from './src/services/blocking';
-import { LiquidBlob, GlassSheen } from './src/components/liquid';
+import { LiquidBlob } from './src/components/liquid';
 import { prefersReducedMotion } from './src/components/motion';
 import SwipeTabs from './src/components/SwipeTabs';
 
@@ -124,22 +118,6 @@ const COLORS = {
   inkSoft: '#1E1E1E',
   muted: '#71717A',
   danger: '#EF4444',
-};
-
-// Floating pill navigation bar with breathing room on both sides
-const TAB_COUNT = 5;
-const TAB_PADDING_H = SPACE.sm;
-// Follows the window (rotation, split screen, foldables) instead of the size at launch
-const tabItemWidth = (windowWidth: number) =>
-  Math.min(Math.floor((windowWidth - 2 * (SPACE.lg + SPACE.xs) - TAB_PADDING_H * 2) / TAB_COUNT), 62);
-
-// Ionicons: [open tab, other tabs]
-const TAB_ICONS: Record<string, [string, string]> = {
-  Us: ['heart', 'heart-outline'],
-  Chats: ['chatbubble-ellipses', 'chatbubble-ellipses-outline'],
-  Moments: ['images', 'images-outline'],
-  Calls: ['call', 'call-outline'],
-  Me: ['person-circle', 'person-circle-outline'],
 };
 
 /* ----------------------------- Helpers ----------------------------- */
@@ -347,317 +325,7 @@ function Splash({ leaving, onFinished }: { leaving: boolean; onFinished: () => v
   );
 }
 
-/* ----------------------------- Tab bar ----------------------------- */
-
-function TabBadge({ count }: { count: number }) {
-  const theme = useTheme();
-  const pop = useRef(new Animated.Value(1)).current;
-  const prev = useRef(count);
-
-  // Bounce when the count goes up
-  useEffect(() => {
-    if (count > prev.current) {
-      Animated.sequence([
-        Animated.timing(pop, { toValue: 1.4, duration: 120, useNativeDriver: true }),
-        Animated.spring(pop, { toValue: 1, friction: 4, useNativeDriver: true }),
-      ]).start();
-    }
-    prev.current = count;
-  }, [count, pop]);
-
-  return (
-    <Animated.View style={[styles.badge, { borderColor: theme.tabBar, backgroundColor: theme.brand, transform: [{ scale: pop }] }]}>
-      <Text style={[styles.badgeText, { color: theme.brandText }]} allowFontScaling={false}>
-        {count > 99 ? '99+' : count}
-      </Text>
-    </Animated.View>
-  );
-}
-
-function AnimatedTabItem({
-  route,
-  isFocused,
-  onPress,
-  onLongPress,
-  activeColor,
-  inactiveColor,
-  iconName,
-  badge,
-  width,
-}: any) {
-  const scaleAnim = useRef(new Animated.Value(isFocused ? 1.05 : 0.95)).current;
-  const opacityAnim = useRef(new Animated.Value(isFocused ? 1 : 0.94)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: isFocused ? 1.05 : 0.95,
-        friction: 6,
-        tension: 100,
-        useNativeDriver: true,
-      }),
-      Animated.timing(opacityAnim, {
-        toValue: isFocused ? 1 : 0.94,
-        duration: 180,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [isFocused, scaleAnim, opacityAnim]);
-
-  const handlePressIn = () => {
-    Animated.spring(scaleAnim, { toValue: 0.88, friction: 4, tension: 160, useNativeDriver: true }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.spring(scaleAnim, {
-      toValue: isFocused ? 1.05 : 0.95,
-      friction: 4,
-      tension: 120,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  return (
-    <TouchableOpacity
-      accessibilityRole="button"
-      accessibilityLabel={badge > 0 ? `${route.name}, ${badge} unread` : route.name}
-      accessibilityState={isFocused ? { selected: true } : {}}
-      onPress={onPress}
-      onLongPress={onLongPress}
-      onPressIn={handlePressIn}
-      onPressOut={handlePressOut}
-      style={[styles.tabButton, { width }]}
-      activeOpacity={1}
-    >
-      <Animated.View
-        style={[styles.tabContent, { transform: [{ scale: scaleAnim }], opacity: opacityAnim }]}
-      >
-        <View>
-          <Ionicons name={isFocused ? iconName[0] : iconName[1]} size={21} color={isFocused ? activeColor : inactiveColor} />
-          {badge > 0 && <TabBadge count={badge} />}
-        </View>
-        <Text
-          style={[
-            styles.tabLabel,
-            { color: isFocused ? activeColor : inactiveColor, fontFamily: isFocused ? FONTS.heavy : FONTS.semibold },
-          ]}
-          numberOfLines={1}
-          // the bar has a fixed height: labels grow a little with the system font size, not without limit
-          maxFontSizeMultiplier={1.2}
-        >
-          {route.name}
-        </Text>
-      </Animated.View>
-    </TouchableOpacity>
-  );
-}
-
-function FloatingTabBar({ state, navigation }: any) {
-  const insets = useSafeAreaInsets();
-  const theme = useTheme();
-  const itemWidth = tabItemWidth(useWindowDimensions().width);
-  const [isKeyboardVisible, setKeyboardVisible] = useState(false);
-  const [unreadChats, setUnreadChats] = useState(0);
-  const slideAnim = useRef(new Animated.Value(state.index)).current;
-  const stretchAnim = useRef(new Animated.Value(0)).current; // the pill stretches while it moves
-  const keyboardFadeAnim = useRef(new Animated.Value(1)).current;
-
-  // Once the app has settled, quietly mount the other tabs so the first visit to each is instant
-  useEffect(() => {
-    let cancelled = false;
-    let timer: any;
-    const task = InteractionManager.runAfterInteractions(() => {
-      timer = setTimeout(() => {
-        if (cancelled) return;
-        state.routes.forEach((r: any, i: number) => {
-          if (i !== state.index && !state.preloadedRouteKeys?.includes(r.key)) {
-            navigation.dispatch(CommonActions.preload(r.name));
-          }
-        });
-      }, 1500);
-    });
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      task.cancel();
-    };
-    // only once, when the tabs first appear
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Slide the active pill under the focused tab like a drop of liquid: it stretches as it sets off,
-  // then snaps back to round with a little wobble when it arrives
-  useEffect(() => {
-    if (prefersReducedMotion()) {
-      slideAnim.setValue(state.index);
-      return;
-    }
-    Animated.parallel([
-      Animated.spring(slideAnim, { toValue: state.index, damping: 15, stiffness: 160, mass: 0.9, useNativeDriver: true }),
-      Animated.sequence([
-        Animated.timing(stretchAnim, { toValue: 1, duration: 120, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.spring(stretchAnim, { toValue: 0, damping: 7, stiffness: 220, useNativeDriver: true }),
-      ]),
-    ]).start();
-  }, [state.index, slideAnim, stretchAnim]);
-
-  // Hide the bar while the keyboard is open (it stays mounted, so there is no flicker)
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => {
-        setKeyboardVisible(true);
-        Animated.timing(keyboardFadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }).start();
-      }
-    );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setKeyboardVisible(false);
-        Animated.timing(keyboardFadeAnim, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-      }
-    );
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, [keyboardFadeAnim]);
-
-  // Unread badge for the Chats tab: counts conversations with unread messages (not archived ones).
-  // Reads the conversation cache that ChatListScreen keeps up to date.
-  useEffect(() => {
-    let mounted = true;
-    let timer: any;
-
-    const refresh = async () => {
-      try {
-        const list = await (localStorageService as any).getConversationListLocal(getMyId());
-        if (!mounted || !Array.isArray(list)) return;
-        const count = list.filter(
-          (c: any) => c && c.unread > 0 && !c.archived
-        ).length;
-        setUnreadChats(count);
-      } catch (_) { }
-    };
-    const schedule = () => {
-      clearTimeout(timer);
-      timer = setTimeout(refresh, 450); // let the chat list persist its update first
-    };
-
-    refresh();
-    const removeListener = chatSocket.addListener((frame: any) => {
-      const t = frame?.type;
-      if (
-        t === 'chat_message' ||
-        t === 'group_message' ||
-        t === 'ack_read' ||
-        t === 'ack_sent' ||
-        t === 'ack_delivered' ||
-        t === 'chat_archived' ||
-        t === 'read_sync'
-      ) {
-        schedule();
-      }
-    });
-
-    return () => {
-      mounted = false;
-      clearTimeout(timer);
-      removeListener();
-    };
-  }, [state.index]);
-
-  // White bar: the open tab is a blush pill with a rose icon; the dark bar shows a soft rose one
-  const activeColor = theme.dark ? theme.brand : theme.brandStrong;
-  const inactiveColor = theme.tabInactive;
-
-  const translateX = slideAnim.interpolate({
-    inputRange: state.routes.map((_: any, i: number) => i),
-    outputRange: state.routes.map((_: any, i: number) => i * itemWidth),
-  });
-
-  const bottomInset = tabBarBottom(insets);
-
-  return (
-    <Animated.View
-      style={[
-        styles.floatingWrapper,
-        {
-          bottom: bottomInset,
-          opacity: keyboardFadeAnim,
-          transform: [
-            { translateY: keyboardFadeAnim.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) },
-          ],
-        },
-      ]}
-      pointerEvents={isKeyboardVisible ? 'none' : 'box-none'}
-    >
-      <View
-        style={[
-          styles.tabBarPill,
-          {
-            width: itemWidth * TAB_COUNT + TAB_PADDING_H * 2,
-            backgroundColor: theme.tabBar,
-            borderColor: theme.tabBarBorder,
-            shadowColor: theme.shadow,
-            shadowOpacity: theme.dark ? 0.18 : 0.09,
-          },
-        ]}
-      >
-        <GlassSheen radius={36} strength={theme.dark ? 0.06 : 0.24} rim={false} />
-        <Animated.View
-          style={[
-            styles.activeIndicator,
-            {
-              width: itemWidth,
-              transform: [
-                { translateX },
-                { scaleX: stretchAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 1.4] }) },
-                { scaleY: stretchAnim.interpolate({ inputRange: [0, 1], outputRange: [1, 0.84] }) },
-              ],
-            },
-          ]}
-        >
-          <View style={[styles.activePillBackground, { backgroundColor: theme.brandSoft }]} />
-        </Animated.View>
-
-        {state.routes.map((route: any, index: number) => {
-          const isFocused = state.index === index;
-
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
-
-          const onLongPress = () => {
-            navigation.emit({ type: 'tabLongPress', target: route.key });
-          };
-
-          return (
-            <AnimatedTabItem
-              key={route.key}
-              route={route}
-              isFocused={isFocused}
-              onPress={onPress}
-              onLongPress={onLongPress}
-              activeColor={activeColor}
-              inactiveColor={inactiveColor}
-              iconName={TAB_ICONS[route.name] || TAB_ICONS.Chats}
-              badge={route.name === 'Chats' ? unreadChats : 0}
-              width={itemWidth}
-            />
-          );
-        })}
-      </View>
-    </Animated.View>
-  );
-}
+/* ----------------------------- Tabs ----------------------------- */
 
 // Wraps every tab page so it can be swiped to the next / previous tab
 const swipeTabsLayout = ({ navigation, children }: { navigation: any; children: React.ReactNode }) => (
@@ -667,9 +335,9 @@ const swipeTabsLayout = ({ navigation, children }: { navigation: any; children: 
 function MainTabs() {
   return (
     <Tab.Navigator
-      // The app always opens on Chats; Us is one tap (or swipe) to the left
+      // The app always opens on Chats; back from another tab returns to it
       initialRouteName="Chats"
-      tabBar={(props) => <FloatingTabBar {...props} />}
+      tabBar={(props) => <TabBar {...props} />}
       // Swipe left / right anywhere on a tab to move to the next / previous tab
       screenLayout={swipeTabsLayout}
       screenOptions={{
@@ -680,11 +348,11 @@ function MainTabs() {
         freezeOnBlur: true,
       }}
     >
-      {/* Flick for lovers: Us (our home) first; status updates, meetings and all settings open
-          from Moments / Me & Us */}
-      <Tab.Screen name="Us" component={UsScreen} />
+      {/* Us (our home) is in the middle; our story (Moments) opens from it, meetings and all
+          settings from You */}
       <Tab.Screen name="Chats" component={ChatListScreen} />
-      <Tab.Screen name="Moments" component={MomentsScreen} />
+      <Tab.Screen name="Updates" component={StatusScreen} />
+      <Tab.Screen name="Us" component={UsScreen} />
       <Tab.Screen name="Calls" component={CallsScreen} />
       <Tab.Screen name="Me" component={MeScreen} />
     </Tab.Navigator>
@@ -1018,7 +686,9 @@ function AppContent() {
                     <Stack.Screen name="ChatList" component={MainTabs} />
                     <Stack.Screen name="Home" component={MainTabs} />
                     <Stack.Screen name="Meetings" component={MeetingsScreen} />
+                    {/* Also a tab; this one opens over a chat, for a contact's story */}
                     <Stack.Screen name="Updates" component={StatusScreen} />
+                    <Stack.Screen name="Moments" component={MomentsScreen} />
                     <Stack.Screen name="Settings" component={SettingsScreen} />
                     {/* getId: each conversation is its own screen, so opening another chat (e.g. from a
                         notification) never reuses this one's messages */}
@@ -1117,64 +787,5 @@ const styles = StyleSheet.create({
   loadingDots: { flexDirection: 'row', gap: 8, marginBottom: 14 },
   loadingDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: COLORS.ink },
   splashFooterText: { fontSize: 12.5, fontFamily: FONTS.semibold, color: 'rgba(255,255,255,0.9)' },
-
-  /* Floating tab bar */
-  floatingWrapper: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabBarPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 36,
-    paddingHorizontal: TAB_PADDING_H,
-    paddingVertical: SPACE.xs,
-    height: 64,
-    borderWidth: 1,
-    elevation: 5,
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.12,
-    shadowRadius: 14,
-  },
-  activeIndicator: {
-    position: 'absolute',
-    left: TAB_PADDING_H,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  activePillBackground: {
-    position: 'absolute',
-    top: 0,
-    left: 2,
-    right: 2,
-    bottom: 0,
-    borderRadius: 26,
-  },
-  tabButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 52,
-    zIndex: 1,
-  },
-  tabContent: { alignItems: 'center', justifyContent: 'center' },
-  tabLabel: { ...TYPE.micro, marginTop: SPACE.xxs },
-  badge: {
-    position: 'absolute',
-    top: -SPACE.sm + SPACE.xxs,
-    right: -SPACE.md,
-    minWidth: SPACE.lg + SPACE.xxs,
-    height: SPACE.lg + SPACE.xxs,
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: SPACE.xs,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1.5,
-  },
-  badgeText: { ...TYPE.micro, fontFamily: FONTS.heavy },
 
 });

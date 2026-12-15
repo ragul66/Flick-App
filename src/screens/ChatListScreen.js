@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Pressable,
   StatusBar,
+  ScrollView,
   Modal,
   RefreshControl,
   Animated,
@@ -34,7 +35,6 @@ import { serverDate, formatListTime, parseServerTime, parseListTime } from '../s
 import { appAlert } from '../services/dialog';
 import { isGroupChat, typingLabel } from '../components/GroupBits';
 import KeyboardAvoider from '../components/KeyboardAvoider';
-import GlassBackdrop from '../components/GlassBackdrop';
 import useConnection from '../components/useConnection';
 import { partnerChat, partnerName, useCouple } from '../services/couple';
 import { notes, useNotes } from '../services/notes';
@@ -54,6 +54,7 @@ const FILTER_HIT_SLOP = { top: 4, bottom: 4 };
 const FILTERS = [
   { key: 'all', label: 'All' },
   { key: 'unread', label: 'Unread' },
+  { key: 'groups', label: 'Groups' },
   { key: 'online', label: 'Online' },
 ];
 
@@ -278,7 +279,7 @@ function PartnerPin({ couple, chat, note, onOpen, onReplyNote }) {
             </View>
           )}
         </View>
-        {!!note && <NoteBubble note={note} name={partnerName(couple)} love onPress={() => onReplyNote(note)} />}
+        {!!note && <NoteBubble note={note} name={partnerName(couple)} love style={styles.pinNote} onPress={() => onReplyNote(note)} />}
       </View>
     </PressScale>
   );
@@ -307,6 +308,7 @@ function ListEmpty({ query, filter, failed, onStartChat, onRetry }) {
   }
   if (query) return <EmptyState icon="search" title="No chats found" text={`Nothing matched “${query}”.`} />;
   if (filter === 'unread') return <EmptyState icon="check" title="You’re all caught up" text="No unread conversations right now." />;
+  if (filter === 'groups') return <EmptyState icon="users" title="No groups yet" text="Start one from the menu at the top: New group." />;
   if (filter === 'online') {
     return <EmptyState icon="users" title="No one is online" text="People who are online right now show up here." />;
   }
@@ -885,6 +887,7 @@ export default function ChatListScreen({ navigation }) {
       // Search looks through archived chats too; otherwise each list shows its own chats
       if (!query && !!chat.archived !== showArchived) return false;
       if (filter === 'unread' && !(chat.unread > 0)) return false;
+      if (filter === 'groups' && !isGroupChat(chat)) return false;
       if (filter === 'online' && !chat.online) return false;
       if (!query) return true;
       return (
@@ -1008,15 +1011,14 @@ export default function ChatListScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      <GlassBackdrop variant="hero" />
-      <StatusBar backgroundColor={theme.hero} barStyle={theme.heroBar} />
+      <StatusBar backgroundColor={theme.surface} barStyle={theme.statusBar} />
 
       {/* Header: normal / chats selected (Archive) / inside Archived */}
       {selectedIds.length > 0 ? (
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <TouchableOpacity style={styles.headerBack} onPress={() => setSelectedIds([])} accessibilityLabel="Cancel selection">
-              <CustomIcon name="x" size={SIZE.iconLg} color={theme.heroText} />
+              <CustomIcon name="x" size={SIZE.iconLg} color={theme.text} />
             </TouchableOpacity>
             <Text style={styles.headerSubTitle}>{selectedIds.length}</Text>
           </View>
@@ -1026,14 +1028,14 @@ export default function ChatListScreen({ navigation }) {
             activeOpacity={0.7}
             accessibilityLabel={showArchived ? 'Unarchive' : 'Archive'}
           >
-            <CustomIcon name="archive" size={SIZE.icon} color={theme.heroText} />
+            <CustomIcon name="archive" size={SIZE.icon} color={theme.text} />
           </TouchableOpacity>
         </View>
       ) : showArchived ? (
         <View style={styles.header}>
           <View style={styles.titleRow}>
             <TouchableOpacity style={styles.headerBack} onPress={() => setShowArchived(false)} accessibilityLabel="Back to chats">
-              <CustomIcon name="arrow-left" size={SIZE.iconLg} color={theme.heroText} />
+              <CustomIcon name="arrow-left" size={SIZE.iconLg} color={theme.text} />
             </TouchableOpacity>
             <Text style={styles.headerSubTitle}>Archived</Text>
           </View>
@@ -1044,7 +1046,7 @@ export default function ChatListScreen({ navigation }) {
             <Text style={styles.headerTitle}>Chats</Text>
             {!online && (
               <FadeIn offset={4} duration={200} style={styles.connectingPill}>
-                <ActivityIndicator size="small" color={theme.heroMuted} style={styles.connectingSpinner} />
+                <ActivityIndicator size="small" color={theme.muted} style={styles.connectingSpinner} />
                 <Text style={styles.connectingText}>Connecting…</Text>
               </FadeIn>
             )}
@@ -1052,7 +1054,7 @@ export default function ChatListScreen({ navigation }) {
           <View style={styles.headerActions}>
             <MyNoteButton couple={couple} mine={myNote} />
             <PressScale style={styles.iconBtn} scaleTo={0.9} onPress={() => setMenuVisible(true)} accessibilityLabel="More options">
-              <CustomIcon name="more-vertical" size={SIZE.icon} color={theme.heroText} />
+              <CustomIcon name="more-vertical" size={SIZE.icon} color={theme.text} />
             </PressScale>
           </View>
         </View>
@@ -1060,11 +1062,11 @@ export default function ChatListScreen({ navigation }) {
 
       <View style={styles.searchWrap}>
         <View style={[styles.searchBar, searchFocused && styles.searchBarFocused]}>
-          <CustomIcon name="search" size={SIZE.icon - 2} color={theme.heroMuted} style={styles.searchIcon} />
+          <CustomIcon name="search" size={SIZE.icon - 2} color={theme.muted} style={styles.searchIcon} />
           <TextInput
             style={styles.searchInput}
-            placeholder="Search chats or phone numbers"
-            placeholderTextColor={theme.heroMuted}
+            placeholder="Search chats or numbers"
+            placeholderTextColor={theme.muted}
             value={searchQuery}
             onChangeText={setSearchQuery}
             returnKeyType="search"
@@ -1084,7 +1086,13 @@ export default function ChatListScreen({ navigation }) {
       {/* Body */}
       <KeyboardAvoider style={styles.listContainer}>
         {/* Filter chips */}
-        <View style={styles.filterRow}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterRow}
+        >
           {FILTERS.map((f) => {
             const active = filter === f.key;
             const count = f.key === 'unread' ? counts.unread : f.key === 'online' ? counts.online : 0;
@@ -1100,17 +1108,11 @@ export default function ChatListScreen({ navigation }) {
                 accessibilityLabel={count > 0 ? `${f.label}, ${count}` : f.label}
               >
                 <Text style={[styles.filterText, active && styles.filterTextActive]}>{f.label}</Text>
-                {count > 0 && (
-                  <View style={[styles.filterCount, active && styles.filterCountActive]}>
-                    <Text style={styles.filterCountText}>
-                      {count > 99 ? '99+' : count}
-                    </Text>
-                  </View>
-                )}
+                {count > 0 && <Text style={styles.filterCount}>{count > 99 ? '99+' : count}</Text>}
               </PressScale>
             );
           })}
-        </View>
+        </ScrollView>
 
         {loading ? (
           <SkeletonList />
@@ -1195,7 +1197,7 @@ export default function ChatListScreen({ navigation }) {
             accessibilityRole="button"
             accessibilityLabel="New chat"
           >
-            <CustomIcon name="message-square" size={SIZE.iconLg} color={theme.brandText} />
+            <CustomIcon name="new-chat" size={SIZE.iconLg} color={theme.brandText} />
           </Pressable>
         </Animated.View>
       )}
@@ -1286,14 +1288,12 @@ export default function ChatListScreen({ navigation }) {
 
 /* ----------------------------- Styles ----------------------------- */
 
-// The header colour (warm cream in light, deep grey in dark) with the list card on it.
+// One flat page: the only colour is my person's card and what needs attention.
 const makeStyles = (t) => {
-  const top = t.hero;
-  const onTop = t.heroText;
   const type = t.type; // follows the in-app text size
 
   return StyleSheet.create({
-    container: { flex: 1, backgroundColor: top },
+    container: { flex: 1, backgroundColor: t.surface },
 
     /* Header */
     header: {
@@ -1304,8 +1304,8 @@ const makeStyles = (t) => {
       paddingHorizontal: SPACE.lg,
     },
     titleRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-    headerTitle: { ...TYPE.largeTitle, color: onTop },
-    headerSubTitle: { ...TYPE.title, color: onTop },
+    headerTitle: { ...TYPE.largeTitle, color: t.text },
+    headerSubTitle: { ...TYPE.title, color: t.text },
     headerBack: {
       width: SIZE.hit,
       height: SIZE.hit,
@@ -1314,16 +1314,13 @@ const makeStyles = (t) => {
       marginLeft: -SPACE.md,
       marginRight: SPACE.xs,
     },
-    headerActions: { flexDirection: 'row', alignItems: 'center', gap: SPACE.sm },
+    headerActions: { flexDirection: 'row', alignItems: 'center', marginRight: -SPACE.md },
     iconBtn: {
       width: SIZE.hit,
       height: SIZE.hit,
       borderRadius: RADIUS.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: t.heroField,
-      borderWidth: 1,
-      borderColor: t.heroBorder,
     },
     connectingPill: {
       flexDirection: 'row',
@@ -1332,29 +1329,27 @@ const makeStyles = (t) => {
       paddingHorizontal: SPACE.sm,
       paddingVertical: SPACE.xs,
       borderRadius: RADIUS.pill,
-      backgroundColor: t.heroField,
-      borderWidth: 1,
-      borderColor: t.heroBorder,
+      backgroundColor: t.surfaceAlt,
     },
     connectingSpinner: { transform: [{ scale: 0.7 }], marginRight: SPACE.xxs },
-    connectingText: { ...TYPE.caption, color: t.heroMuted },
+    connectingText: { ...TYPE.caption, color: t.muted },
 
     /* Search */
-    searchWrap: { paddingHorizontal: SPACE.lg, paddingBottom: SPACE.md },
+    searchWrap: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.xs },
     searchBar: {
       flexDirection: 'row',
       alignItems: 'center',
       height: SIZE.input,
-      borderRadius: RADIUS.lg,
-      paddingHorizontal: SPACE.md,
-      backgroundColor: t.heroField,
-      borderWidth: 1,
-      borderColor: t.heroBorder,
+      borderRadius: RADIUS.pill,
+      paddingHorizontal: SPACE.lg,
+      backgroundColor: t.surfaceAlt,
+      borderWidth: 1.5,
+      borderColor: t.surfaceAlt,
     },
     searchBarFocused: { borderColor: t.brandStrong },
     searchIcon: { marginRight: SPACE.sm },
     // no lineHeight: a single-line TextInput clips its text with one on Android
-    searchInput: { flex: 1, fontSize: type.body.fontSize, ...FW.regular, color: t.heroText, paddingVertical: 0 },
+    searchInput: { flex: 1, fontSize: type.body.fontSize, ...FW.regular, color: t.text, paddingVertical: 0 },
     searchClear: {
       width: SIZE.hit,
       height: SIZE.hit,
@@ -1363,14 +1358,9 @@ const makeStyles = (t) => {
       marginRight: -SPACE.md,
     },
 
-    /* List card and filter chips */
-    listContainer: {
-      flex: 1,
-      backgroundColor: t.surface,
-      borderTopLeftRadius: RADIUS.xxl,
-      borderTopRightRadius: RADIUS.xxl,
-      overflow: 'hidden',
-    },
+    /* List and filter chips */
+    listContainer: { flex: 1 },
+    filterScroll: { flexGrow: 0 },
     filterRow: { flexDirection: 'row', gap: SPACE.sm, paddingHorizontal: SPACE.lg, paddingTop: SPACE.md, paddingBottom: SPACE.sm },
     filterChip: {
       flexDirection: 'row',
@@ -1380,21 +1370,10 @@ const makeStyles = (t) => {
       borderRadius: RADIUS.pill,
       backgroundColor: t.surfaceAlt,
     },
-    filterChipActive: { backgroundColor: t.brandSoft },
-    filterText: { ...TYPE.footnote, ...FW.bold, color: t.textSecondary },
+    filterChipActive: { backgroundColor: t.brandPill },
+    filterText: { ...TYPE.subhead, ...FW.bold, color: t.textSecondary },
     filterTextActive: { color: t.brandStrong },
-    filterCount: {
-      minWidth: SPACE.lg + SPACE.xxs,
-      height: SPACE.lg + SPACE.xxs,
-      marginLeft: SPACE.xs + SPACE.xxs,
-      paddingHorizontal: SPACE.xs,
-      borderRadius: RADIUS.pill,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.brand,
-    },
-    filterCountActive: { backgroundColor: t.brandStrong },
-    filterCountText: { ...TYPE.micro, ...FW.heavy, color: t.brandText },
+    filterCount: { ...TYPE.subhead, ...FW.heavy, color: t.brandStrong, marginLeft: SPACE.xs + SPACE.xxs },
 
     /* My person, pinned (Flick for lovers) */
     pin: {
@@ -1403,13 +1382,13 @@ const makeStyles = (t) => {
       marginHorizontal: SPACE.md,
       marginTop: SPACE.xs,
       marginBottom: SPACE.sm,
-      padding: SPACE.lg,
+      padding: SPACE.md + SPACE.xxs,
       borderRadius: RADIUS.xl,
-      backgroundColor: t.surface,
+      backgroundColor: t.brandSoft,
       borderWidth: 1.5,
       borderColor: t.partnerBorder,
-      ...SHADOW.md(t),
     },
+    pinNote: { backgroundColor: t.surface },
     pinAvatarRing: { borderRadius: RADIUS.pill, borderWidth: 3, borderColor: t.brand, padding: SPACE.xxs },
     pinHeart: {
       position: 'absolute',
@@ -1501,7 +1480,7 @@ const makeStyles = (t) => {
     previewTicksDelivered: { color: t.muted },
     previewTicksRead: { color: t.info },
     lastMessageUnread: { ...FW.semibold, color: t.text },
-    lastMessageTyping: { ...FW.semibold, color: t.success, fontStyle: 'italic' },
+    lastMessageTyping: { ...FW.semibold, color: t.success },
     unreadBadge: {
       backgroundColor: t.brand,
       borderRadius: RADIUS.pill,
@@ -1530,7 +1509,7 @@ const makeStyles = (t) => {
     /* Archived */
     archivedRow: { flexDirection: 'row', alignItems: 'center', minHeight: SIZE.hit + SPACE.md, paddingHorizontal: SPACE.lg },
     archivedIcon: { width: SIZE.avatarLg, alignItems: 'center', marginRight: SPACE.md },
-    archivedLabel: { ...type.callout, flex: 1, color: t.text },
+    archivedLabel: { ...type.body, ...FW.bold, flex: 1, color: t.textSecondary },
     archivedCount: { ...TYPE.footnote, ...FW.bold, color: t.muted },
     archivedNote: {
       ...TYPE.footnote,
@@ -1563,7 +1542,7 @@ const makeStyles = (t) => {
     fab: {
       width: SIZE.fab,
       height: SIZE.fab,
-      borderRadius: RADIUS.pill,
+      borderRadius: RADIUS.card,
       backgroundColor: t.brand,
       alignItems: 'center',
       justifyContent: 'center',

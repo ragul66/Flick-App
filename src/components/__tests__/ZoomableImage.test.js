@@ -1,7 +1,7 @@
 // Pinch-to-zoom photos: two fingers zoom in / out, one finger moves a zoomed photo, double-tap
 // zooms in and back out.
 import React from 'react';
-import { Animated, Image } from 'react-native';
+import { Animated, Image, Text } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import ZoomableImage, { clampTranslate, fittedSize, MAX_SCALE, zoomAround } from '../ZoomableImage';
 
@@ -153,5 +153,26 @@ test('at normal size a one-finger drag does nothing (the photo stays put)', asyn
   await fire('onResponderRelease', []);
   await waitForSprings();
   expect(transform()).toEqual({ x: 0, y: 0, scale: 1 });
+  await act(async () => tree.unmount());
+});
+
+test('the photo takes no touches itself, so a zoomed photo is still measured from the screen', async () => {
+  const { tree } = await setup();
+  const photo = tree.root.find((n) => Array.isArray(n.props.style) && n.props.style.some((s) => s && s.transform));
+  expect(photo.props.pointerEvents).toBe('none');
+  await act(async () => tree.unmount());
+});
+
+test('can zoom something that is not a photo', async () => {
+  let tree;
+  await act(async () => {
+    tree = ReactTestRenderer.create(
+      <ZoomableImage testID="z">
+        <Text>PR</Text>
+      </ZoomableImage>
+    );
+  });
+  expect(tree.root.findByType(Text).props.children).toBe('PR');
+  expect(tree.root.findAllByType(Image)).toHaveLength(0);
   await act(async () => tree.unmount());
 });

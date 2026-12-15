@@ -82,6 +82,8 @@ export default function CustomIcon({ name, size = 22, color = '#ffffff', style =
     case 'chat':
     case 'message-square':
       return <Feather name="message-square" size={size} color={color} style={style} />;
+    case 'new-chat':
+      return <MaterialIcons name="add-comment" size={size} color={color} style={style} />;
     case 'message-circle':
     case 'quote':
       return <Feather name="message-circle" size={size} color={color} style={style} />;

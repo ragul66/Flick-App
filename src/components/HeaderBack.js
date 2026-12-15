@@ -1,6 +1,6 @@
 /**
  * Back arrow for screens that open on top of the tabs (Settings, Status updates, Meetings).
- * Shows nothing when there is nowhere to go back to.
+ * Shows nothing when there is nowhere to go back to, or when the screen is itself a tab.
  */
 
 import React from 'react';
@@ -11,7 +11,7 @@ import { SIZE, SPACE } from '../theme/theme';
 
 export default function HeaderBack({ navigation, color, style }) {
   const theme = useTheme();
-  if (!navigation?.canGoBack?.()) return null;
+  if (!navigation?.canGoBack?.() || navigation.getState?.()?.type === 'tab') return null;
   return (
     <TouchableOpacity
       onPress={() => navigation.goBack()}

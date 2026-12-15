@@ -1,5 +1,5 @@
 /**
- * Me & Us: our couple profile (anniversary, nicknames), the look (Blush / Midnight love), love
+ * You: our couple profile (anniversary, nicknames), the look (Blush / Midnight love), love
  * settings and privacy, plus links to everything else (all settings, meetings, linked devices,
  * status updates) and unpairing.
  */
@@ -49,7 +49,7 @@ export default function MeScreen({ navigation }) {
       <ScrollView contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + SPACE.xl }]} showsVerticalScrollIndicator={false}>
         <View style={us.topBar}>
           <Text style={styles.title} accessibilityRole="header">
-            Me & Us
+            You
           </Text>
         </View>
 

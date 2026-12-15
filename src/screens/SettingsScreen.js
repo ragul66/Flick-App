@@ -628,7 +628,7 @@ const makeStyles = (t) => StyleSheet.create({
   /* body */
   body: { paddingHorizontal: SPACE.lg, paddingTop: SPACE.xl },
   section: { marginBottom: SPACE.xl },
-  // the same section label as Me & Us
+  // the same section label as You (MeScreen)
   sectionTitle: { ...SECTION_LABEL, color: t.brandStrong, marginLeft: SPACE.xs, marginBottom: SPACE.sm },
   group: { backgroundColor: t.surface, borderRadius: RADIUS.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.border, overflow: 'hidden' },
 

@@ -4,6 +4,7 @@
  *   - drag with one finger to look around while zoomed in
  *   - double-tap to zoom in there (2.5x), double-tap again to zoom back out
  * The photo can't be dragged off-screen, and pinching smaller than normal springs back.
+ * Give it children instead of a `uri` to zoom something that isn't a photo (e.g. someone's initials).
  *
  * Plain React Native (PanResponder + Animated): no extra native library.
  */
@@ -46,7 +47,7 @@ export function zoomAround(t0, s0, s1, focal) {
 
 /* ------------------------------ the component ------------------------------ */
 
-export default function ZoomableImage({ uri, style, onZoomChange, testID }) {
+export default function ZoomableImage({ uri, children, style, onZoomChange, onError, testID }) {
   const [box, setBox] = useState({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState(null);
 
@@ -198,6 +199,8 @@ export default function ZoomableImage({ uri, style, onZoomChange, testID }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const zoom = { transform: [{ translateX: tx }, { translateY: ty }, { scale }] };
+
   return (
     <View
       testID={testID}
@@ -206,15 +209,16 @@ export default function ZoomableImage({ uri, style, onZoomChange, testID }) {
       accessibilityLabel="Photo. Pinch or double-tap to zoom"
       {...responder.panHandlers}
     >
-      <Animated.Image
-        source={{ uri }}
-        resizeMode="contain"
-        style={[styles.fill, { transform: [{ translateX: tx }, { translateY: ty }, { scale }] }]}
-      />
+      {/* Not touchable itself: touches are then measured from this viewer, not from the photo, which
+          moves and grows as it's zoomed */}
+      <Animated.View pointerEvents="none" style={[styles.fill, styles.centre, zoom]}>
+        {children || <Image source={{ uri }} resizeMode="contain" style={styles.fill} onError={onError} />}
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1, width: '100%', height: '100%', overflow: 'hidden' },
+  centre: { alignItems: 'center', justifyContent: 'center' },
 });
