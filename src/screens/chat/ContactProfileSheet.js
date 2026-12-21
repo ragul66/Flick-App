@@ -1,6 +1,6 @@
 // Chat screen: the contact's profile, opened by tapping their name in a 1:1 chat.
 // Photo (tap it to see it full screen and zoom), name, about line, number; Audio / Video / Search; their live stories; and a short
-// list (shared media, chat wallpaper); at the bottom, Block / Unblock and Report.
+// list (mute, shared media, chat wallpaper); at the bottom, Block / Unblock and Report.
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -73,7 +73,7 @@ function DangerRow({ icon, label, onPress }) {
 /**
  *   <ContactProfileSheet visible chat={chat} messages={messages} onClose
  *     onAudio onVideo onSearch onOpenImage onViewStories onWallpaper
- *     blocked onToggleBlock onReport />
+ *     muted muteLabel onToggleMute blocked onToggleBlock onReport />
  */
 export default function ContactProfileSheet({
   visible,
@@ -88,6 +88,9 @@ export default function ContactProfileSheet({
   onOpenImage,
   onViewStories,
   onWallpaper,
+  muted,
+  muteLabel,
+  onToggleMute,
   blocked,
   onToggleBlock,
   onReport,
@@ -229,6 +232,12 @@ export default function ContactProfileSheet({
             {/* Preferences */}
             <Text style={[styles.sectionTitle, styles.prefTitle]}>Preferences</Text>
             <View style={styles.prefs}>
+              {!!onToggleMute && (
+                <>
+                  <PrefRow icon={muted ? 'bell-off' : 'bell'} label="Mute notifications" value={muteLabel} onPress={onToggleMute} />
+                  <View style={styles.prefDivider} />
+                </>
+              )}
               <PrefRow
                 icon="image"
                 label="Media"
@@ -239,7 +248,14 @@ export default function ContactProfileSheet({
               {mediaOpen && (
                 <View style={styles.mediaGrid}>
                   {photos.map((p) => (
-                    <TouchableOpacity key={p.key} style={styles.mediaCell} activeOpacity={0.85} onPress={() => onOpenImage(p.uri)}>
+                    <TouchableOpacity
+                      key={p.key}
+                      style={styles.mediaCell}
+                      activeOpacity={0.85}
+                      onPress={() => onOpenImage(p.uri)}
+                      accessibilityRole="imagebutton"
+                      accessibilityLabel="Open photo"
+                    >
                       <Image source={{ uri: p.uri }} style={styles.fill} resizeMode="cover" />
                     </TouchableOpacity>
                   ))}
@@ -350,7 +366,8 @@ const makeStyles = (t) =>
     dangerGroup: { marginTop: 18 },
     dangerIcon: { backgroundColor: t.dangerSoft },
     dangerLabel: { color: t.danger },
-    mediaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginBottom: 10 },
+    // flex-start, not the default stretch: stretching ignores the cells' aspectRatio (height 0: no photos)
+    mediaGrid: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: 4, marginBottom: 10 },
     mediaCell: {
       width: `${100 / MEDIA_COLS - 2}%`,
       aspectRatio: 1,

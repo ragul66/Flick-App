@@ -5,6 +5,7 @@ import {
   TextInput,
   TouchableOpacity,
   Keyboard,
+  Image,
   Platform,
   StatusBar,
   ActivityIndicator,
@@ -29,7 +30,7 @@ import MarqueeText from '../components/MarqueeText';
 import KeyboardAvoider, { KEYBOARD_MEASURED } from '../components/KeyboardAvoider';
 import Avatar from '../components/Avatar';
 import EmptyState from '../components/EmptyState';
-import { FIXED, SPACE } from '../theme/theme';
+import { FIXED, SIZE, SPACE } from '../theme/theme';
 import { chatSocket } from '../services/chatSocket';
 import {
   getMessagesApi,
@@ -60,6 +61,10 @@ import { appAlert } from '../services/dialog';
 import { setBlocked, useBlocked } from '../services/blocking';
 import ReportSheet from '../components/ReportSheet';
 import { savePhoto } from '../services/mediaSave';
+import { copyText, phoneShowsCopied } from '../services/clipboard';
+import { drafts } from '../services/drafts';
+import { toggleMute, useChatMute } from '../services/chatMute';
+import { stars, useStarredIds } from '../services/stars';
 import useConnection from '../components/useConnection';
 import ZoomableImage from '../components/ZoomableImage';
 import {
@@ -77,7 +82,9 @@ import StickerTray from './chat/StickerTray';
 import StickerArt from '../components/StickerArt';
 import { stickerFromMetadata, stickerMetadata, stickerOf, stickerText } from '../data/stickers';
 import { isInMyStickers, noteRecentSticker, saveStickerFromChat } from '../services/stickers';
+import PinnedBar from './chat/PinnedBar';
 import useChatHistory from './chat/useChatHistory';
+import usePinnedMessage from './chat/usePinnedMessage';
 import useVoiceNotes from './chat/useVoiceNotes';
 import {
   AMBIENT_VIBES,
@@ -99,6 +106,7 @@ import {
   UNSENT,
   accents,
   clock,
+  copyableText,
   formatLastSeen,
   isPlainTextMessage,
   isSameUser,
@@ -111,12 +119,15 @@ import {
 } from './chat/chatHelpers';
 import { makeStyles } from './chat/chatStyles';
 import { MAX_JUMP_PAGES, findQuotedMessage } from './chat/chatHelpers';
-import { canForward, fmtDuration, formatBytes, forwardPayload, isVideoAsset } from './chat/chatHelpers';
+import { canForward, canStarOrPin, fmtDuration, formatBytes, forwardPayload, isVideoAsset } from './chat/chatHelpers';
 import { VideoViewer, ViewOnceMark, ViewOnceViewer } from './chat/MediaViewers';
 
 // Kept for anything importing these from the screen, as before the split
 export { resolveAudioUrl, resolveImageUrl } from './chat/chatHelpers';
 export { renderFormattedMessageText } from './chat/MessageBubble';
+
+const MAX_FAR_JUMP_PAGES = 60; // how far back to look for a starred or pinned message
+const MAX_PICKED = 10; // photos and videos sent in one go
 
 export default function ChatDetailScreen({ route, navigation }) {
   // All hooks run unconditionally, in the same order, on every render.
@@ -173,9 +184,14 @@ export default function ChatDetailScreen({ route, navigation }) {
 
   // media and voice
   const [attachmentSheetVisible, setAttachmentSheetVisible] = useState(false);
-  const [pickedImage, setPickedImage] = useState(null);
+  // Photos and videos chosen to send, each with its own caption: [{ asset, caption }], and the one on screen
+  const [picked, setPicked] = useState([]);
+  const [pickedIndex, setPickedIndex] = useState(0);
+  const [pickNote, setPickNote] = useState(''); // e.g. "1 video was left out…"
+  const pickedImage = picked[pickedIndex]?.asset || null;
+  const imageCaption = picked[pickedIndex]?.caption || '';
+  const setImageCaption = (caption) => setPicked((list) => list.map((p, i) => (i === pickedIndex ? { ...p, caption } : p)));
   const [imagePreviewModalVisible, setImagePreviewModalVisible] = useState(false);
-  const [imageCaption, setImageCaption] = useState('');
   const [fullImageViewerUrl, setFullImageViewerUrl] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false); // the contact's profile sheet (1:1 chats)
   const [reportOpen, setReportOpen] = useState(false);
@@ -541,6 +557,12 @@ export default function ChatDetailScreen({ route, navigation }) {
           localStorageService.saveMessagesLocalDebounced(otherUserId, updated);
           return updated;
         });
+        // Their reaction to my message, seen as it arrives: it needn't be in this chat's notification
+        const here = isGroup ? data.group_id === otherUserId : !data.group_id && fromOther(data.user_id);
+        if (here && data.emoji && isSameUser(data.sender_id, currentUserId) && !isSameUser(data.user_id, currentUserId)
+          && AppState.currentState === 'active') {
+          chatSocket.markConversationAsRead(otherUserId);
+        }
         return;
       }
 
@@ -776,6 +798,7 @@ export default function ChatDetailScreen({ route, navigation }) {
 
   const handleInputChange = (text) => {
     setInputText(text);
+    drafts.set(otherUserId, text); // still here when I come back to this chat
     if (!text.trim()) {
       chatSocket.sendTypingStop(otherUserId);
       clearTimeout(typingTimerRef.current);
@@ -873,6 +896,54 @@ export default function ChatDetailScreen({ route, navigation }) {
     } catch (e) {
       showToast('Couldn’t sync your edit');
     }
+  };
+
+  const handleCopyMessage = () => {
+    setActionSheetVisible(false);
+    if (!copyText(copyableText(selectedMsgForAction))) showToast('Couldn’t copy the message');
+    else if (!phoneShowsCopied()) showToast('Message copied');
+  };
+
+  // Starred: private to me (services/stars.js). Pinned: at the top of the chat for everyone in it
+  const starredIds = useStarredIds();
+  const { pinned, setPinned } = usePinnedMessage(otherUserId, otherUserPhone);
+  const selectedStarred = !!selectedMsgForAction && starredIds.has(String(selectedMsgForAction.id));
+  const selectedPinned = !!selectedMsgForAction && pinned?.id === String(selectedMsgForAction.id);
+
+  const handleToggleStar = async () => {
+    setActionSheetVisible(false);
+    const on = !selectedStarred;
+    showToast(on ? 'Starred. Find it in Starred messages' : 'Star removed');
+    const res = await stars.set(selectedMsgForAction.id, on);
+    if (!res.ok) showToast(res.error || 'Couldn’t change the star');
+  };
+
+  const changePin = async (item) => {
+    const res = await setPinned(item);
+    showToast(res.ok ? (item ? 'Pinned for everyone in this chat' : 'Unpinned') : res.error || 'Couldn’t change the pin');
+  };
+
+  const confirmUnpin = () =>
+    appAlert('Unpin this message?', 'It’s removed from the top of the chat for everyone. The message itself stays.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Unpin', onPress: () => changePin(null) },
+    ]);
+
+  const handleTogglePin = () => {
+    setActionSheetVisible(false);
+    const item = selectedMsgForAction;
+    if (selectedPinned) changePin(null);
+    else if (pinned) {
+      // One pin per chat, shared: don't replace someone's pin without a word
+      setTimeout(
+        () =>
+          appAlert('Replace the pinned message?', `“${pinned.text.slice(0, 80)}” is pinned now. A chat can have one pinned message.`, [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Replace', onPress: () => changePin(item) },
+          ]),
+        300 // after the sheet has closed
+      );
+    } else changePin(item);
   };
 
   const handleShareMessage = async () => {
@@ -1009,6 +1080,7 @@ export default function ChatDetailScreen({ route, navigation }) {
 
     if (customContent === null && !metadata?.type) {
       setInputText('');
+      drafts.set(otherUserId, '');
     }
     if (!standalone) setReplyingTo(null);
 
@@ -1146,6 +1218,21 @@ export default function ChatDetailScreen({ route, navigation }) {
     return undefined;
   }, [route.params?.initialPrompt]);
 
+  // What I typed here last time and didn't send (services/drafts.js)
+  const draftChatRef = useRef(null);
+  useEffect(() => {
+    let alive = true;
+    // Another chat opened in this same screen: its own draft, not the text of the last one
+    if (draftChatRef.current && draftChatRef.current !== otherUserId) setInputText(drafts.get(otherUserId));
+    draftChatRef.current = otherUserId;
+    drafts.load().then(() => {
+      if (alive) setInputText((cur) => cur || drafts.get(otherUserId));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [otherUserId]);
+
   useEffect(() => {
     const t = route.params?.initialText;
     if (t) setInputText(String(t));
@@ -1196,8 +1283,17 @@ export default function ChatDetailScreen({ route, navigation }) {
     navigation.navigate('VoiceCall', video ? { contact: chat, isOutgoing: true, video: true } : { contact: chat, isOutgoing: true });
   };
 
+  /* ---- mute ---- */
+  const mute = useChatMute(otherUserId);
+  const handleToggleMute = () =>
+    toggleMute([otherUserId], mute.muted, (duration) =>
+      showToast(duration === 'off' ? 'Notifications are on' : 'Notifications are muted')
+    );
+
   /* ---- photos and videos ---- */
-  const handleOpenPhotoPicker = async (fromCamera = false) => {
+  // `mode`: 'new' (from the chat), or from inside the preview 'swap' (replaces the one on screen,
+  // keeping its caption) and 'add' (more of them)
+  const handleOpenPhotoPicker = async (fromCamera = false, mode = 'new') => {
     setAttachmentSheetVisible(false);
     if (fromCamera && !(await askForCamera())) return;
     // 1280 px at 0.7: sharp on any phone screen, and about 150-250 KB instead of ~500 KB, so a photo
@@ -1211,23 +1307,38 @@ export default function ChatDetailScreen({ route, navigation }) {
       maxHeight: 1280,
       includeBase64: true,
       formatAsMp4: true,
+      selectionLimit: mode === 'swap' ? 1 : MAX_PICKED - (mode === 'add' ? picked.length : 0),
     };
     const action = fromCamera ? launchCamera : launchImageLibrary;
     action(options, (res) => {
       if (res.didCancel || !res.assets || res.assets.length === 0) return;
-      const asset = res.assets[0];
-      if (isVideoAsset(asset) && asset.fileSize > MAX_VIDEO_BYTES) {
+      const tooLarge = res.assets.filter((x) => isVideoAsset(x) && x.fileSize > MAX_VIDEO_BYTES);
+      // Some older phones ignore selectionLimit
+      const assets = res.assets.filter((x) => !tooLarge.includes(x)).slice(0, options.selectionLimit);
+      if (!assets.length) {
         appAlert(
           'Video too large',
-          `Videos can be up to ${MAX_VIDEO_LABEL}. This one is ${formatBytes(asset.fileSize)}.`,
+          tooLarge.length === 1
+            ? `Videos can be up to ${MAX_VIDEO_LABEL}. This one is ${formatBytes(tooLarge[0].fileSize)}.`
+            : `Videos can be up to ${MAX_VIDEO_LABEL}.`,
           [{ text: 'OK' }]
         );
         return;
       }
-      setPickedImage(asset);
-      // Swapping the photo from inside the preview keeps the caption (and view once) already set
-      if (!imagePreviewModalVisible) {
-        setImageCaption('');
+      setPickNote(
+        tooLarge.length
+          ? `${tooLarge.length === 1 ? '1 video was' : `${tooLarge.length} videos were`} left out: videos can be up to ${MAX_VIDEO_LABEL}`
+          : ''
+      );
+      const added = assets.map((asset) => ({ asset, caption: '' }));
+      if (mode === 'swap') {
+        setPicked((list) => list.map((p, i) => (i === pickedIndex ? { ...p, asset: assets[0] } : p)));
+      } else if (mode === 'add') {
+        setPicked((list) => [...list, ...added]);
+        setPickedIndex(picked.length); // show the first of the new ones
+      } else {
+        setPicked(added);
+        setPickedIndex(0);
         setViewOnce(false);
       }
       setImagePreviewModalVisible(true);
@@ -1255,18 +1366,31 @@ export default function ChatDetailScreen({ route, navigation }) {
     }
   };
 
-  const handleSendPickedImage = async () => {
-    if (!pickedImage?.uri && !pickedImage?.base64) return;
-    const asset = pickedImage;
-    const captionText = imageCaption.trim();
+  // Takes the one at `index` out again (offered while there are several)
+  const removePicked = (index) => {
+    setPicked((list) => list.filter((_, i) => i !== index));
+    setPickedIndex((i) => Math.min(i > index ? i - 1 : i, picked.length - 2));
+  };
+
+  const handleSendPicked = async () => {
+    const items = picked.filter((p) => p.asset?.uri || p.asset?.base64);
+    if (!items.length) return;
     // View once: 1:1 chats only (in a group the first person to open it would delete it for all)
     const once = viewOnce && !isGroup;
-    const onceMeta = once ? { view_once: true } : {};
-    setPickedImage(null);
-    setImageCaption('');
+    setPicked([]);
+    setPickedIndex(0);
+    setPickNote('');
     setViewOnce(false);
     setImagePreviewModalVisible(false);
+    // One after the other, so they arrive in the order they were chosen. Only the first one
+    // answers the quoted message.
+    for (let i = 0; i < items.length; i++) {
+      await sendPickedItem(items[i].asset, items[i].caption.trim(), once, { standalone: i > 0 });
+    }
+  };
 
+  const sendPickedItem = async (asset, captionText, once, sendOptions) => {
+    const onceMeta = once ? { view_once: true } : {};
     if (isVideoAsset(asset)) {
       if (!asset.uri) return;
       const type = asset.type || 'video/mp4';
@@ -1286,7 +1410,8 @@ export default function ChatDetailScreen({ route, navigation }) {
           height: asset.height || null,
           ...onceMeta,
         },
-        { kind: 'video', uri: asset.uri, name: asset.fileName || `video.${ext}`, type, size: asset.fileSize || null, viewOnce: once }
+        { kind: 'video', uri: asset.uri, name: asset.fileName || `video.${ext}`, type, size: asset.fileSize || null, viewOnce: once },
+        sendOptions
       );
       return;
     }
@@ -1303,7 +1428,8 @@ export default function ChatDetailScreen({ route, navigation }) {
         ...(polaroid && !once ? { style: PHOTO_STYLE_POLAROID } : {}),
         ...onceMeta,
       },
-      asset.base64 ? { kind: 'image', base64: asset.base64, ext, fileUri: asset.uri || null, viewOnce: once } : null
+      asset.base64 ? { kind: 'image', base64: asset.base64, ext, fileUri: asset.uri || null, viewOnce: once } : null,
+      sendOptions
     );
   };
 
@@ -1429,6 +1555,8 @@ export default function ChatDetailScreen({ route, navigation }) {
     recordPulseAnim,
     playingAudioId,
     audioPlaybackProgress,
+    voiceSpeed,
+    handleNextVoiceSpeed,
     handleStartAudioRecord,
     handleCancelAudioRecord,
     handleSendAudioRecord,
@@ -1504,20 +1632,22 @@ export default function ChatDetailScreen({ route, navigation }) {
   /* ---- scrolling, jumping, search ---- */
   // Scrolls to a message (a search match's id, or the quote of a reply) and flashes it. A quoted
   // message older than what's loaded is fetched page by page, like scrolling up to it.
-  const jumpToMessage = async (ref) => {
+  const jumpToMessage = async (ref, maxPages = MAX_JUMP_PAGES) => {
     if (isNoteQuote(ref)) return;
     let idx = findQuotedMessage(messagesRef.current, ref);
+    let more = hasMore;
     if (idx < 0 && hasMore) {
       showToast('Finding the message…');
-      for (let page = 0; page < MAX_JUMP_PAGES && idx < 0; page++) {
+      for (let page = 0; page < maxPages && idx < 0; page++) {
         const result = await loadOlderMessages();
+        more = result ? result.more : more;
         await new Promise((resolve) => setTimeout(resolve, 60)); // let the page reach the screen
         idx = findQuotedMessage(messagesRef.current, ref);
         if (!result?.more) break;
       }
     }
     if (idx < 0) {
-      showToast('That message isn’t available anymore');
+      showToast(more ? 'Couldn’t reach that message. Try again' : 'That message isn’t available anymore');
       return;
     }
     const id = String(messagesRef.current[idx].id);
@@ -1526,6 +1656,27 @@ export default function ChatDetailScreen({ route, navigation }) {
     setHighlightId(id);
     setTimeout(() => setHighlightId((cur) => (cur === id ? null : cur)), 1600);
   };
+
+  // Opened from "Starred messages": go to that message once the chat's latest page is in (or, when
+  // offline, with what's saved on the phone)
+  const jumpTo = route.params?.jumpTo;
+  useEffect(() => {
+    if (!jumpTo?.id) return undefined;
+    let tries = 0;
+    let timer = null;
+    const go = () => {
+      tries += 1;
+      if (!historyLoadedRef.current && tries < 20) {
+        timer = setTimeout(go, 200);
+        return;
+      }
+      stickRef.current = false; // the chat must not settle on the newest message now
+      // A moment for the page to reach the screen
+      timer = setTimeout(() => rowHandlersRef.current.onOpenFar?.(jumpTo.id), 350);
+    };
+    go();
+    return () => clearTimeout(timer);
+  }, [jumpTo]);
 
   const matches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -1655,9 +1806,12 @@ export default function ChatDetailScreen({ route, navigation }) {
     onReply: handleStartReply,
     onFailedPress: handleFailedPress,
     onPlayAudio: handleTogglePlayAudio,
+    onNextVoiceSpeed: handleNextVoiceSpeed,
     onRevealFlash: handleRevealFlash,
     onToggleSplit: handleToggleSplitPaid,
-    onJumpToReply: jumpToMessage,
+    onJumpToReply: (ref) => jumpToMessage(ref),
+    // A starred or pinned message can be far back
+    onOpenFar: (id) => jumpToMessage(id, MAX_FAR_JUMP_PAGES),
     onOpenDocument: openDocument,
     onOpenVideo: handleOpenVideo,
     onOpenViewOnce: handleOpenViewOnce,
@@ -1672,6 +1826,7 @@ export default function ChatDetailScreen({ route, navigation }) {
       onReply: call('onReply'),
       onFailedPress: call('onFailedPress'),
       onPlayAudio: call('onPlayAudio'),
+      onNextVoiceSpeed: call('onNextVoiceSpeed'),
       onRevealFlash: call('onRevealFlash'),
       onToggleSplit: call('onToggleSplit'),
       onJumpToReply: call('onJumpToReply'),
@@ -1706,7 +1861,9 @@ export default function ChatDetailScreen({ route, navigation }) {
         mediaHidden={!prefs.autoDownload && item.sender !== 'me' && !revealedImageIds.has(String(item.id))}
         onRevealImage={handleRevealImage}
         highlighted={activeHighlight === String(item.id)}
+        starred={starredIds.has(String(item.id))}
         playing={playingAudioId === item.id}
+        voiceSpeed={playingAudioId === item.id ? voiceSpeed : 0}
         progress={audioPlaybackProgress[item.id] || 0}
         onOpenImage={setFullImageViewerUrl}
         navigation={navigation}
@@ -1724,7 +1881,9 @@ export default function ChatDetailScreen({ route, navigation }) {
       revealedImageIds,
       handleRevealImage,
       activeHighlight,
+      starredIds,
       playingAudioId,
+      voiceSpeed,
       audioPlaybackProgress,
       navigation,
       isGroup,
@@ -1861,6 +2020,11 @@ export default function ChatDetailScreen({ route, navigation }) {
         bottomInset={composerInset - SPACE.sm}
       >
         <ChatWallpaper bg={chatVibe.bg} ink={wallpaperInk} dark={chatVibe.dark} pattern={chatVibe.pattern} />
+        <PinnedBar
+          pinned={pinned}
+          onOpen={() => jumpToMessage(pinned.id, MAX_FAR_JUMP_PAGES)}
+          onUnpin={isGroup && !isGroupMember ? null : confirmUnpin}
+        />
         <View style={styles.chatArea}>
           {/* FlashList in chat mode: opens at the newest message (no jump from the top), keeps the
               reading position when older messages load above, and follows new messages while
@@ -1915,7 +2079,7 @@ export default function ChatDetailScreen({ route, navigation }) {
                 title="No messages yet"
                 text={isGroup ? 'Say hi to the group to get things going.' : `Say hi to ${contactName} to start the conversation.`}
                 actionLabel="Say hi 👋"
-                onAction={() => setInputText('Hi 👋')}
+                onAction={() => handleInputChange('Hi 👋')}
                 colors={{ title: ink.text, text: ink.muted }}
                 compact
               />
@@ -1993,47 +2157,30 @@ export default function ChatDetailScreen({ route, navigation }) {
 
       {/* ============ message actions ============ */}
       <Sheet visible={actionSheetVisible} onClose={() => setActionSheetVisible(false)}>
-        {/* The message, then React, then the actions (label left, icon right) */}
-        {stickerOf(selectedMsgForAction?.metadata) ? (
-          <View style={[styles.actionPreview, { alignItems: 'center' }]}>
-            <StickerArt sticker={selectedMsgForAction.metadata} size={96} placeholderColor={theme.placeholder} />
-          </View>
-        ) : !!selectedMsgForAction?.text && (
-          <View style={styles.actionPreview}>
-            <Text style={styles.actionPreviewText} numberOfLines={3}>
-              {stripMd(selectedMsgForAction.text)}
-            </Text>
-          </View>
-        )}
-        {canReactTo(selectedMsgForAction) && (
-          <>
-            <Text style={styles.actionSectionTitle}>React</Text>
-            <View style={styles.reactionBar}>
-              {QUICK_REACTIONS.map((e) => {
-                const on = selectedMsgForAction?.reactions?.some((r) => r.emoji === e && isSameUser(r.user_id, currentUserId));
-                return (
-                  <TouchableOpacity
-                    key={e}
-                    style={[styles.reactionBarBtn, on && styles.reactionBarBtnOn]}
-                    onPress={() => handleReact(selectedMsgForAction, e)}
-                    accessibilityLabel={`React ${e}`}
-                  >
-                    <Text style={styles.reactionBarEmoji}>{e}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[styles.reactionBarBtn, styles.reactionMoreBtn]}
-                onPress={() => setMoreReactionsOpen((v) => !v)}
-                accessibilityLabel="More reactions"
-              >
-                <CustomIcon name={moreReactionsOpen ? 'chevron-up' : 'plus'} size={20} color={theme.textSecondary} />
-              </TouchableOpacity>
+        {/* Scrolls on small phones and with large text, so the last action never ends up off screen */}
+        <ScrollView
+          style={styles.actionScroll}
+          contentContainerStyle={styles.actionScrollContent}
+          alwaysBounceVertical={false}
+          keyboardShouldPersistTaps="always"
+        >
+          {/* The message, then React, then the actions (label left, icon right) */}
+          {stickerOf(selectedMsgForAction?.metadata) ? (
+            <View style={[styles.actionPreview, { alignItems: 'center' }]}>
+              <StickerArt sticker={selectedMsgForAction.metadata} size={96} placeholderColor={theme.placeholder} />
             </View>
-            {moreReactionsOpen && (
-              // Right here in the sheet, scrolling: about four rows show, the half row hints at more
-              <ScrollView style={styles.reactionGridScroll} contentContainerStyle={styles.reactionGrid} nestedScrollEnabled showsVerticalScrollIndicator={false}>
-                {MORE_REACTIONS.map((e) => {
+          ) : !!selectedMsgForAction?.text && (
+            <View style={styles.actionPreview}>
+              <Text style={styles.actionPreviewText} numberOfLines={3}>
+                {stripMd(selectedMsgForAction.text)}
+              </Text>
+            </View>
+          )}
+          {canReactTo(selectedMsgForAction) && (
+            <>
+              <Text style={styles.actionSectionTitle}>React</Text>
+              <View style={styles.reactionBar}>
+                {QUICK_REACTIONS.map((e) => {
                   const on = selectedMsgForAction?.reactions?.some((r) => r.emoji === e && isSameUser(r.user_id, currentUserId));
                   return (
                     <TouchableOpacity
@@ -2046,35 +2193,73 @@ export default function ChatDetailScreen({ route, navigation }) {
                     </TouchableOpacity>
                   );
                 })}
-              </ScrollView>
-            )}
-          </>
-        )}
-        <ActionRow
-          first
-          icon="corner-up-left"
-          label="Reply"
-          onPress={() => {
-            setActionSheetVisible(false);
-            if (selectedMsgForAction) handleStartReply(selectedMsgForAction);
-          }}
-        />
-        {canSaveSelectedSticker && (
-          <ActionRow icon="star" label="Add to my stickers" onPress={handleSaveSticker} />
-        )}
-        {canForward(selectedMsgForAction) && (
-          <ActionRow icon="corner-up-right" label="Forward" onPress={handleForwardMessage} />
-        )}
-        {isPlainTextMessage(selectedMsgForAction) && (
-          <ActionRow icon="share-2" label="Share text" onPress={handleShareMessage} />
-        )}
-        {selectedMsgForAction?.sender === 'me' && isPlainTextMessage(selectedMsgForAction) && (
-          <ActionRow icon="edit-2" label="Edit message" onPress={handleTriggerEdit} />
-        )}
-        <ActionRow icon="trash-2" label="Delete for me" color={theme.danger} onPress={() => handleDeleteMessageAction(false)} />
-        {selectedMsgForAction?.sender === 'me' && (
-          <ActionRow icon="trash" label="Delete for everyone" color={theme.danger} onPress={() => handleDeleteMessageAction(true)} />
-        )}
+                <TouchableOpacity
+                  style={[styles.reactionBarBtn, styles.reactionMoreBtn]}
+                  onPress={() => setMoreReactionsOpen((v) => !v)}
+                  accessibilityLabel="More reactions"
+                >
+                  <CustomIcon name={moreReactionsOpen ? 'chevron-up' : 'plus'} size={20} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              {moreReactionsOpen && (
+                // Right here in the sheet, scrolling: about four rows show, the half row hints at more
+                <ScrollView style={styles.reactionGridScroll} contentContainerStyle={styles.reactionGrid} nestedScrollEnabled showsVerticalScrollIndicator={false}>
+                  {MORE_REACTIONS.map((e) => {
+                    const on = selectedMsgForAction?.reactions?.some((r) => r.emoji === e && isSameUser(r.user_id, currentUserId));
+                    return (
+                      <TouchableOpacity
+                        key={e}
+                        style={[styles.reactionBarBtn, on && styles.reactionBarBtnOn]}
+                        onPress={() => handleReact(selectedMsgForAction, e)}
+                        accessibilityLabel={`React ${e}`}
+                      >
+                        <Text style={styles.reactionBarEmoji}>{e}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </ScrollView>
+              )}
+            </>
+          )}
+          <ActionRow
+            first
+            icon="corner-up-left"
+            label="Reply"
+            onPress={() => {
+              setActionSheetVisible(false);
+              if (selectedMsgForAction) handleStartReply(selectedMsgForAction);
+            }}
+          />
+          {!!copyableText(selectedMsgForAction) && (
+            <ActionRow icon="copy" label="Copy" onPress={handleCopyMessage} />
+          )}
+          {canSaveSelectedSticker && (
+            <ActionRow icon="smile" label="Add to my stickers" onPress={handleSaveSticker} />
+          )}
+          {canStarOrPin(selectedMsgForAction) && (
+            <ActionRow
+              icon={selectedStarred ? 'star-filled' : 'star'}
+              label={selectedStarred ? 'Remove star' : 'Star'}
+              onPress={handleToggleStar}
+            />
+          )}
+          {canStarOrPin(selectedMsgForAction) && !(isGroup && !isGroupMember) && (
+            <ActionRow icon="pin" label={selectedPinned ? 'Unpin' : 'Pin for everyone'} onPress={handleTogglePin} />
+          )}
+          {canForward(selectedMsgForAction) && (
+            <ActionRow icon="corner-up-right" label="Forward" onPress={handleForwardMessage} />
+          )}
+          {isPlainTextMessage(selectedMsgForAction) && (
+            <ActionRow icon="share-2" label="Share text" onPress={handleShareMessage} />
+          )}
+          {selectedMsgForAction?.sender === 'me' && isPlainTextMessage(selectedMsgForAction) && (
+            <ActionRow icon="edit-2" label="Edit message" onPress={handleTriggerEdit} />
+          )}
+          <ActionRow icon="trash-2" label="Delete for me" color={theme.danger} onPress={() => handleDeleteMessageAction(false)} />
+          {selectedMsgForAction?.sender === 'me' && (
+            <ActionRow icon="trash" label="Delete for everyone" color={theme.danger} onPress={() => handleDeleteMessageAction(true)} />
+          )}
+        </ScrollView>
       </Sheet>
 
       {/* ============ contact profile ============ */}
@@ -2094,6 +2279,9 @@ export default function ChatDetailScreen({ route, navigation }) {
             setProfileOpen(false);
             startCall(true);
           }}
+          muted={mute.muted}
+          muteLabel={mute.label}
+          onToggleMute={handleToggleMute}
           blocked={blocked}
           onToggleBlock={blocked ? confirmUnblock : confirmBlock}
           onReport={() => {
@@ -2320,7 +2508,13 @@ export default function ChatDetailScreen({ route, navigation }) {
               <TouchableOpacity onPress={() => setImagePreviewModalVisible(false)}>
                 <CustomIcon name="x" size={24} color="#FFFFFF" />
               </TouchableOpacity>
-              <Text style={styles.previewTitle}>{isVideoAsset(pickedImage) ? 'Send video' : 'Send photo'}</Text>
+              <Text style={styles.previewTitle}>
+                {picked.length > 1
+                  ? `Send ${picked.length} ${picked.some((p) => isVideoAsset(p.asset)) ? 'items' : 'photos'}`
+                  : isVideoAsset(pickedImage)
+                    ? 'Send video'
+                    : 'Send photo'}
+              </Text>
               {(canShareVibe || isGroup) && !viewOnce && !isVideoAsset(pickedImage) ? (
                 <TouchableOpacity
                   style={[styles.polaroidToggle, polaroid && styles.polaroidToggleOn]}
@@ -2367,21 +2561,69 @@ export default function ChatDetailScreen({ route, navigation }) {
               <View style={styles.onceHint}>
                 <ViewOnceMark size={16} />
                 <Text style={styles.onceHintText}>
-                  {`${contactName} can open it one time. Then it’s deleted for good.`}
+                  {picked.length > 1
+                    ? `${contactName} can open each of them one time. Then they’re deleted for good.`
+                    : `${contactName} can open it one time. Then it’s deleted for good.`}
                 </Text>
               </View>
             )}
+            {!!pickNote && <Text style={styles.previewNote}>{pickNote}</Text>}
+            <ScrollView
+              horizontal
+              style={styles.previewStrip}
+              contentContainerStyle={styles.previewStripContent}
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+            >
+              {picked.length > 1 &&
+                picked.map((p, i) => {
+                  const on = i === pickedIndex;
+                  const what = `${isVideoAsset(p.asset) ? 'video' : 'photo'} ${i + 1}`;
+                  return (
+                    <TouchableOpacity
+                      key={`${p.asset.uri || ''}_${i}`}
+                      style={[styles.previewThumb, on && styles.previewThumbOn]}
+                      onPress={() => (on ? removePicked(i) : setPickedIndex(i))}
+                      activeOpacity={0.8}
+                      accessibilityRole="button"
+                      accessibilityLabel={on ? `Remove ${what}` : `Show ${what}`}
+                    >
+                      {isVideoAsset(p.asset) ? (
+                        <CustomIcon name="film" size={SIZE.icon} color={FIXED.white} />
+                      ) : (
+                        <Image source={{ uri: p.asset.uri }} style={styles.fill} resizeMode="cover" />
+                      )}
+                      {on && (
+                        <View style={styles.previewThumbRemove}>
+                          <CustomIcon name="trash-2" size={SIZE.icon} color={FIXED.white} />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              {picked.length < MAX_PICKED && (
+                <TouchableOpacity
+                  style={styles.previewThumb}
+                  onPress={() => handleOpenPhotoPicker(false, 'add')}
+                  activeOpacity={0.8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add more photos"
+                >
+                  <CustomIcon name="plus" size={SIZE.iconLg} color={FIXED.white} />
+                </TouchableOpacity>
+              )}
+            </ScrollView>
             <SafeAreaView edges={['bottom']} style={styles.previewBottom}>
               <TouchableOpacity
                 style={styles.previewTool}
-                onPress={() => handleOpenPhotoPicker(false)}
-                accessibilityLabel="Choose a photo or video from your gallery"
+                onPress={() => handleOpenPhotoPicker(false, 'swap')}
+                accessibilityLabel="Choose another photo or video"
               >
                 <CustomIcon name="image" size={21} color="#FFFFFF" />
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.previewTool}
-                onPress={() => handleOpenPhotoPicker(true)}
+                onPress={() => handleOpenPhotoPicker(true, 'swap')}
                 accessibilityLabel="Take another photo"
               >
                 <CustomIcon name="camera" size={21} color="#FFFFFF" />
@@ -2413,7 +2655,7 @@ export default function ChatDetailScreen({ route, navigation }) {
               )}
               <TouchableOpacity
                 style={styles.previewSend}
-                onPress={handleSendPickedImage}
+                onPress={handleSendPicked}
                 accessibilityRole="button"
                 accessibilityLabel={viewOnce ? 'Send, view once' : 'Send'}
               >

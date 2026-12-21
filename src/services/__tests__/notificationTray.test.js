@@ -5,7 +5,7 @@ const clearChats = jest.fn(async () => 1);
 const clearAll = jest.fn(async () => true);
 NativeModules.NotificationTray = { clearChats, clearAll };
 
-const { chatThreadKey, clearChatNotifications, clearNotificationKeys, clearAllNotifications } = require('../notificationTray');
+const { chatNameFromPush, chatThreadKey, clearChatNotifications, clearNotificationKeys, clearAllNotifications } = require('../notificationTray');
 
 beforeEach(() => {
   clearChats.mockClear();
@@ -15,6 +15,13 @@ beforeEach(() => {
 test('the chat key matches the server\'s (notifications.chat_thread_key)', () => {
   expect(chatThreadKey('+919600000001')).toBe('chat_+919600000001');
   expect(chatThreadKey('grp_abc')).toBe('chat_grp_abc');
+});
+
+test('a tapped notification opens the chat under the plain name, not "Sadha (3 messages)"', () => {
+  expect(chatNameFromPush('Sadha', 'Sadha (3 messages)')).toBe('Sadha');
+  expect(chatNameFromPush(undefined, 'Sadha (3 messages)')).toBe('Sadha');
+  expect(chatNameFromPush('', 'Appa (home)')).toBe('Appa (home)');
+  expect(chatNameFromPush(undefined, undefined)).toBe('');
 });
 
 test('clears the notifications of the given chats, once each, skipping empty ids', async () => {

@@ -4,13 +4,24 @@
  */
 
 import { NativeModules, NativeEventEmitter, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { uploadAudioApi } from './api';
 
 const { AudioModule } = NativeModules;
 const audioEmitter = AudioModule ? new NativeEventEmitter(AudioModule) : null;
 
+// How fast voice notes play: tapping the speed goes round these. The choice is kept on this phone.
+export const VOICE_SPEEDS = [1, 1.5, 2];
+const SPEED_KEY = 'flick_voice_speed';
+const PROGRESS_TICK_MS = 100;
+// The player says when a note has ended. If it never does, the bubble stops this long after the
+// note should have ended (a slow connection can make it play longer than its length)
+const END_GRACE_MS = 20000;
+
 class AudioService {
   constructor() {
+    this.speed = 1;
+    this.speedLoaded = null;
     this.activePlayerListeners = [];
     this.playbackInterval = null;
     this.isNativeAvailable = !!AudioModule;
@@ -52,6 +63,35 @@ class AudioService {
     } finally {
       this.recording = false;
     }
+  }
+
+  /** Can this build change the speed? (Not before the app was updated with the native part.) */
+  canChangeSpeed() {
+    return this.isNativeAvailable && typeof AudioModule.setPlaybackSpeed === 'function';
+  }
+
+  /** The speed voice notes play at, as chosen last time. */
+  async loadSpeed() {
+    if (!this.speedLoaded) {
+      this.speedLoaded = (async () => {
+        try {
+          const saved = Number(await AsyncStorage.getItem(SPEED_KEY));
+          if (VOICE_SPEEDS.includes(saved)) this.speed = saved;
+        } catch (_) {}
+        if (this.speed !== 1 && this.canChangeSpeed()) await AudioModule.setPlaybackSpeed(this.speed).catch(() => {});
+      })();
+    }
+    await this.speedLoaded;
+    return this.speed;
+  }
+
+  /** 1 → 1.5 → 2 → 1, also while a note is playing. Returns the new speed. */
+  nextSpeed() {
+    if (!this.canChangeSpeed()) return this.speed;
+    this.speed = VOICE_SPEEDS[(VOICE_SPEEDS.indexOf(this.speed) + 1) % VOICE_SPEEDS.length];
+    AudioModule.setPlaybackSpeed(this.speed).catch(() => {});
+    AsyncStorage.setItem(SPEED_KEY, String(this.speed)).catch(() => {});
+    return this.speed;
   }
 
   /** True while a voice note plays (or is paused) or is being recorded. */
@@ -106,27 +146,27 @@ class AudioService {
         this.activePlayerListeners.push(sub, errSub);
       }
 
-      // 2. Start native playback
+      // 2. Start native playback (at the chosen speed)
+      await this.loadSpeed();
       const playInfo = await AudioModule.playAudio(uriOrUrl);
-      const durationSeconds = playInfo?.durationSeconds || 5;
+      const durationMs = Math.max(playInfo?.durationMs || (playInfo?.durationSeconds || 5) * 1000, 500);
 
       // 3. Track smooth progress updates for waveform animation
       if (typeof onProgress === 'function') {
-        const tickIntervalMs = 100;
-        const totalTicks = (durationSeconds * 1000) / tickIntervalMs;
-        const progressIncrement = 1 / Math.max(totalTicks, 10);
-        let currentProg = 0;
-
+        let playedMs = 0;
+        let last = Date.now();
+        clearInterval(this.playbackInterval);
         this.playbackInterval = setInterval(() => {
-          currentProg += progressIncrement;
-          if (currentProg >= 1) {
-            this.cleanupPlayback();
-            onProgress(1);
+          const now = Date.now();
+          playedMs += (now - last) * (this.canChangeSpeed() ? this.speed : 1);
+          last = now;
+          if (playedMs >= durationMs + END_GRACE_MS) {
+            this.stopAudio();
             if (typeof onComplete === 'function') onComplete();
           } else {
-            onProgress(currentProg);
+            onProgress(Math.min(playedMs / durationMs, 1));
           }
-        }, tickIntervalMs);
+        }, PROGRESS_TICK_MS);
       }
 
       return true;

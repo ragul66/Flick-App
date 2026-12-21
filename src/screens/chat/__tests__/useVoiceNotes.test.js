@@ -8,6 +8,9 @@ jest.mock('../../../services/audioService', () => ({
     stopRecording: jest.fn(async () => ({ uri: 'file:///cache/note.m4a', base64: 'data:audio/m4a;base64,AAAA' })),
     stopAudio: jest.fn(),
     playAudio: jest.fn(),
+    canChangeSpeed: jest.fn(() => true),
+    loadSpeed: jest.fn(async () => 1),
+    nextSpeed: jest.fn(() => 1.5),
   },
 }));
 jest.mock('../../../services/permissions', () => ({ requestMicrophonePermission: jest.fn(async () => true) }));

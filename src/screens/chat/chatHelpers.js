@@ -7,6 +7,7 @@ import { BASE_URL } from '../../services/api';
 import { BRAND, LIGHT } from '../../theme/ThemeProvider';
 
 import { serverDate } from '../../services/time';
+import { DAILY_ANSWER } from '../../services/loveContent';
 import { isGroupChat } from '../../components/GroupBits';
 
 
@@ -532,6 +533,41 @@ export const isPlainTextMessage = (m) =>
   !String(m.text || '').startsWith('📷') &&
   !String(m.text || '').startsWith('🎥') &&
   !String(m.text || '').includes('🎙️ Voice message');
+
+/**
+ * The text "Copy" puts on the clipboard: a message's words, or the caption of a photo or video.
+ * Empty when there is nothing to copy (a sticker, a voice note, a photo without a caption) and for
+ * what is only meant to be seen here (view once, flash messages).
+ */
+export function copyableText(m) {
+  const meta = m?.metadata || {};
+  if (!m || m.sender === 'system' || meta.view_once || meta.is_flash) return '';
+  if (meta.caption) return String(meta.caption).trim();
+  if (!isPlainTextMessage(m) && meta.type !== DAILY_ANSWER) return '';
+  // As it reads in the chat: **bold** without its stars. Any other * was typed, so it stays (2*3)
+  return String(m.text || '').replace(/\*\*([\s\S]+?)\*\*/g, '$1').trim();
+}
+
+/** One line that stands for a message in a list (starred messages, the pinned message): its words, or what it is. */
+export const messageLabel = (m) => {
+  const meta = m?.metadata || {};
+  const text = stripMd(m?.text).replace(/\s+/g, ' ').trim();
+  if (text && !/^(https?:|file:|content:|data:|\/uploads\/)\S+$/.test(text)) return text;
+  if (meta.type === 'video') return '🎥 Video';
+  if (meta.type === 'audio') return '🎙️ Voice message';
+  if (meta.type === 'document') return `📄 ${meta.file_name || 'Document'}`;
+  if (meta.type === 'image' || meta.media_url) return '📷 Photo';
+  return text || 'Message';
+};
+
+/** Can this message be starred or pinned? Only what the server has, and not what's meant to disappear. */
+export const canStarOrPin = (m) =>
+  !!m &&
+  m.sender !== 'system' &&
+  !UNSENT.has(m.status) &&
+  !String(m.id || '').startsWith('temp') &&
+  !m.metadata?.view_once &&
+  !m.metadata?.is_flash;
 
 export const goMeetings = (navigation, params) => {
   try {

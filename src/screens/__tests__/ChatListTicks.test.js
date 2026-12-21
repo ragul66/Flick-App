@@ -15,6 +15,7 @@ jest.mock('../../services/api', () => ({
   getAuthSession: () => ({ token: 't', user: { id: '+919800000001', username: 'Me' } }),
   logoutApi: jest.fn(),
   archiveChatApi: jest.fn(async () => true),
+  muteChatApi: jest.fn(async (peer, duration) => ({ ok: true, data: { peer_id: peer, muted: duration !== 'off', muted_until: null } })),
   apiRequest: jest.fn(async () => ({ ok: true, status: 200, json: async () => mockNotes })),
   getResolvedAvatarUrl: (u) => u,
   BASE_URL: 'https://example.test',
@@ -31,6 +32,7 @@ jest.mock('../../services/chatSocket', () => ({
     }),
     isConnected: jest.fn(() => true),
     requestOnlineSnapshot: jest.fn(),
+    notifyListeners: jest.fn((frame) => mockSocketListeners.forEach((fn) => fn(frame))),
   },
 }));
 
@@ -202,4 +204,49 @@ test('the Groups filter shows only groups', async () => {
   const chip = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Groups' && typeof n.props.onPress === 'function')[0];
   await act(async () => chip.props.onPress());
   expect([...new Set(names())]).toEqual(['Friends']);
+});
+
+// What each row says (its words joined), and whether the bell-off icon is on it
+const lines = (tree) => tree.root.findAllByType(Text).map((n) => [].concat(n.props.children).filter((c) => typeof c === 'string').join(''));
+const mutedIcons = (tree) => tree.root.findAll((n) => typeof n.type === 'string' && n.props.accessibilityLabel === 'Muted').length;
+
+test('a message typed but not sent shows as "Draft", but unread messages come first', async () => {
+  const { drafts } = require('../../services/drafts');
+  await drafts.load();
+  await act(async () => drafts.set(PRIYA, 'Naalaiku\nvaren'));
+  const tree = await renderList();
+  await act(async () => new Promise((r) => setTimeout(r, 350)));
+  expect(lines(tree)).toContain('Draft: ');
+  expect(letters(tree)).toEqual([]); // no ticks in front of a draft
+  expect(lines(tree)).not.toContain('See you at 7');
+
+  await send({ type: 'chat_message', data: { message_id: 'm4', sender_id: PRIYA, receiver_id: ME, content: 'on my way', timestamp: new Date().toISOString() } });
+  expect(lines(tree)).not.toContain('Draft: ');
+  expect(lines(tree)).toContain('on my way');
+  await act(async () => drafts.set(PRIYA, ''));
+});
+
+test('a muted chat shows the bell-off icon; muting works for selected chats and from another device', async () => {
+  const { appAlert } = require('../../services/dialog');
+  const { muteChatApi } = require('../../services/api');
+  const tree = await renderList();
+  expect(mutedIcons(tree)).toBe(0);
+  // on Flick Web
+  await send({ type: 'chat_muted', data: { peer_id: GROUP, muted: true, muted_until: null } });
+  expect(mutedIcons(tree)).toBe(1);
+  await send({ type: 'chat_muted', data: { peer_id: GROUP, muted: true, muted_until: new Date(Date.now() - 1000).toISOString() } });
+  expect(mutedIcons(tree)).toBe(0); // its time is over
+
+  // here: long-press a chat, then the bell in the header
+  const rowOf = () => tree.root.findAll((n) => typeof n.props?.onLongPress === 'function' && n.findAllByType(Text).some((t) => t.props.children === 'Arun')).pop();
+  await act(async () => rowOf().props.onLongPress());
+  const press = (label) => act(async () => tree.root.findAll((n) => n.props?.accessibilityLabel === label && n.props.onPress)[0].props.onPress());
+  await press('Mute');
+  await act(async () => appAlert.mock.calls.pop()[2].find((b) => b.text === '8 hours').onPress());
+  expect(muteChatApi).toHaveBeenCalledWith(ARUN, '8h');
+  expect(mutedIcons(tree)).toBe(1);
+  expect(lines(tree)).toContain('1 chat muted');
+  await act(async () => rowOf().props.onLongPress());
+  await press('Unmute');
+  expect(mutedIcons(tree)).toBe(0);
 });

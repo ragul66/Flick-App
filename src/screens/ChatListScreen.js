@@ -38,9 +38,12 @@ import KeyboardAvoider from '../components/KeyboardAvoider';
 import useConnection from '../components/useConnection';
 import { partnerChat, partnerName, useCouple } from '../services/couple';
 import { notes, useNotes } from '../services/notes';
+import { useDrafts } from '../services/drafts';
+import { isMuted, syncMutes, toggleMute } from '../services/chatMute';
 import LetterTick, { LETTER_LABELS } from '../components/LetterTick';
 import { MyNoteButton, NoteBubble } from '../components/Notes';
 import { lastMessageTicks, renderStatusTicks, tickFromServer } from './chat/chatHelpers';
+import { ProfilePhotoViewer } from './chat/MediaViewers';
 
 /* ----------------------------- Config ----------------------------- */
 
@@ -217,7 +220,7 @@ function PreviewTicks({ status }) {
   );
 }
 
-function PartnerPin({ couple, chat, note, onOpen, onReplyNote }) {
+function PartnerPin({ couple, chat, note, draft, onOpen, onPeek, onReplyNote }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const { prefs } = usePreferences();
@@ -242,6 +245,7 @@ function PartnerPin({ couple, chat, note, onOpen, onReplyNote }) {
   const row = chat || partnerChat(couple);
   const unread = (chat?.unread || 0) > 0;
   const last = cleanPreview(chat?.last_message || chat?.lastMessage || 'Say something sweet 💕');
+  const showDraft = !!draft && !unread;
   const avatarUrl = partner.avatar_url ? getResolvedAvatarUrl(partner.avatar_url) : null;
 
   return (
@@ -252,12 +256,19 @@ function PartnerPin({ couple, chat, note, onOpen, onReplyNote }) {
       accessibilityRole="button"
       accessibilityLabel={`Open chat with ${partnerName(couple)}${unread ? `, ${chat.unread} unread` : ''}`}
     >
-      <View style={styles.pinAvatarRing}>
+      {/* Their photo opens the same popup as in every other row */}
+      <Pressable
+        style={styles.pinAvatarRing}
+        onPress={() => onPeek({ ...row, online: chat?.online })}
+        hitSlop={6}
+        accessibilityRole="imagebutton"
+        accessibilityLabel={`${partnerName(couple)}’s photo`}
+      >
         <Avatar name={partner.name} color={partner.avatar_color || theme.brand} url={avatarUrl} size={PIN_AVATAR} />
         <View style={styles.pinHeart}>
           <Text style={styles.pinHeartText}>♥</Text>
         </View>
-      </View>
+      </Pressable>
       <View style={styles.pinBody}>
         <View style={styles.topLine}>
           <Text style={styles.pinName} numberOfLines={1}>
@@ -266,13 +277,14 @@ function PartnerPin({ couple, chat, note, onOpen, onReplyNote }) {
           {!!chat?.time && <Text style={styles.pinTime}>{formatChatTime(chat.time)}</Text>}
         </View>
         <View style={styles.previewRow}>
-          {!typing && <PreviewTicks status={lastMessageTicks(chat)} />}
+          {!typing && !showDraft && <PreviewTicks status={lastMessageTicks(chat)} />}
           <Text style={[styles.pinLast, styles.previewText, typing && styles.pinTyping]} numberOfLines={1}>
-            {typing ? (prefs.letterTicks !== false ? '✉️ writing you a letter…' : 'typing…') : last}
+            {typing ? (prefs.letterTicks !== false ? '✉️ writing you a letter…' : 'typing…') : showDraft ? <DraftPreview text={draft} /> : last}
           </Text>
         </View>
         <View style={styles.topLine}>
           <Text style={styles.pinTag}>{chat?.online ? 'Your person · online' : 'Your person · pinned'}</Text>
+          {isMuted(chat) && <MutedIcon />}
           {unread && (
             <View style={styles.pinBadge}>
               <Text style={styles.pinBadgeText}>{chat.unread > 99 ? '99+' : chat.unread}</Text>
@@ -324,6 +336,27 @@ function ListEmpty({ query, filter, failed, onStartChat, onRetry }) {
   );
 }
 
+/** "Draft: see you at…": something typed in this chat and not sent. Unread messages come first. */
+function DraftPreview({ text }) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <>
+      <Text style={styles.draftTag}>Draft: </Text>
+      {text.replace(/\s+/g, ' ').trim()}
+    </>
+  );
+}
+
+function MutedIcon() {
+  const styles = useThemedStyles(makeStyles);
+  const theme = useTheme();
+  return (
+    <View style={styles.mutedIcon} accessibilityLabel="Muted">
+      <CustomIcon name="bell-off" size={SIZE.iconSm} color={theme.muted} />
+    </View>
+  );
+}
+
 // "Archived (3)" at the top of the chat list, like WhatsApp
 function ArchivedRow({ count, unread, onOpen }) {
   const styles = useThemedStyles(makeStyles);
@@ -339,7 +372,7 @@ function ArchivedRow({ count, unread, onOpen }) {
   );
 }
 
-const ChatRow = React.memo(function ChatRow({ item, note, onReplyNote, onOpen, onPeek, onSelect, selecting, selected, typers, introDelay }) {
+const ChatRow = React.memo(function ChatRow({ item, note, draft, muted, onReplyNote, onOpen, onPeek, onSelect, selecting, selected, typers, introDelay }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const isGroup = isGroupChat(item);
@@ -347,6 +380,7 @@ const ChatRow = React.memo(function ChatRow({ item, note, onReplyNote, onOpen, o
   const unread = item.unread > 0;
   const lastMsg = cleanPreview(item.last_message || item.lastMessage || item.quote || 'Tap to chat');
   const typingText = isGroup && typers?.length ? typingLabel(typers) : '';
+  const showDraft = !!draft && !unread && !typingText;
 
   return (
     <FadeIn enabled={introDelay != null} delay={introDelay || 0} offset={14}>
@@ -384,13 +418,14 @@ const ChatRow = React.memo(function ChatRow({ item, note, onReplyNote, onOpen, o
         </View>
 
         <View style={styles.bottomLine}>
-          {!typingText && <PreviewTicks status={lastMessageTicks(item)} />}
+          {!typingText && !showDraft && <PreviewTicks status={lastMessageTicks(item)} />}
           <Text
             style={[styles.lastMessage, unread && styles.lastMessageUnread, !!typingText && styles.lastMessageTyping]}
             numberOfLines={1}
           >
-            {typingText || lastMsg}
+            {typingText || (showDraft ? <DraftPreview text={draft} /> : lastMsg)}
           </Text>
+          {muted && <MutedIcon />}
           {unread && (
             <View style={styles.unreadBadge}>
               <Text style={styles.unreadText}>{item.unread > 99 ? '99+' : item.unread}</Text>
@@ -429,6 +464,7 @@ export default function ChatListScreen({ navigation }) {
   const [syncFailed, setSyncFailed] = useState(false); // last sync couldn't reach the server
   const [refreshing, setRefreshing] = useState(false);
   const [peekChat, setPeekChat] = useState(null);
+  const [peekPhotoOpen, setPeekPhotoOpen] = useState(false); // the popup's photo, full screen
   const [selectedIds, setSelectedIds] = useState([]); // chats picked with a long press
   const countedIdsRef = useRef(new Set()); // message ids already added to an unread badge
   const [showArchived, setShowArchived] = useState(false);
@@ -439,6 +475,9 @@ export default function ChatListScreen({ navigation }) {
 
   const fabAnim = useRef(new Animated.Value(0)).current;
   const fabPress = useRef(new Animated.Value(1)).current;
+
+  const allDrafts = useDrafts(); // chat id -> typed but not sent
+  useEffect(() => syncMutes(chats), [chats]); // so an open chat knows whether it's muted
 
   /* ---- State helpers ---- */
 
@@ -725,6 +764,14 @@ export default function ChatListScreen({ navigation }) {
         updateChats((prev) =>
           prev.map((c) => (c.id === peer || isSameUser(c.id, peer) ? { ...c, archived: !!data.archived } : c))
         );
+      } else if (type === 'chat_muted' && data?.peer_id) {
+        // Muted / unmuted in that chat, on Flick Web or another of my devices
+        const peer = String(data.peer_id);
+        updateChats((prev) =>
+          prev.map((c) =>
+            c.id === peer || isSameUser(c.id, peer) ? { ...c, muted: !!data.muted, muted_until: data.muted_until || null } : c
+          )
+        );
       } else if (type === 'read_sync' && data?.peer_id) {
         // Read on Flick Web: clear the unread badge here too
         const peer = String(data.peer_id);
@@ -828,6 +875,7 @@ export default function ChatListScreen({ navigation }) {
   const handleMenuAction = (action) => {
     setMenuVisible(false);
     if (action === 'new_group') navigation.navigate('NewGroup');
+    else if (action === 'starred') navigation.navigate('Starred');
     else if (action === 'linked_devices') navigation.navigate('LinkedDevices');
     else if (action === 'logout') confirmLogout();
     else if (action === 'settings') navigation.navigate('Settings');
@@ -938,6 +986,14 @@ export default function ChatListScreen({ navigation }) {
     [updateChats, showSnack]
   );
 
+  const selectedMuted = selectedIds.length > 0 && chats.filter((c) => selectedIds.includes(String(c.id))).every(isMuted);
+  const muteSelected = () =>
+    toggleMute(selectedIds, selectedMuted, (duration) => {
+      const n = selectedIds.length;
+      setSelectedIds([]);
+      showSnack(`${n} ${n === 1 ? 'chat' : 'chats'} ${duration === 'off' ? 'unmuted' : 'muted'}`);
+    });
+
   /* ---- Render pieces ---- */
 
   const renderChatItem = useCallback(
@@ -947,6 +1003,8 @@ export default function ChatListScreen({ navigation }) {
         introDelay={introRef.current && index < 10 ? 60 + index * 35 : undefined}
         item={item}
         note={isGroupChat(item) ? undefined : noteByUser.get(String(item.id)) || noteByUser.get(item.phone_number)}
+        draft={allDrafts[item.id]}
+        muted={isMuted(item)}
         onReplyNote={replyToNote}
         onOpen={openChat}
         onPeek={setPeekChat}
@@ -956,7 +1014,7 @@ export default function ChatListScreen({ navigation }) {
         typers={groupTyping[item.id]}
       />
     ),
-    [openChat, replyToNote, noteByUser, groupTyping, toggleSelect, selectedIds]
+    [openChat, replyToNote, noteByUser, groupTyping, toggleSelect, selectedIds, allDrafts]
   );
 
   // Rows only glide in the first time the list appears, never on later updates
@@ -1022,14 +1080,24 @@ export default function ChatListScreen({ navigation }) {
             </TouchableOpacity>
             <Text style={styles.headerSubTitle}>{selectedIds.length}</Text>
           </View>
-          <TouchableOpacity
-            style={styles.iconBtn}
-            onPress={() => setArchived(selectedIds, !showArchived)}
-            activeOpacity={0.7}
-            accessibilityLabel={showArchived ? 'Unarchive' : 'Archive'}
-          >
-            <CustomIcon name="archive" size={SIZE.icon} color={theme.text} />
-          </TouchableOpacity>
+          <View style={styles.headerActions}>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={muteSelected}
+              activeOpacity={0.7}
+              accessibilityLabel={selectedMuted ? 'Unmute' : 'Mute'}
+            >
+              <CustomIcon name={selectedMuted ? 'bell' : 'bell-off'} size={SIZE.icon} color={theme.text} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.iconBtn}
+              onPress={() => setArchived(selectedIds, !showArchived)}
+              activeOpacity={0.7}
+              accessibilityLabel={showArchived ? 'Unarchive' : 'Archive'}
+            >
+              <CustomIcon name="archive" size={SIZE.icon} color={theme.text} />
+            </TouchableOpacity>
+          </View>
         </View>
       ) : showArchived ? (
         <View style={styles.header}>
@@ -1134,7 +1202,9 @@ export default function ChatListScreen({ navigation }) {
                       couple={couple}
                       chat={partnerRow}
                       note={noteByUser.get(partnerId)}
+                      draft={allDrafts[partnerRow?.id || partnerId]}
                       onOpen={openChat}
+                      onPeek={setPeekChat}
                       onReplyNote={replyToNote}
                     />
                   )}
@@ -1208,10 +1278,16 @@ export default function ChatListScreen({ navigation }) {
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setPeekChat(null)} />
           {peekChat && (
             <View style={styles.peekCard}>
-              <View style={styles.peekAvatarWrap}>
+              <TouchableOpacity
+                style={styles.peekAvatarWrap}
+                activeOpacity={0.8}
+                onPress={() => setPeekPhotoOpen(true)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`View ${peekChat.name || peekChat.username || peekChat.phone_number}’s photo`}
+              >
                 <ChatAvatar chat={peekChat} size={SIZE.avatarXl} />
                 {peekOnline && <View style={[styles.onlineBadge, styles.peekOnline]} />}
-              </View>
+              </TouchableOpacity>
               <Text style={styles.peekName} numberOfLines={1}>
                 {peekChat.name || peekChat.username || peekChat.phone_number}
               </Text>
@@ -1252,6 +1328,17 @@ export default function ChatListScreen({ navigation }) {
             </View>
           )}
         </View>
+        {/* Inside the popup's Modal, so closing the photo comes back to the popup */}
+        {peekChat && (
+          <ProfilePhotoViewer
+            visible={peekPhotoOpen}
+            name={peekChat.name || peekChat.username || peekChat.phone_number}
+            url={peekChat.avatar_url || peekChat.avatarUrl}
+            color={peekChat.avatarColor || peekChat.avatar_color || BRAND}
+            initials={peekChat.avatar || undefined}
+            onClose={() => setPeekPhotoOpen(false)}
+          />
+        )}
       </Modal>
 
       {/* ---------------- Overflow menu ---------------- */}
@@ -1261,6 +1348,10 @@ export default function ChatListScreen({ navigation }) {
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('new_group')}>
               <CustomIcon name="users" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
               <Text style={styles.menuText}>New group</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('starred')}>
+              <CustomIcon name="star" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
+              <Text style={styles.menuText}>Starred messages</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.menuItem} onPress={() => handleMenuAction('linked_devices')}>
               <CustomIcon name="monitor" size={SIZE.iconSm} color={theme.text} style={styles.menuIcon} />
@@ -1409,7 +1500,7 @@ const makeStyles = (t) => {
     pinTime: { ...TYPE.caption, ...FW.bold, color: t.brandStrong },
     pinLast: { ...type.subhead, ...FW.semibold, color: t.muted },
     pinTyping: { ...FW.bold, color: t.brandStrong },
-    pinTag: { ...TYPE.caption, ...FW.regular, color: t.muted },
+    pinTag: { ...TYPE.caption, ...FW.regular, color: t.muted, flex: 1 },
     pinBadge: {
       minWidth: SIZE.badge,
       height: SIZE.badge,
@@ -1480,6 +1571,8 @@ const makeStyles = (t) => {
     previewTicksDelivered: { color: t.muted },
     previewTicksRead: { color: t.info },
     lastMessageUnread: { ...FW.semibold, color: t.text },
+    draftTag: { ...FW.bold, color: t.brandStrong },
+    mutedIcon: { marginRight: SPACE.xs },
     lastMessageTyping: { ...FW.semibold, color: t.success },
     unreadBadge: {
       backgroundColor: t.brand,
@@ -1595,7 +1688,8 @@ const makeStyles = (t) => {
     menuCard: {
       position: 'absolute',
       right: SPACE.lg,
-      width: 190,
+      minWidth: 190, // wider with large text
+      maxWidth: '85%',
       backgroundColor: t.elevated,
       borderRadius: RADIUS.lg,
       paddingVertical: SPACE.xs,

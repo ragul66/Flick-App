@@ -246,6 +246,7 @@ export const makeStyles = (t) => {
     bubbleHighlight: { borderWidth: 2, borderColor: t.brand },
     messageText: { ...type.body, color: t.bubbleThemText },
     messageTextMe: { color: t.bubbleMeText },
+    linkText: { color: t.info, textDecorationLine: 'underline' },
     boldMessageText: { ...FW.bold, color: t.bubbleThemText },
     boldMessageTextMe: { ...FW.bold, color: t.bubbleMeText },
     // Time and ticks on their own line (photos, cards, voice notes…)
@@ -268,6 +269,7 @@ export const makeStyles = (t) => {
     // Android ignores a fully transparent colour on nested text (it falls back to the parent's), so
     // the spacer uses an alpha too small to see
     metaSpacer: { ...TYPE.micro, color: 'rgba(0,0,0,0.004)' },
+    starMark: { marginRight: SPACE.xs },
     editedTag: { ...TYPE.micro, ...FW.regular, fontStyle: 'italic', color: t.bubbleMeta, marginRight: SPACE.xs },
     timeText: { ...TYPE.micro, color: t.bubbleMeta },
     ticksText: { ...TYPE.caption, ...FW.bold, marginLeft: SPACE.xs },
@@ -368,12 +370,15 @@ export const makeStyles = (t) => {
       alignItems: 'center',
       marginRight: SPACE.md,
     },
-    waveRow: { flexDirection: 'row', alignItems: 'center', height: 26 },
+    waveRow: { flexDirection: 'row', alignItems: 'center', height: 26, overflow: 'hidden' },
     waveBar: { width: 3, borderRadius: SPACE.xxs, marginRight: SPACE.xxs },
     waveBarPlayed: { backgroundColor: t.success },
     waveBarPending: { backgroundColor: t.track },
     audioDuration: { ...TYPE.micro, ...FW.regular, color: t.muted, marginTop: SPACE.xxs },
-    audioMic: { marginLeft: SPACE.sm },
+    // The mic, or the speed while playing: the same room for both, so nothing moves
+    audioSide: { width: SIZE.avatarMd, alignItems: 'flex-end' },
+    audioSpeed: { minWidth: SIZE.avatarMd, height: SIZE.avatarSm, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
+    audioSpeedText: { ...TYPE.caption, ...FW.heavy, color: t.brandText },
 
     /* flash and split */
     flashTitle: { ...TYPE.caption, ...FW.heavy, color: a.amber },
@@ -595,7 +600,10 @@ export const makeStyles = (t) => {
     grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: RADIUS.pill, backgroundColor: t.border, marginBottom: SPACE.lg },
     sheetTitle: { ...TYPE.title, color: t.text },
     sheetSubtitle: { ...TYPE.footnote, color: t.muted, marginTop: SPACE.xs, marginBottom: SPACE.lg },
-    // Long-press sheet: the message, "React", then the action list
+    // Long-press sheet: the message, "React", then the action list. It scrolls when it is taller than
+    // the screen; edge to edge, so the reaction bar isn't cut off at the sides
+    actionScroll: { marginHorizontal: -SPACE.xl },
+    actionScrollContent: { paddingHorizontal: SPACE.xl },
     actionPreview: {
       backgroundColor: t.surfaceAlt,
       borderRadius: RADIUS.bubble,
@@ -704,6 +712,24 @@ export const makeStyles = (t) => {
     previewHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: SPACE.lg, paddingVertical: SPACE.md },
     previewTitle: { ...TYPE.headline, ...FW.heavy, color: FIXED.white },
     previewCanvas: { flex: 1, justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
+    // Everything picked so far (tap one to see it), and "+" for more
+    previewStrip: { flexGrow: 0, backgroundColor: FIXED.photoBar },
+    previewStripContent: { paddingHorizontal: SPACE.md, paddingTop: SPACE.sm, gap: SPACE.sm },
+    previewThumb: {
+      width: SIZE.input,
+      height: SIZE.input,
+      borderRadius: RADIUS.md,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: FIXED.photoButton,
+      // Always there, only the colour changes: Android blanks the picture when a border comes and goes
+      borderWidth: 2,
+      borderColor: FIXED.photoButton,
+    },
+    previewThumbOn: { borderColor: t.brand },
+    previewThumbRemove: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', backgroundColor: FIXED.photoScrim },
+    previewNote: { ...TYPE.footnote, ...FW.semibold, color: FIXED.white, textAlign: 'center', paddingHorizontal: SPACE.lg, paddingBottom: SPACE.sm },
     previewBottom: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: SPACE.md, paddingVertical: SPACE.sm, backgroundColor: FIXED.photoBar },
     previewTool: {
       width: SIZE.hit,

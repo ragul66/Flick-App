@@ -93,6 +93,8 @@ export const systemEventText = (metadata, fallback, myId) => {
       return `${actor} removed ${targets}`;
     case 'left':
       return `${actor} left`;
+    case 'pinned':
+      return `${actor} pinned a message`;
     case 'description':
       return `${actor} changed the group description`;
     default:

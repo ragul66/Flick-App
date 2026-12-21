@@ -39,6 +39,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
       in: window,
       launchOptions: launchOptions
     )
+    AppLock.shared.start()
 
     return true
   }

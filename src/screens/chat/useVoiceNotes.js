@@ -21,6 +21,8 @@ export default function useVoiceNotes(sendMessage) {
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [playingAudioId, setPlayingAudioId] = useState(null);
   const [audioPlaybackProgress, setAudioPlaybackProgress] = useState({});
+  // How fast notes play (1, 1.5 or 2), kept between chats. 0: this build can't change it
+  const [voiceSpeed, setVoiceSpeed] = useState(0);
   const recordingTimerRef = useRef(null);
   const recordStartedAtRef = useRef(0);
   // True from "record" until the note is sent or cancelled, so it's only ever sent once (a tap on
@@ -46,6 +48,15 @@ export default function useVoiceNotes(sendMessage) {
       } catch (_) { }
     };
   }, [recordPulseAnim]);
+
+  useEffect(() => {
+    let alive = true;
+    if (audioService.canChangeSpeed()) audioService.loadSpeed().then((speed) => alive && setVoiceSpeed(speed));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const handleNextVoiceSpeed = () => setVoiceSpeed(audioService.nextSpeed());
 
   const handleStartAudioRecord = async () => {
     const hasMic = await requestMicrophonePermission();
@@ -232,6 +243,8 @@ export default function useVoiceNotes(sendMessage) {
     recordPulseAnim,
     playingAudioId,
     audioPlaybackProgress,
+    voiceSpeed,
+    handleNextVoiceSpeed,
     handleStartAudioRecord,
     handleCancelAudioRecord,
     handleSendAudioRecord,

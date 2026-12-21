@@ -32,6 +32,10 @@ const ALL = Array.from({ length: 75 }, (_, i) =>
 ALL[72] = serverMsg(72, { reply_to: { id: 's70', text: 'message 70', sender: 'them' } });
 ALL[71] = serverMsg(71, { content: '📷 Photo', metadata: { type: 'image', media_url: '/uploads/images/p.jpg' } });
 
+const mockMuteChat = jest.fn(async (peer, duration) => ({ ok: true, data: { peer_id: peer, muted: duration !== 'off', muted_until: null } }));
+const mockStar = jest.fn(async () => ({ ok: true, data: {} }));
+const mockSetPin = jest.fn(async () => ({ ok: true, data: {} }));
+let mockPin = null;
 const mockMarkViewOnceOpened = jest.fn(async () => true);
 
 const mockGetMessages = jest.fn(async (peer, limit, offset, before) => {
@@ -53,6 +57,11 @@ jest.mock('../../services/api', () => ({
   uploadImageApi: jest.fn(),
   uploadAudioApi: jest.fn(),
   markMessagesReadApi: jest.fn(),
+  muteChatApi: (...a) => mockMuteChat(...a),
+  starMessageApi: (...a) => mockStar(...a),
+  starredIdsApi: jest.fn(async () => ({ ok: true, data: { ids: [] } })),
+  getPinApi: jest.fn(async () => ({ ok: true, data: { pin: mockPin } })),
+  setPinApi: (...a) => mockSetPin(...a),
   markViewOnceOpenedApi: (...a) => mockMarkViewOnceOpened(...a),
   MAX_DOCUMENT_BYTES: 50 * 1024 * 1024,
   MAX_DOCUMENT_LABEL: '50 MB',
@@ -71,6 +80,7 @@ jest.mock('../../services/chatSocket', () => ({
     sendMessage: jest.fn(() => true),
     sendTypingStart: jest.fn(),
     sendTypingStop: jest.fn(),
+    notifyListeners: jest.fn(),
   },
 }));
 
@@ -245,7 +255,7 @@ test('a quote of a message that no longer exists says so (after loading everythi
 // ---------------------------------------------------------------------------------------------
 // Documents and forwarding
 // ---------------------------------------------------------------------------------------------
-const { Linking } = require('react-native');
+const { Clipboard, Linking, Platform } = require('react-native');
 
 const pressByText = async (tree, text) => {
   const node = tree.root.find(
@@ -292,6 +302,73 @@ test('long-press → Forward opens "Forward to…" with a copy marked forwarded'
     message: { text: 'message 74', metadata: { forwarded: true } },
     fromChatId: PEER,
   });
+});
+
+// Long-press the bubble (or photo) that shows this text, so its action sheet opens
+const longPress = async (tree, shownText) => {
+  const bubble = tree.root
+    .findAll((n) => typeof n.props?.onLongPress === 'function' && texts({ root: n }).includes(shownText))
+    .pop();
+  await act(async () => bubble.props.onLongPress());
+  await settle(2);
+};
+
+test('long-press → Copy puts the message on the clipboard and says so', async () => {
+  Clipboard.setString.mockClear();
+  await localStorageService.saveMessagesLocal(PEER, []);
+  const tree = await renderScreen();
+  await longPress(tree, 'message 74');
+  await pressByText(tree, 'Copy');
+  expect(Clipboard.setString).toHaveBeenCalledTimes(1);
+  expect(Clipboard.setString).toHaveBeenCalledWith('message 74');
+  expect(texts(tree)).toContain('Message copied');
+});
+
+test('Copy on Android 13+ leaves the "copied" message to the phone', async () => {
+  const { OS, Version } = Platform;
+  const set = (os, version) => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true, writable: true });
+    Object.defineProperty(Platform, 'Version', { value: version, configurable: true, writable: true });
+  };
+  Clipboard.setString.mockClear();
+  await localStorageService.saveMessagesLocal(PEER, []);
+  const tree = await renderScreen();
+  await longPress(tree, 'message 74');
+  try {
+    set('android', 34);
+    await pressByText(tree, 'Copy');
+  } finally {
+    set(OS, Version);
+  }
+  expect(Clipboard.setString).toHaveBeenCalledWith('message 74');
+  expect(texts(tree)).not.toContain('Message copied');
+});
+
+test('a photo has Copy only for its caption', async () => {
+  const saved = ALL[71];
+  ALL[71] = serverMsg(71, { content: '📷 Photo', metadata: { type: 'image', media_url: '/uploads/images/p.jpg', caption: 'Beach day' } });
+  // The last message is a photo without words
+  const last = ALL[74];
+  ALL[74] = serverMsg(74, { content: '📷 Photo', metadata: { type: 'image', media_url: '/uploads/images/q.jpg' } });
+  Clipboard.setString.mockClear();
+  try {
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const tree = await renderScreen();
+    await longPress(tree, 'Beach day');
+    await pressByText(tree, 'Copy');
+    expect(Clipboard.setString).toHaveBeenCalledWith('Beach day');
+
+    const photos = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Open photo' && typeof n.props.onPress === 'function');
+    let node = photos[photos.length - 1];
+    while (node && typeof node.props?.onLongPress !== 'function') node = node.parent;
+    await act(async () => node.props.onLongPress());
+    await settle(2);
+    expect(texts(tree)).toContain('Forward'); // its sheet is open…
+    expect(texts(tree)).not.toContain('Copy'); // …without a Copy row
+  } finally {
+    ALL[71] = saved;
+    ALL[74] = last;
+  }
 });
 
 test('attach → Document: over 50 MB is refused with a clear message; a smaller file is sent', async () => {
@@ -637,6 +714,35 @@ test('while they type, a 1:1 chat says "writing you a letter…" instead of "typ
   expect(texts(tree)).not.toContain('typing…');
 });
 
+test('a reaction to my message, seen as it arrives, counts as read (so no notification keeps it)', async () => {
+  const { AppState } = require('react-native');
+  const { chatSocket } = require('../../services/chatSocket');
+  const before = AppState.currentState;
+  chatSocket.addListener.mockClear();
+  await renderScreen();
+  const listeners = chatSocket.addListener.mock.calls.map(([fn]) => fn);
+  const reaction = async (data, appState = 'active') => {
+    AppState.currentState = appState;
+    chatSocket.markConversationAsRead.mockClear();
+    await act(async () => {
+      listeners.forEach((fn) =>
+        fn({ type: 'message_reaction', data: { message_id: 's1', group_id: null, sender_id: ME, user_id: PEER, emoji: '❤️', reactions: [], ...data } })
+      );
+    });
+    return chatSocket.markConversationAsRead.mock.calls;
+  };
+  try {
+    expect(await reaction({})).toEqual([[PEER]]);
+    expect(await reaction({}, 'background')).toEqual([]); // not on screen
+    expect(await reaction({ emoji: null })).toEqual([]); // taken back
+    expect(await reaction({ sender_id: PEER, user_id: ME })).toEqual([]); // mine, from Flick Web
+    expect(await reaction({ user_id: '+919999999999' })).toEqual([]); // another chat
+    expect(await reaction({ group_id: 'grp_1' })).toEqual([]); // the same person, in a group
+  } finally {
+    AppState.currentState = before;
+  }
+});
+
 describe('last seen under the name', () => {
   // A few minutes ago: "last seen today at 3:42 PM" (or "yesterday at…" just after midnight)
   const minutesAgo = (n) => new Date(Date.now() - n * 60 * 1000).toISOString();
@@ -785,4 +891,236 @@ test.each(['light', 'dark'])('restores the saved couple wallpaper in %s appearan
     await storage.removeItem(key);
     await storage.removeItem('@flick_settings_v1');
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// Links, drafts, several photos at once, mute
+// ---------------------------------------------------------------------------------------------
+const byLabel = (tree, label) =>
+  tree.root.findAll((n) => n.props?.accessibilityLabel === label && typeof n.props.onPress === 'function')[0];
+const pressLabel = (tree, label) => act(async () => byLabel(tree, label).props.onPress());
+const messageBox = (tree) => tree.root.findAll((n) => n.props?.accessibilityLabel === 'Message' && n.props.onChangeText)[0];
+
+test('a link in a message opens on a tap, and a long press on it still opens the menu', async () => {
+  const saved = ALL[74];
+  ALL[74] = serverMsg(74, { content: '**Trip** plan https://flick.app/t_1.' });
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  try {
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const tree = await renderScreen();
+    const link = tree.root.findAll((n) => n.props?.accessibilityRole === 'link' && typeof n.props.onPress === 'function')[0];
+    expect(link.props.children).toBe('https://flick.app/t_1');
+    expect(texts(tree)).toContain('Trip');
+    await act(async () => link.props.onPress());
+    expect(open).toHaveBeenCalledWith('https://flick.app/t_1');
+    await act(async () => link.props.onLongPress());
+    await settle(2);
+    expect(texts(tree)).toContain('Copy');
+  } finally {
+    ALL[74] = saved;
+    open.mockRestore();
+  }
+});
+
+test('text typed but not sent is still there when the chat is opened again, until it is sent', async () => {
+  const { outbox } = require('../../services/outbox');
+  const enqueue = jest.spyOn(outbox, 'enqueueMessage').mockResolvedValue(undefined);
+  await localStorageService.saveMessagesLocal(PEER, []);
+  let tree = await renderScreen();
+  await act(async () => messageBox(tree).props.onChangeText('Naalaiku varen'));
+  await act(async () => mounted.pop().unmount());
+
+  // another chat doesn't get it
+  tree = await renderScreen({ params: { chat: { id: '+919800000077', name: 'Arun' } } });
+  expect(messageBox(tree).props.value).toBe('');
+  await act(async () => mounted.pop().unmount());
+
+  tree = await renderScreen();
+  expect(messageBox(tree).props.value).toBe('Naalaiku varen');
+  await pressLabel(tree, 'Send message');
+  expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ text: 'Naalaiku varen' }));
+  expect(messageBox(tree).props.value).toBe('');
+  await act(async () => mounted.pop().unmount());
+  tree = await renderScreen();
+  expect(messageBox(tree).props.value).toBe('');
+  enqueue.mockRestore();
+});
+
+describe('several photos at once', () => {
+  const picker = require('react-native-image-picker');
+  const { outbox } = require('../../services/outbox');
+  const photo = (n) => ({ uri: `file:///p${n}.jpg`, base64: `b${n}`, type: 'image/jpeg', fileSize: 1000 });
+  const bigVideo = { uri: 'file:///v.mp4', type: 'video/mp4', fileSize: 200 * 1024 * 1024 };
+  let enqueue;
+  let pick;
+  beforeEach(() => {
+    enqueue = jest.spyOn(outbox, 'enqueueMessage').mockResolvedValue(undefined);
+    picker.launchImageLibrary.mockImplementation((options, cb) => {
+      pick = { options, cb };
+    });
+  });
+  afterEach(() => enqueue.mockRestore());
+
+  const openGallery = async (tree) => {
+    await pressLabel(tree, 'Attach');
+    await settle(2);
+    await pressByText(tree, 'Gallery');
+  };
+  const caption = (tree) => tree.root.findAll((n) => n.props?.placeholder === 'Add a caption…' && n.props.onChangeText)[0];
+
+  test('each keeps its caption, and they are sent in the chosen order', async () => {
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const tree = await renderScreen();
+    await openGallery(tree);
+    expect(pick.options.selectionLimit).toBe(10);
+    await act(async () => pick.cb({ assets: [photo(1), photo(2), bigVideo, photo(3)] }));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Send 3 photos', '1 video was left out: videos can be up to 100 MB']));
+
+    await act(async () => caption(tree).props.onChangeText('first'));
+    await pressLabel(tree, 'Show photo 3');
+    expect(caption(tree).props.value).toBe('');
+    await act(async () => caption(tree).props.onChangeText('third'));
+
+    // one more, and photo 2 out again
+    await pressLabel(tree, 'Add more photos');
+    expect(pick.options.selectionLimit).toBe(7);
+    await act(async () => pick.cb({ assets: [photo(4)] }));
+    await pressLabel(tree, 'Show photo 2');
+    await pressLabel(tree, 'Remove photo 2');
+    expect(texts(tree)).toContain('Send 3 photos');
+
+    await pressLabel(tree, 'Send');
+    await settle(2);
+    expect(enqueue.mock.calls.map(([m]) => [m.media.base64, m.metadata.caption, m.text])).toEqual([
+      ['b1', 'first', 'first'],
+      ['b3', 'third', 'third'],
+      ['b4', '', '📷 Photo'],
+    ]);
+  });
+
+  test('one photo works as before: swapping it keeps the caption', async () => {
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const tree = await renderScreen();
+    await openGallery(tree);
+    await act(async () => pick.cb({ assets: [photo(1)] }));
+    expect(texts(tree)).toContain('Send photo');
+    await act(async () => caption(tree).props.onChangeText('hi'));
+    await pressLabel(tree, 'Choose another photo or video');
+    expect(pick.options.selectionLimit).toBe(1);
+    await act(async () => pick.cb({ assets: [photo(2)] }));
+    await pressLabel(tree, 'Send');
+    await settle(2);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+    expect(enqueue.mock.calls[0][0]).toMatchObject({ text: 'hi', media: { base64: 'b2' }, metadata: { caption: 'hi' } });
+  });
+
+  test('only the first one answers the quoted message', async () => {
+    await localStorageService.saveMessagesLocal(PEER, []);
+    const tree = await renderScreen();
+    await longPress(tree, 'message 74');
+    await pressByText(tree, 'Reply');
+    await openGallery(tree);
+    await act(async () => pick.cb({ assets: [photo(1), photo(2)] }));
+    await pressLabel(tree, 'Send');
+    await settle(2);
+    expect(enqueue.mock.calls.map(([m]) => m.replyTo?.id ?? null)).toEqual(['s74', null]);
+  });
+});
+
+test('the contact sheet mutes the chat, and shows it', async () => {
+  mockAlert.mockClear();
+  await localStorageService.saveMessagesLocal(PEER, []);
+  const tree = await renderScreen();
+  const { default: Sheet } = require('../chat/ContactProfileSheet');
+  expect(tree.root.findByType(Sheet).props).toMatchObject({ muted: false, muteLabel: 'Off' });
+  await act(async () => tree.root.findByType(Sheet).props.onToggleMute());
+  await act(async () => mockAlert.mock.calls[0][2].find((b) => b.text === '1 week').onPress());
+  expect(mockMuteChat).toHaveBeenCalledWith(PEER, '1w');
+  expect(tree.root.findByType(Sheet).props).toMatchObject({ muted: true, muteLabel: 'Always' });
+  await act(async () => tree.root.findByType(Sheet).props.onToggleMute());
+  expect(mockMuteChat).toHaveBeenLastCalledWith(PEER, 'off');
+  expect(tree.root.findByType(Sheet).props.muted).toBe(false);
+});
+
+describe('star and pin', () => {
+  const { stars } = require('../../services/stars');
+  const { chatSocket } = require('../../services/chatSocket');
+  const PinnedBar = require('../chat/PinnedBar').default;
+  const pinOf = (i, by = PEER, name = 'Priya') => ({ message_id: `s${i}`, message: serverMsg(i), pinned_by: by, pinned_by_name: name });
+  const bar = (tree) => tree.root.findByType(PinnedBar).props.pinned;
+  const starMarks = (tree) => tree.root.findAll((n) => n.type === 'View' && n.props.accessibilityLabel === 'Starred').length;
+
+  beforeEach(async () => {
+    mockPin = null;
+    mockAlert.mockClear();
+    mockSetPin.mockClear();
+    await localStorageService.clearChatLocal(PEER); // only the latest page is loaded when it opens
+  });
+
+  test('Star marks the message, for me; a second time removes it', async () => {
+    const tree = await renderScreen();
+    await longPress(tree, 'message 74');
+    await pressByText(tree, 'Star');
+    expect(mockStar).toHaveBeenLastCalledWith('s74', true);
+    expect(stars.has('s74')).toBe(true);
+    expect(starMarks(tree)).toBe(1);
+    await longPress(tree, 'message 74');
+    await pressByText(tree, 'Remove star');
+    expect(mockStar).toHaveBeenLastCalledWith('s74', false);
+    expect(starMarks(tree)).toBe(0);
+  });
+
+  test('the pinned message shows at the top, follows live changes, and jumps to its message', async () => {
+    mockPin = pinOf(10); // far back: older pages are loaded to reach it
+    const tree = await renderScreen();
+    expect(bar(tree)).toEqual({ id: 's10', text: 'message 10', by: 'Priya' });
+    const jump = tree.root.findAll((n) => typeof n.props?.accessibilityLabel === 'string' && n.props.accessibilityLabel.startsWith('Pinned message') && n.props.onPress)[0];
+    mockGetMessages.mockClear();
+    await act(async () => jump.props.onPress());
+    await settle(12);
+    expect(mockGetMessages.mock.calls.length).toBe(2); // 30 were shown, two more pages reach it
+
+    const frame = (f) => act(async () => chatSocket.addListener.mock.calls.forEach(([fn]) => fn(f)));
+    await frame({ type: 'message_edited', data: { message_id: 's10', content: 'moved to 7 pm' } });
+    expect(bar(tree).text).toBe('moved to 7 pm');
+    await frame({ type: 'message_pinned', data: { peer_id: 'someone-else', pin: null } });
+    expect(bar(tree).id).toBe('s10');
+    await frame({ type: 'message_pinned', data: { peer_id: PEER, pin: pinOf(74, ME, 'Me') } });
+    expect(bar(tree)).toEqual({ id: 's74', text: 'message 74', by: 'You' });
+    await frame({ type: 'message_deleted', data: { message_id: 's74' } });
+    expect(bar(tree)).toBeNull();
+  });
+
+  test('pinning asks before it replaces another pin, and is taken back if it fails', async () => {
+    const tree = await renderScreen();
+    await longPress(tree, 'message 74');
+    await pressByText(tree, 'Pin for everyone');
+    expect(mockSetPin).toHaveBeenLastCalledWith(PEER, 's74');
+    expect(bar(tree)).toMatchObject({ id: 's74', by: 'You' });
+
+    await longPress(tree, 'message 69');
+    await pressByText(tree, 'Pin for everyone');
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 350));
+    });
+    expect(mockSetPin).toHaveBeenCalledTimes(1);
+    mockSetPin.mockResolvedValueOnce({ ok: false, error: 'No connection' });
+    await act(async () => mockAlert.mock.calls[0][2].find((b) => b.text === 'Replace').onPress());
+    expect(mockSetPin).toHaveBeenLastCalledWith(PEER, 's69');
+    expect(bar(tree).id).toBe('s74');
+
+    await act(async () => tree.root.findByType(PinnedBar).props.onUnpin());
+    await act(async () => mockAlert.mock.calls[1][2].find((b) => b.text === 'Unpin').onPress());
+    expect(mockSetPin).toHaveBeenLastCalledWith(PEER, undefined);
+    expect(bar(tree)).toBeNull();
+  });
+
+  test('opened from the starred list: goes to that message', async () => {
+    mockGetMessages.mockClear();
+    const tree = await renderScreen({ params: { ...route.params, jumpTo: { id: 's20', at: 1 } } });
+    await settle(24);
+    expect(mockGetMessages.mock.calls.length).toBe(2); // the latest page, and the one before with s20 in it
+    const row = tree.root.findAll((n) => n.props?.item?.id === 's20' && 'highlighted' in n.props)[0];
+    if (row) expect(row.props.highlighted).toBe(true);
+  });
 });

@@ -119,6 +119,9 @@ dependencies {
         implementation jscFlavor
     }
 
+    // App lock: the phone's own fingerprint / face / PIN prompt (AppLock.kt)
+    implementation("androidx.biometric:biometric:1.1.0")
+
     // Moving pictures: GIF and animated WebP stickers play, instead of standing still on their first
     // frame. These Fresco add-ons must match the Fresco inside React Native, so the version is read
     // from React Native's own version list (it changes when React Native is upgraded).

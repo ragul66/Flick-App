@@ -10,4 +10,14 @@
         <item name="android:windowDisablePreview">true</item>
     </style>
 
+    <!-- The lock screen of App lock (AppLock.kt): a full page above everything else in Flick -->
+    <style name="FlickLockScreen" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/splash_rose</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:statusBarColor">@color/splash_rose</item>
+        <item name="android:navigationBarColor">@color/splash_rose</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
 </resources>

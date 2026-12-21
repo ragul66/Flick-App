@@ -13,6 +13,7 @@ import { Animated, AppState, Dimensions, Easing, StyleSheet, Text, View } from '
 import { chatSocket } from '../services/chatSocket';
 import { getAuthSession } from '../services/api';
 import { loveSignals } from '../services/loveSignals';
+import { isChatMuted } from '../services/chatMute';
 import { LOVE_SIGNALS, isLoveReaction, isSameUser, loveSignalOf, reactionParticles } from '../screens/chat/chatHelpers';
 import { prefersReducedMotion } from './motion';
 import { FONTS } from '../theme/fonts';
@@ -188,8 +189,9 @@ export default function LoveBurstHost() {
       if (seen.current.size > 300) seen.current.clear();
       // Not while the app is in the background: the notification says it there
       if (AppState.currentState !== 'active') return;
-      if (signal) loveSignals.burst('received', { signal: signal.id, name: frame.data.sender_name || null });
-      else loveSignals.burst('reaction', { particles: reactionParticles(frame.data.emoji) });
+      const quiet = isChatMuted(frame.data.group_id || (signal ? frame.data.sender_id : frame.data.user_id));
+      if (signal) loveSignals.burst('received', { signal: signal.id, name: frame.data.sender_name || null, quiet });
+      else loveSignals.burst('reaction', { particles: reactionParticles(frame.data.emoji), quiet });
     });
 
     return () => {

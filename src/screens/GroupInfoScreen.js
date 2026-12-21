@@ -39,7 +39,10 @@ import {
 import { chatSocket } from '../services/chatSocket';
 import { localStorageService } from '../services/localStorage';
 import { appAlert } from '../services/dialog';
+import { toggleMute, useChatMute } from '../services/chatMute';
+import { drafts } from '../services/drafts';
 import ReportSheet from '../components/ReportSheet';
+import { ProfilePhotoViewer } from './chat/MediaViewers';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
 import { SHADOW, TYPE } from '../theme/theme';
@@ -65,6 +68,7 @@ export default function GroupInfoScreen({ route, navigation }) {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameText, setRenameText] = useState('');
   const [addOpen, setAddOpen] = useState(false);
+  const [photoMember, setPhotoMember] = useState(null); // whose photo is open full screen
 
   const load = useCallback(async () => {
     setLoadError(null);
@@ -87,6 +91,8 @@ export default function GroupInfoScreen({ route, navigation }) {
     });
     return off;
   }, [groupId, load]);
+
+  const mute = useChatMute(groupId);
 
   const isAdmin = info?.my_role === 'admin';
   const isMember = info
@@ -232,6 +238,7 @@ export default function GroupInfoScreen({ route, navigation }) {
               )
             ) {
               localStorageService.clearChatLocal(groupId);
+              drafts.set(groupId, '');
               navigation.navigate('MainTabs');
             }
           },
@@ -313,6 +320,24 @@ export default function GroupInfoScreen({ route, navigation }) {
 
         {isMember && (
           <View style={styles.section}>
+            <TouchableOpacity
+              style={styles.row}
+              onPress={() => toggleMute([groupId], mute.muted)}
+              activeOpacity={0.7}
+              accessibilityRole="button"
+              accessibilityLabel={`Mute notifications, ${mute.label}`}
+            >
+              <View style={[styles.rowIcon, styles.muteIcon]}>
+                <CustomIcon name={mute.muted ? 'bell-off' : 'bell'} size={18} color={theme.text} />
+              </View>
+              <Text style={[styles.memberName, styles.muteLabel]}>Mute notifications</Text>
+              <Text style={styles.muteValue}>{mute.label}</Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {isMember && (
+          <View style={styles.section}>
             <Text style={styles.sectionTitle}>
               {members.length} {members.length === 1 ? 'member' : 'members'}
             </Text>
@@ -363,12 +388,19 @@ export default function GroupInfoScreen({ route, navigation }) {
                 ]}
                 onPress={() => openMember(m)}
               >
-                <MiniAvatar
-                  name={personName(m)}
-                  color={memberColor(m.id)}
-                  url={m.avatar_url}
-                  size={44}
-                />
+                <TouchableOpacity
+                  onPress={() => setPhotoMember(m)}
+                  activeOpacity={0.8}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`View ${personName(m)}’s photo`}
+                >
+                  <MiniAvatar
+                    name={personName(m)}
+                    color={memberColor(m.id)}
+                    url={m.avatar_url}
+                    size={44}
+                  />
+                </TouchableOpacity>
                 <View style={styles.rowText}>
                   <Text style={styles.memberName} numberOfLines={1}>
                     {m.id === myId ? 'You' : personName(m)}
@@ -433,6 +465,16 @@ export default function GroupInfoScreen({ route, navigation }) {
           )}
         </View>
       </ScrollView>
+
+      {photoMember && (
+        <ProfilePhotoViewer
+          visible
+          name={personName(photoMember)}
+          url={photoMember.avatar_url}
+          color={memberColor(photoMember.id)}
+          onClose={() => setPhotoMember(null)}
+        />
+      )}
 
       <ReportSheet
         visible={reportOpen}
@@ -755,6 +797,9 @@ const makeStyles = t =>
     },
     rowText: { flex: 1, marginLeft: 14 },
     memberName: { fontSize: 16, fontFamily: FONTS.bold, color: t.text },
+    muteIcon: { backgroundColor: t.surfaceAlt, marginRight: 12 },
+    muteLabel: { flex: 1 },
+    muteValue: { fontSize: 14, fontFamily: FONTS.regular, color: t.muted },
     memberSub: { fontSize: 13, fontFamily: FONTS.regular, color: t.muted, marginTop: 2 },
     adminBadge: {
       backgroundColor: t.successSoft,

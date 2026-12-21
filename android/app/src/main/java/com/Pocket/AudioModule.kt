@@ -14,6 +14,7 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import android.util.Log
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
@@ -31,6 +32,7 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     private var currentRingtone: Ringtone? = null
     private var outgoingToneGenerator: android.media.ToneGenerator? = null
     private var recordingStartTime: Long = 0
+    @Volatile private var playbackSpeed: Float = 1.0f
 
     // Full-Duplex Live Voice Call Audio Engine
     private var callAudioRecord: AudioRecord? = null
@@ -217,6 +219,7 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
 
                 setOnPreparedListener { mp ->
                     mp.start()
+                    applySpeed(mp)
                     val result = Arguments.createMap().apply {
                         putInt("durationMs", mp.duration)
                         putInt("durationSeconds", Math.max(1, mp.duration / 1000))
@@ -253,6 +256,25 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
         } catch (e: Exception) {
             stopAudioInternal()
             promise.reject("PLAY_ERROR", e.message, e)
+        }
+    }
+
+    /** How fast voice notes play (1, 1.5 or 2): the one playing now, and the next ones. The voice keeps its pitch. */
+    @ReactMethod
+    fun setPlaybackSpeed(rate: Double, promise: Promise) {
+        playbackSpeed = rate.toFloat().coerceIn(0.5f, 2.0f)
+        mediaPlayer?.let { applySpeed(it) }
+        promise.resolve(true)
+    }
+
+    private fun applySpeed(player: MediaPlayer) {
+        try {
+            // Only while it plays: setting a speed on a paused player would start it
+            if (player.isPlaying && player.playbackParams.speed != playbackSpeed) {
+                player.playbackParams = player.playbackParams.setSpeed(playbackSpeed).setPitch(1.0f)
+            }
+        } catch (e: Exception) {
+            Log.w("AudioModule", "This phone can't change the playback speed: ${e.message}")
         }
     }
 

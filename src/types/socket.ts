@@ -22,6 +22,8 @@ export interface SendMessageData {
 
 export type ClientFrame =
   | Frame<'send_message' | 'chat_message', SendMessageData>
+  | Frame<'message_starred', { message_id: string; starred: boolean }>
+  | Frame<'message_pinned', { peer_id: string; pin: PinnedMessage | null; user_id: string; name: string }>
   | Frame<'typing_start' | 'typing_stop', { receiver_id: string }>
   | Frame<'ack_delivered', { message_id: string; sender_id?: string }>
   | Frame<'mark_read' | 'ack_read', { sender_id?: string; peer_id?: string; message_ids?: string[] }>
@@ -52,6 +54,15 @@ export interface PresenceData {
   timestamp?: string;
 }
 
+/** The message pinned at the top of a chat */
+export interface PinnedMessage {
+  message_id: string;
+  message: ServerMessage;
+  pinned_by: string;
+  pinned_by_name: string;
+  pinned_at: string;
+}
+
 export type ServerFrame =
   | Frame<'chat_message' | 'message_sent_sync' | 'group_message', ServerMessage & { is_offline_replay?: boolean }>
   | Frame<'ack_sent', AckSentData>
@@ -67,7 +78,7 @@ export type ServerFrame =
   | { type: 'pong'; timestamp?: string }
   | Frame<
       | 'incoming_call' | 'call_answered' | 'call_rejected' | 'call_ended' | 'call_claimed' | 'call_error'
-      | 'call_log_updated' | 'status_update' | 'group_updated' | 'group_event' | 'group_receipt' | 'chat_archived',
+      | 'call_log_updated' | 'status_update' | 'group_updated' | 'group_event' | 'group_receipt' | 'chat_archived' | 'chat_muted',
       Record<string, unknown>
     >;
 

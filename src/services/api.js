@@ -1280,3 +1280,18 @@ export const reportApi = ({ userId, groupId, reason, details, block = false }) =
 /* ---- archived chats (synced across my devices) ---- */
 export const archiveChatApi = (peerId, archived) =>
   groupRequest(`/api/chats/${encodeURIComponent(peerId)}/archive`, { method: 'PUT', body: { archived } });
+
+/* ---- muted chats (synced across my devices); duration: '8h' | '1w' | 'always' | 'off' ---- */
+export const muteChatApi = (peerId, duration) =>
+  groupRequest(`/api/chats/${encodeURIComponent(peerId)}/mute`, { method: 'PUT', body: { duration } });
+
+/* ---- starred messages (private, synced across my devices; see services/stars.js) ---- */
+export const starMessageApi = (messageId, starred) =>
+  groupRequest(`/api/messages/${encodeURIComponent(messageId)}/star`, { method: 'PUT', body: { starred } });
+export const starredIdsApi = () => groupRequest('/api/starred/ids');
+export const listStarredApi = (offset = 0, limit = 50) => groupRequest(`/api/starred?limit=${limit}&offset=${offset}`);
+
+/* ---- the message pinned at the top of a chat, for everyone in it; null removes it ---- */
+export const getPinApi = (peerId) => groupRequest(`/api/chats/${encodeURIComponent(peerId)}/pin`);
+export const setPinApi = (peerId, messageId) =>
+  groupRequest(`/api/chats/${encodeURIComponent(peerId)}/pin`, { method: 'PUT', body: { message_id: messageId || null } });

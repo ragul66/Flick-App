@@ -37,6 +37,8 @@
 	<string>Flick uses the camera for video calls and to take photos for chats, status and your profile.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Flick checks the phone numbers in your contacts to show which of them are on Flick. Names never leave your phone.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Flick can use Face ID to open the app when you turn on App lock.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Flick uses the microphone for voice and video calls and voice messages.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -26,15 +26,18 @@ import {
     setAuthSession,
     getAuthSession,
     markProfileSetupComplete,
+    uploadImageApi,
 } from '../services/api';
 import { useTheme, useThemedStyles, BRAND, onColor } from '../theme/ThemeProvider';
 import { appAlert } from '../services/dialog';
 import { FONTS } from '../theme/fonts';
+import { ProfilePhotoViewer } from './chat/MediaViewers';
 
 /* ----------------------------- Config ----------------------------- */
 
 const NAME_MAX = 30;
 const QUOTE_MAX = 60;
+const PHOTO_SIZE = 640; // sharp when someone opens the photo full screen
 const DEFAULT_QUOTE = 'Hey there! I am using Flick.';
 
 const AVATAR_COLORS = [
@@ -153,6 +156,8 @@ export default function DetailsScreen({ navigation, route }) {
     const [avatarColor, setAvatarColor] = useState(snap.color);
     const [avatarUrl, setAvatarUrl] = useState(snap.url);
     const [sheetOpen, setSheetOpen] = useState(false);
+    const [photoOpen, setPhotoOpen] = useState(false); // the photo, full screen
+    const pickedPhoto = useRef(null); // a photo chosen here: { base64, uri, ext }, plus its `url` once uploaded
     const [loading, setLoading] = useState(false);
     const [focused, setFocused] = useState(null); // 'name' | 'quote' | null
 
@@ -251,14 +256,17 @@ export default function DetailsScreen({ navigation, route }) {
             return;
         }
         const asset = result.assets?.[0];
-        if (asset) setAvatarUrl(toDataUri(asset));
+        if (!asset) return;
+        const ext = { 'image/png': 'png', 'image/webp': 'webp' }[asset.type] || 'jpg';
+        pickedPhoto.current = { base64: asset.base64, uri: asset.uri, ext };
+        setAvatarUrl(toDataUri(asset));
     };
 
     const photoOptions = {
         mediaType: 'photo',
-        quality: 0.5,
-        maxWidth: 256,
-        maxHeight: 256,
+        quality: 0.8,
+        maxWidth: PHOTO_SIZE,
+        maxHeight: PHOTO_SIZE,
         includeBase64: true,
     };
 
@@ -284,6 +292,18 @@ export default function DetailsScreen({ navigation, route }) {
     const handleRemovePhoto = () => {
         setAvatarUrl(null);
         setSheetOpen(false);
+    };
+
+    // A photo chosen here is uploaded and the profile keeps its address (like Flick Web), so the photo
+    // itself doesn't travel inside every chat list. If the upload fails, it's saved inside the profile.
+    const photoToSave = async () => {
+        const picked = pickedPhoto.current;
+        if (!avatarUrl || !picked) return avatarUrl;
+        if (!picked.url) {
+            const uploaded = await uploadImageApi(picked.base64, picked.ext, { fileUri: picked.uri });
+            picked.url = uploaded?.media_url;
+        }
+        return picked.url || avatarUrl;
     };
 
     /* ---- Save ---- */
@@ -320,11 +340,13 @@ export default function DetailsScreen({ navigation, route }) {
 
         setLoading(true);
         try {
+            localUser.avatar_url = await photoToSave();
             const updatedProfile = await updateProfileApi({
                 username: finalUsername,
                 avatar_color: avatarColor,
                 quote: finalQuote,
-                avatar_url: avatarUrl,
+                // Photo removed: '' deletes it. The server reads null as "not changed" and would keep it.
+                avatar_url: localUser.avatar_url || (initialUser.avatar_url ? '' : null),
             });
 
             await setAuthSession(getAuthSession()?.token, {
@@ -465,17 +487,25 @@ export default function DetailsScreen({ navigation, route }) {
                         {/* Avatar overlapping the top edge of the card */}
                         <View style={styles.avatarAnchor} pointerEvents="box-none">
                             <Animated.View style={avatarStyle}>
-                                <Pressable
-                                    onPress={() => setSheetOpen(true)}
-                                    style={styles.avatarRing}
-                                    accessibilityRole="button"
-                                    accessibilityLabel="Change profile photo or colour"
-                                >
-                                    <Avatar size={100} color={avatarColor} url={avatarUrl} name={previewName} />
-                                    <View style={styles.cameraBadge}>
+                                {/* The photo opens full screen; the camera changes it */}
+                                <View style={styles.avatarRing}>
+                                    <Pressable
+                                        onPress={() => (avatarUrl ? setPhotoOpen(true) : setSheetOpen(true))}
+                                        accessibilityRole="imagebutton"
+                                        accessibilityLabel={avatarUrl ? 'View your profile photo' : 'Add a profile photo'}
+                                    >
+                                        <Avatar size={100} color={avatarColor} url={avatarUrl} name={previewName} />
+                                    </Pressable>
+                                    <Pressable
+                                        onPress={() => setSheetOpen(true)}
+                                        style={styles.cameraBadge}
+                                        hitSlop={ICON_HIT_SLOP}
+                                        accessibilityRole="button"
+                                        accessibilityLabel="Change profile photo or colour"
+                                    >
                                         <CustomIcon name="camera" size={15} color={theme.brandText} />
-                                    </View>
-                                </Pressable>
+                                    </Pressable>
+                                </View>
                             </Animated.View>
                         </View>
 
@@ -594,6 +624,19 @@ export default function DetailsScreen({ navigation, route }) {
                     </Animated.View>
                 </ScrollView>
             </KeyboardAvoider>
+
+            <ProfilePhotoViewer
+                visible={photoOpen}
+                name={previewName}
+                url={avatarUrl}
+                color={avatarColor}
+                onClose={() => setPhotoOpen(false)}
+                // One modal at a time: the photo closes before the sheet opens
+                onEdit={() => {
+                    setPhotoOpen(false);
+                    setTimeout(() => setSheetOpen(true), 350);
+                }}
+            />
 
             {/* ---------------- Avatar sheet ---------------- */}
             <Modal

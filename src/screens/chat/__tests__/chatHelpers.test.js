@@ -1,4 +1,4 @@
-import { findQuotedMessage } from '../chatHelpers';
+import { copyableText, findQuotedMessage } from '../chatHelpers';
 
 const list = [
   { id: 'srv-1', text: 'hello', sender: 'them' },
@@ -37,5 +37,35 @@ describe('videos and view once', () => {
     expect(canForward(sent({ type: 'video', media_url: 'file:///cache/clip.mp4' }))).toBe(false); // still uploading
     expect(canForward(sent({ type: 'video', media_url: 'https://x/uploads/videos/once_1.mp4', view_once: true }))).toBe(false);
     expect(canForward(sent({ type: 'image', media_url: 'https://x/uploads/images/once_2.jpg', view_once: true }, '📷 Photo'))).toBe(false);
+  });
+});
+
+describe('copyableText (what "Copy" puts on the clipboard)', () => {
+  test('a text message, as it reads in the chat', () => {
+    expect(copyableText({ text: 'Vaanga pogalam 😊\nhttps://flick.app/a_b?x=1' })).toBe('Vaanga pogalam 😊\nhttps://flick.app/a_b?x=1');
+    expect(copyableText({ text: '**Dinner** at 8' })).toBe('Dinner at 8');
+    // stars someone typed are theirs
+    expect(copyableText({ text: '2*3=6, 2**3=8' })).toBe('2*3=6, 2**3=8');
+  });
+
+  test('the caption of a photo or video, not its placeholder text', () => {
+    const photo = { text: '📷 Photo', metadata: { type: 'image', media_url: '/uploads/images/p.jpg' } };
+    expect(copyableText(photo)).toBe('');
+    expect(copyableText({ ...photo, metadata: { ...photo.metadata, caption: ' Beach day ' } })).toBe('Beach day');
+    expect(copyableText({ text: '🎥 Video', metadata: { type: 'video', caption: 'Watch this' } })).toBe('Watch this');
+  });
+
+  test("today's answer is words too", () => {
+    expect(copyableText({ text: 'Best trip?\nOoty', metadata: { type: 'daily_answer' } })).toBe('Best trip?\nOoty');
+  });
+
+  test('nothing for stickers, voice notes, system lines, view once and flash messages', () => {
+    expect(copyableText(null)).toBe('');
+    expect(copyableText({ text: '' })).toBe('');
+    expect(copyableText({ text: 'Meera left', sender: 'system' })).toBe('');
+    expect(copyableText({ text: '💖 Sticker', metadata: { type: 'sticker' } })).toBe('');
+    expect(copyableText({ text: '🎙️ Voice message (0:04)' })).toBe('');
+    expect(copyableText({ text: '📷 Photo', metadata: { type: 'image', view_once: true, caption: 'shh' } })).toBe('');
+    expect(copyableText({ text: 'secret', metadata: { is_flash: true } })).toBe('');
   });
 });

@@ -6,8 +6,9 @@
  *   <ViewOnceViewer media={{ kind: 'image' | 'video', uri, caption }} onClose={...} />
  *       a view-once photo or video: nothing to save or share, and closing it is what uses up the
  *       one view (the caller tells the server, which then deletes the file)
- *   <ProfilePhotoViewer visible name url color initials onClose={...} />
- *       someone's profile photo, or their initials when they have none
+ *   <ProfilePhotoViewer visible name url color initials onClose={...} onEdit={...} />
+ *       someone's profile photo, or their initials when they have none (`onEdit`: your own photo,
+ *       with a pencil to change it)
  *
  * Videos play in the app's own player (components/VideoPlayer). On a phone still running a build from
  * before the player was added, the viewer says so, and an ordinary video can be opened in another app.
@@ -23,6 +24,7 @@ import VideoPlayer, { videoPlayerAvailable } from '../../components/VideoPlayer'
 import ZoomableImage from '../../components/ZoomableImage';
 import { useThemedStyles } from '../../theme/ThemeProvider';
 import { FIXED, FW, RADIUS, SIZE, SPACE, TYPE } from '../../theme/theme';
+import { resolveImageUrl } from './chatHelpers';
 
 function Stage({ kind, uri, allowOutside }) {
   const styles = useThemedStyles(makeStyles);
@@ -103,12 +105,26 @@ export function VideoViewer({ uri, onClose }) {
 }
 
 /** A profile photo, full screen: pinch or double-tap to zoom. Closing it returns to where it was opened. */
-export function ProfilePhotoViewer({ visible, name, url, color, initials, onClose }) {
+export function ProfilePhotoViewer({ visible, name, url, color, initials, onClose, onEdit }) {
+  const styles = useThemedStyles(makeStyles);
   const { width } = useWindowDimensions();
   const [failedUrl, setFailedUrl] = useState(null); // e.g. offline: their initials instead of a black screen
-  const photo = url && url !== failedUrl ? url : null;
+  const full = resolveImageUrl(url);
+  const photo = full && full !== failedUrl ? full : null;
   return (
-    <ViewerFrame visible={visible} onClose={onClose} closeLabel="Close photo" title={name}>
+    <ViewerFrame
+      visible={visible}
+      onClose={onClose}
+      closeLabel="Close photo"
+      title={name}
+      badge={
+        !!onEdit && (
+          <TouchableOpacity onPress={onEdit} style={styles.btn} accessibilityRole="button" accessibilityLabel="Change profile photo">
+            <CustomIcon name="edit-2" size={SIZE.icon} color={FIXED.white} />
+          </TouchableOpacity>
+        )
+      }
+    >
       {photo ? (
         <ZoomableImage key={photo} uri={photo} onError={() => setFailedUrl(photo)} testID="profile-photo" />
       ) : (

@@ -167,6 +167,7 @@ export default function MeScreen({ navigation }) {
         <Text style={styles.section} accessibilityRole="header">More</Text>
         <View style={styles.group}>
           <LinkRow icon="settings" title="All settings" onPress={() => navigation.navigate('Settings')} />
+          <LinkRow icon="star" title="Starred messages" onPress={() => navigation.navigate('Starred')} />
           <LinkRow icon="status" title="Status updates" onPress={() => navigation.navigate('Updates')} />
           <LinkRow icon="calendar" title="Meetings" onPress={() => navigation.navigate('Meetings')} />
           <LinkRow icon="monitor" title="Linked devices" onPress={() => navigation.navigate('LinkedDevices')} last />

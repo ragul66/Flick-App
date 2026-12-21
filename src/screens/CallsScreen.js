@@ -40,6 +40,7 @@ import {
 import { FONTS } from '../theme/fonts';
 import { RADIUS, SECTION_LABEL, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
 import EmptyState from '../components/EmptyState';
+import { ProfilePhotoViewer } from './chat/MediaViewers';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -216,6 +217,7 @@ export default function CallsScreen({ navigation }) {
   const [contactAccess, setContactAccess] = useState(null); // 'granted' | 'denied' | 'blocked'
 
   const [selectedCall, setSelectedCall] = useState(null);
+  const [callPhotoOpen, setCallPhotoOpen] = useState(false); // the call sheet's photo, full screen
 
   const fabScale = useRef(new Animated.Value(0)).current;
 
@@ -687,7 +689,14 @@ export default function CallsScreen({ navigation }) {
               <View style={styles.grabber} />
 
               <View style={styles.detailProfile}>
-                <Avatar person={selectedCall} size={72} />
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setCallPhotoOpen(true)}
+                  accessibilityRole="imagebutton"
+                  accessibilityLabel={`View ${getName(selectedCall)}’s photo`}
+                >
+                  <Avatar person={selectedCall} size={72} />
+                </TouchableOpacity>
                 <Text style={styles.detailName} numberOfLines={1}>
                   {selectedCall.name}
                 </Text>
@@ -745,6 +754,17 @@ export default function CallsScreen({ navigation }) {
             </View>
           )}
         </View>
+        {/* Inside the sheet's Modal, so closing the photo comes back to the call */}
+        {selectedCall && (
+          <ProfilePhotoViewer
+            visible={callPhotoOpen}
+            name={getName(selectedCall)}
+            url={getAvatar(selectedCall).uri}
+            color={getAvatar(selectedCall).color}
+            initials={getAvatar(selectedCall).initials}
+            onClose={() => setCallPhotoOpen(false)}
+          />
+        )}
       </Modal>
 
       {/* ------------ new call sheet (your contacts on Flick and chats) ------------ */}

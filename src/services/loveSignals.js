@@ -26,7 +26,7 @@ export const loveSignals = {
     return () => listeners.delete(fn);
   },
 
-  burst(kind = 'sent', { name = null, signal = 'thinking', particles = null } = {}) {
+  burst(kind = 'sent', { name = null, signal = 'thinking', particles = null, quiet = false } = {}) {
     const now = Date.now();
     if (now - lastBurstAt < BURST_GAP_MS) return false;
     lastBurstAt = now;
@@ -37,7 +37,8 @@ export const loveSignals = {
         console.warn('[loveSignals] listener error:', e);
       }
     });
-    if (kind === 'received' || kind === 'reaction') {
+    // `quiet`: from a chat I muted, so it shows but makes no sound
+    if (!quiet && (kind === 'received' || kind === 'reaction')) {
       heartbeatVibration();
       playLoveSound();
     }

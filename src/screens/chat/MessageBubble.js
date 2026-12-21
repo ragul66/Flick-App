@@ -42,6 +42,7 @@ import LetterBubble from './LetterBubble';
 import StickerArt from '../../components/StickerArt';
 import { stickerOf } from '../../data/stickers';
 import { OPEN_WHEN } from '../../services/loveContent';
+import { openLink, splitLinks } from '../../services/links';
 import { fileTypeColor, fileTypeLabel, formatBytes } from './chatHelpers';
 import { ViewOnceMark } from './MediaViewers';
 
@@ -52,13 +53,38 @@ const STICKER_SIZE = 140;
 /**
  * Cleans markdown so raw asterisks never reach the user:
  * leading "* " or "- " become bullet dots, **bold** renders bold, stray stars are removed.
+ * Links are underlined and open on a tap; `onLongPress` keeps the bubble's menu working on them.
  */
 // light stylesheet for callers outside a themed component (built lazily: makeStyles is defined further down)
 let lightStylesCache = null;
 
 export const getLightStyles = () => lightStylesCache || (lightStylesCache = makeStyles({ ...LIGHT, scale: 1, fs: (n) => n, type: scaledType((n) => n) }));
 
-export const renderFormattedMessageText = (text, isMe = false, st = getLightStyles()) => {
+/** Text with its links tappable. `clean`: what happens to the words around them. Plain text stays a string. */
+export const renderLinks = (text, st = getLightStyles(), onLongPress = undefined, clean = (t) => t) => {
+  const parts = splitLinks(text);
+  if (!parts.some((p) => p.url)) return clean(String(text));
+  return parts.map((p, i) =>
+    p.url ? (
+      <Text
+        key={`l_${i}`}
+        style={st.linkText}
+        onPress={() => openLink(p.url)}
+        onLongPress={onLongPress}
+        accessibilityRole="link"
+        suppressHighlighting
+      >
+        {p.text}
+      </Text>
+    ) : (
+      clean(p.text)
+    )
+  );
+};
+
+const withoutStars = (t) => t.replace(/\*/g, '');
+
+export const renderFormattedMessageText = (text, isMe = false, st = getLightStyles(), onLongPress = undefined) => {
   if (!text) return null;
 
   let normalized = String(text)
@@ -72,11 +98,11 @@ export const renderFormattedMessageText = (text, isMe = false, st = getLightStyl
     normalized = normalized.substring(0, lastIdx) + normalized.substring(lastIdx + 2);
   }
 
-  if (!normalized.includes('**')) return normalized.replace(/\*/g, '');
+  if (!normalized.includes('**')) return renderLinks(normalized, st, onLongPress, withoutStars);
 
   return normalized.split('**').map((part, index) => {
-    const clean = part.replace(/\*/g, '');
-    if (!clean) return null;
+    if (!withoutStars(part)) return null;
+    const clean = renderLinks(part, st, onLongPress, withoutStars);
     if (index % 2 === 1) {
       return (
         <Text key={`b_${index}`} style={[st.boldMessageText, isMe && st.boldMessageTextMe]}>
@@ -121,7 +147,7 @@ export function ReactionChips({ reactions, myId, isMe, onToggle, onShowAll }) {
 }
 
 
-export function AudioBubble({ item, isMe, playing, progress, onPlay }) {
+export function AudioBubble({ item, isMe, playing, progress, speed = 0, onPlay, onNextSpeed }) {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const wave = useMemo(() => makeWave(item.id), [item.id]);
@@ -160,7 +186,23 @@ export function AudioBubble({ item, isMe, playing, progress, onPlay }) {
         </View>
         <Text style={styles.audioDuration}>{shown}</Text>
       </View>
-      <CustomIcon name="mic" size={15} color={theme.success} style={styles.audioMic} />
+      {/* While it plays: the speed, tap for the next one (1× → 1.5× → 2×) */}
+      <View style={styles.audioSide}>
+        {playing && speed > 0 ? (
+          <TouchableOpacity
+            style={[styles.audioSpeed, { backgroundColor: isMe ? theme.brand : theme.success }]}
+            onPress={onNextSpeed}
+            activeOpacity={0.8}
+            hitSlop={SPACE.sm}
+            accessibilityRole="button"
+            accessibilityLabel={`Playing at ${speed} times speed. Tap to change`}
+          >
+            <Text style={styles.audioSpeedText} maxFontSizeMultiplier={1.2}>{`${speed}×`}</Text>
+          </TouchableOpacity>
+        ) : (
+          <CustomIcon name="mic" size={15} color={theme.success} />
+        )}
+      </View>
     </View>
   );
 }
@@ -329,7 +371,7 @@ export function DocumentBubble({ item, isMe, sending, onOpen }) {
 }
 
 /** A video in the chat: a dark card with a play button, its length and size. Tap to play. */
-export function VideoBubble({ item, isMe, sending, onOpen }) {
+export function VideoBubble({ item, isMe, sending, onOpen, onLongPress }) {
   const styles = useThemedStyles(makeStyles);
   const meta = item.metadata || {};
   const seconds = Math.round(Number(meta.duration) || 0);
@@ -357,7 +399,9 @@ export function VideoBubble({ item, isMe, sending, onOpen }) {
           </View>
         </View>
       </TouchableOpacity>
-      {!!meta.caption && <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>{meta.caption}</Text>}
+      {!!meta.caption && (
+        <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>{renderLinks(meta.caption, styles, onLongPress)}</Text>
+      )}
     </View>
   );
 }
@@ -403,12 +447,15 @@ export function MessageRow({
   next,
   vibe,
   highlighted,
+  starred = false,
   playing,
   progress,
   onLongPress,
   onReply,
   onFailedPress,
   onPlayAudio,
+  voiceSpeed = 0,
+  onNextVoiceSpeed,
   onOpenImage,
   onRevealFlash,
   onToggleSplit,
@@ -490,6 +537,7 @@ export function MessageRow({
     );
   }
 
+  const openMenu = () => onLongPress(item);
   const love = loveSignalOf(item.metadata);
   const isSticker = !!stickerOf(item.metadata);
   const isLetter = item.metadata?.type === OPEN_WHEN;
@@ -528,7 +576,7 @@ export function MessageRow({
   // Time: once per run (on its last bubble), and always on edited or not-yet-sent messages.
   // Ticks (the post box): on every message I sent, so each one shows its own status.
   const showTime = lastInGroup || isUnsent || s === 'sending' || !!item.is_edited;
-  const showMeta = showTime || isMe;
+  const showMeta = showTime || isMe || starred;
   const letterTick = isMe && prefs.letterTicks !== false && (s === 'sent' || s === 'delivered' || s === 'read');
 
   const tickStyle = isFailed
@@ -541,6 +589,11 @@ export function MessageRow({
 
   const metaContent = (
     <>
+      {starred && (
+        <View style={styles.starMark} accessible accessibilityLabel="Starred">
+          <CustomIcon name="star-filled" size={12} color={theme.bubbleMeta} />
+        </View>
+      )}
       {item.is_edited && <Text style={styles.editedTag}>edited</Text>}
       {showTime && <Text style={styles.timeText}>{item.time}</Text>}
       {isMe &&
@@ -567,6 +620,7 @@ export function MessageRow({
     <Text style={styles.metaSpacer} accessibilityElementsHidden importantForAccessibility="no">
       {' '}
       {NBSP}
+      {starred ? NBSP.repeat(5) : ''}
       {item.is_edited ? `edited${NBSP}${NBSP}` : ''}
       {showTime ? String(item.time || '').replace(/\s/g, NBSP) : ''}
       {isMe ? '    ' : ''}
@@ -608,10 +662,20 @@ export function MessageRow({
       return <DocumentBubble item={item} isMe={isMe} sending={isUnsent || s === 'sending'} onOpen={() => onOpenDocument(item)} />;
     }
     if (isVideo) {
-      return <VideoBubble item={item} isMe={isMe} sending={isUnsent || s === 'sending'} onOpen={() => onOpenVideo(item)} />;
+      return <VideoBubble item={item} isMe={isMe} sending={isUnsent || s === 'sending'} onOpen={() => onOpenVideo(item)} onLongPress={openMenu} />;
     }
     if (isAudio) {
-      return <AudioBubble item={item} isMe={isMe} playing={playing} progress={progress} onPlay={() => onPlayAudio(item)} />;
+      return (
+        <AudioBubble
+          item={item}
+          isMe={isMe}
+          playing={playing}
+          progress={progress}
+          speed={voiceSpeed}
+          onPlay={() => onPlayAudio(item)}
+          onNextSpeed={onNextVoiceSpeed}
+        />
+      );
     }
 
     if (isImage) {
@@ -634,7 +698,9 @@ export function MessageRow({
               </View>
             </TouchableOpacity>
             {!!item.metadata?.caption && (
-              <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>{item.metadata.caption}</Text>
+              <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>
+              {renderLinks(item.metadata.caption, styles, openMenu)}
+            </Text>
             )}
           </View>
         );
@@ -670,7 +736,9 @@ export function MessageRow({
             </View>
           </TouchableOpacity>
           {!!item.metadata?.caption && (
-            <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>{item.metadata.caption}</Text>
+            <Text style={[styles.imageCaption, isMe && styles.messageTextMe]}>
+              {renderLinks(item.metadata.caption, styles, openMenu)}
+            </Text>
           )}
         </View>
       );
@@ -700,7 +768,7 @@ export function MessageRow({
               <Text style={styles.flashRevealText}>Tap to reveal</Text>
             </TouchableOpacity>
           ) : (
-            <Text style={[styles.messageText, isMe && styles.messageTextMe]}>{renderFormattedMessageText(item.text, isMe, styles)}</Text>
+            <Text style={[styles.messageText, isMe && styles.messageTextMe]}>{renderFormattedMessageText(item.text, isMe, styles, openMenu)}</Text>
           )}
         </View>
       );
@@ -731,7 +799,7 @@ export function MessageRow({
       <View>
         {!!item.text && (
           <Text style={[styles.messageText, isMe && styles.messageTextMe]}>
-            {renderFormattedMessageText(item.text, isMe, styles)}
+            {renderFormattedMessageText(item.text, isMe, styles, openMenu)}
             {metaSpacer}
           </Text>
         )}

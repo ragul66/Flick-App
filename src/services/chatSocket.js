@@ -4,6 +4,7 @@
  */
 
 import { AppState } from 'react-native';
+import { appLock } from './appLock';
 import { clearChatNotifications } from './notificationTray';
 import { WS_BASE_URL, getAuthSession, getDeviceKey, expireSession } from './api';
 
@@ -98,6 +99,10 @@ class ChatSocketClient {
         }
       });
     }
+    // Unlocked (App lock): what's on screen is seen now, as when coming back to the app
+    appLock.onChange((locked) => {
+      if (!locked && this.userId) this.notifyListeners({ type: 'app_active', data: { user_id: this.userId } });
+    });
   }
 
   closeForBackground() {
@@ -437,6 +442,8 @@ class ChatSocketClient {
   }
 
   markConversationAsRead(senderId) {
+    // Behind the lock screen nobody has read it yet. Once unlocked, the open chat asks again (app_active)
+    if (appLock.isLocked()) return false;
     // Read here: its notification goes at once (even before the server hears of it)
     clearChatNotifications(senderId);
     return this.send({

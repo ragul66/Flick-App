@@ -32,8 +32,10 @@ import { INVITE_MESSAGE } from '../services/contactSync';
 import { backupProblem, driveBackupSupported, getBackupState, subscribeBackup } from '../services/backup';
 import { backupTime } from './ChatBackupScreen';
 import { useBlockedPeople } from '../services/blocking';
+import { appLockLabel, useAppLock } from '../services/appLock';
 import { FIXED, FW, RADIUS, SECTION_LABEL, SIZE, SPACE, TYPE } from '../theme/theme';
 import Avatar from '../components/Avatar';
+import { ProfilePhotoViewer } from './chat/MediaViewers';
 
 /* ----------------------------- constants ----------------------------- */
 
@@ -131,9 +133,11 @@ export default function SettingsScreen({ navigation }) {
   const toastAnim = useRef(new Animated.Value(0)).current;
   const toastTimer = useRef(null);
   const [backup, setBackup] = useState(null); // chat backup state (Android), for the row's subtitle
+  const [photoOpen, setPhotoOpen] = useState(false); // my photo, full screen
 
   const { prefs, theme, updatePref: savePref, resetPrefs } = usePreferences();
   const blockedPeople = useBlockedPeople();
+  const { state: lockState } = useAppLock();
 
   useEffect(() => {
     if (!driveBackupSupported) return undefined;
@@ -312,24 +316,33 @@ export default function SettingsScreen({ navigation }) {
       >
         {/* ------------ hero ------------ */}
         <View style={styles.hero}>
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={openEditProfile}
-            style={styles.avatarWrap}
-            accessibilityRole="button"
-            accessibilityLabel="Change profile photo"
-          >
-            <Avatar
-              name={profile.username}
-              color={profile.avatar_color || theme.brand}
-              url={avatarUri}
-              size={HERO_AVATAR}
-              style={styles.avatarRing}
-            />
-            <View style={styles.cameraBadge}>
+          {/* The photo opens full screen; the camera changes it */}
+          <View style={styles.avatarWrap}>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={avatarUri ? () => setPhotoOpen(true) : openEditProfile}
+              accessibilityRole="imagebutton"
+              accessibilityLabel={avatarUri ? 'View your profile photo' : 'Add a profile photo'}
+            >
+              <Avatar
+                name={profile.username}
+                color={profile.avatar_color || theme.brand}
+                url={avatarUri}
+                size={HERO_AVATAR}
+                style={styles.avatarRing}
+              />
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={openEditProfile}
+              style={styles.cameraBadge}
+              hitSlop={SPACE.md}
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+            >
               <CustomIcon name="camera" size={SIZE.iconSm - 2} color={theme.brandText} />
-            </View>
-          </TouchableOpacity>
+            </TouchableOpacity>
+          </View>
 
           <Text style={styles.heroName} numberOfLines={1}>
             {profile.username || 'Flick User'}
@@ -393,7 +406,7 @@ export default function SettingsScreen({ navigation }) {
               value={blockedPeople.length ? String(blockedPeople.length) : 'None'}
               onPress={() => navigation.navigate('BlockedContacts')}
             />
-            <Row icon="lock" label="Security" onPress={() => comingSoon('Security')} soon last />
+            <Row icon="lock" label="App lock" value={appLockLabel(lockState)} onPress={() => navigation.navigate('AppLock')} last />
           </Section>
 
           {/* ------------ chats ------------ */}
@@ -515,6 +528,19 @@ export default function SettingsScreen({ navigation }) {
           </Text>
         </View>
       </ScrollView>
+
+      {/* ------------ my photo, full screen ------------ */}
+      <ProfilePhotoViewer
+        visible={photoOpen}
+        name={profile.username || 'Flick User'}
+        url={avatarUri}
+        color={profile.avatar_color || theme.brand}
+        onClose={() => setPhotoOpen(false)}
+        onEdit={() => {
+          setPhotoOpen(false);
+          openEditProfile();
+        }}
+      />
 
       {/* ------------ toast ------------ */}
       <Animated.View

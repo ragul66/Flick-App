@@ -181,6 +181,10 @@ export default function CustomIcon({ name, size = 22, color = '#ffffff', style =
       return <Feather name="link-2" size={size} color={color} style={style} />;
     case 'star':
       return <Feather name="star" size={size} color={color} style={style} />;
+    case 'star-filled':
+      return <MaterialIcons name="star" size={size} color={color} style={style} />;
+    case 'pin':
+      return <MaterialIcons name="push-pin" size={size} color={color} style={style} />;
     case 'zap':
       return <Feather name="zap" size={size} color={color} style={style} />;
     case 'coffee':
@@ -204,6 +208,8 @@ export default function CustomIcon({ name, size = 22, color = '#ffffff', style =
     case 'file':
     case 'file-text':
       return <Feather name="file-text" size={size} color={color} style={style} />;
+    case 'copy':
+      return <Feather name="copy" size={size} color={color} style={style} />;
     case 'share':
     case 'share-2':
       return <Feather name="share-2" size={size} color={color} style={style} />;

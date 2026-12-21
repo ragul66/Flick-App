@@ -1,6 +1,7 @@
 /**
  * Chat notifications in the phone's notification shade: one per chat (the server gives every push
- * of a chat the same key, "chat_<chat id>", see the backend's notifications.chat_thread_key), and
+ * of a chat, messages and reactions alike, the same key, "chat_<chat id>", see the backend's
+ * notifications.chat_thread_key), and
  * removed as soon as the chat is read: here (chatSocket.markConversationAsRead), on Flick Web (a
  * "read_sync" frame, or a silent "chat_read" push when the app isn't open) or on sign-out.
  *
@@ -14,6 +15,14 @@ import { NativeModules } from 'react-native';
 const tray = () => NativeModules.NotificationTray;
 
 export const chatThreadKey = (chatId) => `chat_${String(chatId || '').trim()}`;
+
+/**
+ * Who a tapped notification is from: the name in its data, or its title without the count
+ * ("Sadha (3 messages)" -> "Sadha"; older servers send only the title).
+ */
+export function chatNameFromPush(name, title) {
+  return String(name || '').trim() || String(title || '').replace(/ \(\d+ messages\)$/, '').trim();
+}
 
 /** Removes the notifications with these keys ("chat_<id>"). */
 export function clearNotificationKeys(keys) {

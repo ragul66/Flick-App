@@ -26,6 +26,7 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     createNotificationChannels()
+    AppLock.start(this)
     loadReactNative(this)
   }
 

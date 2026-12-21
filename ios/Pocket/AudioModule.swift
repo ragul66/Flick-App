@@ -18,6 +18,7 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
   private var streamPlayer: AVPlayer?
   private var streamStatus: NSKeyValueObservation?
   private var streamObservers: [NSObjectProtocol] = []
+  private var playbackSpeed: Float = 1.0
 
   private var tonePlayer: AVAudioPlayer?
   private var vibrateTimer: Timer?
@@ -154,6 +155,8 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
   private func playFile(_ player: AVAudioPlayer, _ resolve: RCTPromiseResolveBlock) throws {
     player.delegate = self
     player.volume = 1.0
+    player.enableRate = true
+    player.rate = playbackSpeed
     guard player.play() else { throw NSError(domain: "AudioModule", code: 1, userInfo: [NSLocalizedDescriptionKey: "Couldn't play audio"]) }
     filePlayer = player
     resolve(durationInfo(player.duration))
@@ -170,6 +173,7 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
         if item.status == .readyToPlay {
           settled = true
           player.play()
+          player.rate = self.playbackSpeed
           let seconds = item.duration.isNumeric ? item.duration.seconds : 0
           resolve(self.durationInfo(seconds))
         } else if item.status == .failed {
@@ -207,6 +211,16 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
     guard player === filePlayer else { return }
     emit("onAudioPlaybackError", ["status": "error"])
     stopPlayback()
+  }
+
+  /// How fast voice notes play (1, 1.5 or 2): the one playing now, and the next ones. The voice keeps its pitch.
+  @objc(setPlaybackSpeed:resolver:rejecter:)
+  func setPlaybackSpeed(_ rate: Double, resolver resolve: RCTPromiseResolveBlock, rejecter reject: RCTPromiseRejectBlock) {
+    playbackSpeed = Float(min(max(rate, 0.5), 2.0))
+    if let p = filePlayer { p.rate = playbackSpeed }
+    // Only while it plays: a rate above 0 would start a paused player
+    if let p = streamPlayer, p.rate > 0 { p.rate = playbackSpeed }
+    resolve(true)
   }
 
   @objc(pauseAudio:rejecter:)

@@ -46,6 +46,8 @@ import GroupInfoScreen from './src/screens/GroupInfoScreen';
 import LinkedDevicesScreen from './src/screens/LinkedDevicesScreen';
 import ChatBackupScreen from './src/screens/ChatBackupScreen';
 import BlockedContactsScreen from './src/screens/BlockedContactsScreen';
+import StarredScreen from './src/screens/StarredScreen';
+import AppLockScreen from './src/screens/AppLockScreen';
 import DetailsScreen from './src/screens/DetailsScreen';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import LoveBurstHost from './src/components/LoveBurst';
@@ -65,12 +67,16 @@ import {
 import { chatSocket } from './src/services/chatSocket';
 import { requestAppPermissions } from './src/services/permissions';
 import { setupPushNotifications } from './src/services/notifications';
+import { chatNameFromPush } from './src/services/notificationTray';
 import { outbox } from './src/services/outbox';
 import { DialogHost } from './src/services/dialog';
 import { removeOldAiData } from './src/services/aiCleanup';
 import { CHAT_BACKUP_LINK, runBackupIfDue, startBackupSchedule } from './src/services/backup';
 import { startMessageInbox, stopMessageInbox } from './src/services/messageInbox';
 import { startBlocking, stopBlocking } from './src/services/blocking';
+import { drafts } from './src/services/drafts';
+import { stars } from './src/services/stars';
+import { appLock } from './src/services/appLock';
 import { LiquidBlob } from './src/components/liquid';
 import { prefersReducedMotion } from './src/components/motion';
 import SwipeTabs from './src/components/SwipeTabs';
@@ -455,7 +461,7 @@ function AppContent() {
     // Tapping a push notification opens the right screen
     const handleNotificationTap = (remoteMessage: any) => {
       if (!remoteMessage?.data) return;
-      const { type, sender_id, caller_id, caller_name, call_id, video, group_id, group_name } = remoteMessage.data;
+      const { type, sender_id, sender_name, caller_id, caller_name, call_id, video, group_id, group_name } = remoteMessage.data;
       if (!navigationRef.isReady()) {
         pendingNotificationTap = remoteMessage; // the app is still starting: open it when ready
         return;
@@ -497,17 +503,18 @@ function AppContent() {
         openChatFromNotification({
           id: group_id,
           phone_number: '',
-          name: group_name || remoteMessage.notification?.title || 'Group',
+          name: chatNameFromPush(group_name, remoteMessage.notification?.title) || 'Group',
           avatar: (group_name || 'G').trim().split(/\s+/).slice(0, 2).map((w: string) => w[0]).join('').toUpperCase(),
           avatar_color: remoteMessage.data?.group_avatar_color || COLORS.brand,
           is_group: true,
         });
       } else if (sender_id) {
+        const name = chatNameFromPush(sender_name, remoteMessage.notification?.title) || `User ${sender_id.slice(-4)}`;
         openChatFromNotification({
           id: sender_id,
           phone_number: sender_id,
-          name: remoteMessage.notification?.title || `User ${sender_id.slice(-4)}`,
-          avatar: (remoteMessage.notification?.title || 'PK').slice(0, 2).toUpperCase(),
+          name,
+          avatar: name.slice(0, 2).toUpperCase(),
         });
       }
     };
@@ -537,8 +544,13 @@ function AppContent() {
         if (session?.reason === 'expired') {
           // Expired, not a real log-out: keep unsent messages; they're sent after logging back in
           outbox.suspend();
+          drafts.suspend();
+          stars.suspend();
         } else {
           outbox.reset(); // logged out: unsent messages belong to the signed-out account
+          drafts.reset();
+          stars.reset();
+          appLock.reset();
         }
         return;
       }
@@ -548,6 +560,7 @@ function AppContent() {
         // Messages are saved on the phone as they arrive, also for chats that aren't open
         startMessageInbox(myId);
         startBlocking();
+        stars.start();
         chatSocket.connect(myId);
         outbox.init(myId); // resumes anything queued before the app was closed
       }
@@ -601,6 +614,7 @@ function AppContent() {
     const appStateSub = AppState.addEventListener('change', (next) => {
       if (next === 'active') {
         ping();
+        appLock.tellIfTurnedOff();
         if (activeTokenRef.current) {
           checkBackupSoon();
           renewSessionIfOld();
@@ -657,7 +671,10 @@ function AppContent() {
             <NavigationContainer
               ref={navigationRef}
               theme={navTheme}
+              // App lock: a call can be answered without unlocking Flick
+              onStateChange={() => appLock.setCallOnScreen((navigationRef.getCurrentRoute() as any)?.name === 'VoiceCall')}
               onReady={() => {
+                appLock.tellIfTurnedOff();
                 if (pendingNotificationTap && notificationTapHandler) {
                   const tap = pendingNotificationTap;
                   pendingNotificationTap = null;
@@ -705,6 +722,8 @@ function AppContent() {
                     <Stack.Screen name="LinkedDevices" component={LinkedDevicesScreen} />
                     <Stack.Screen name="ChatBackup" component={ChatBackupScreen} />
                     <Stack.Screen name="BlockedContacts" component={BlockedContactsScreen} />
+                    <Stack.Screen name="Starred" component={StarredScreen} />
+                    <Stack.Screen name="AppLock" component={AppLockScreen} />
                     <Stack.Screen
                       name="VoiceCall"
                       component={VoiceCallScreen}

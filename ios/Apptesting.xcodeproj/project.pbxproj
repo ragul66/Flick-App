@@ -18,6 +18,8 @@
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		82649D55CF50C8BA456031E0 /* AudioModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = F40FA8A1E0B3A21ED98759DF /* AudioModule.swift */; };
 		8CCC5816E732A5611D56B0AF /* NotificationTrayModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFBEC1021EE34433D15B27EB /* NotificationTrayModule.swift */; };
+		A1C0AB10F11C4B5E9D0A7E01 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0AB10F11C4B5E9D0A7E02 /* AppLock.swift */; };
+		A1C0AB10F11C4B5E9D0A7E03 /* AppLock.m in Sources */ = {isa = PBXBuildFile; fileRef = A1C0AB10F11C4B5E9D0A7E04 /* AppLock.m */; };
 		E995CACD9B7A03C6A47E7A37 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
 		EB3AC72A979094D19769044F /* Nunito-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 49CD29D2A0E7338E40380BF8 /* Nunito-Bold.ttf */; };
 		F70469F5007418FDB31372C6 /* NotificationTrayModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4AAFB61E05DA1B1D62E47C65 /* NotificationTrayModule.m */; };
@@ -39,6 +41,8 @@
 		7FCCA86BDA403BA6562D3A4E /* Nunito-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Nunito-Regular.ttf"; path = "../assets/fonts/Nunito-Regular.ttf"; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = Pocket/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		BFBEC1021EE34433D15B27EB /* NotificationTrayModule.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = NotificationTrayModule.swift; path = Pocket/NotificationTrayModule.swift; sourceTree = "<group>"; };
+		A1C0AB10F11C4B5E9D0A7E02 /* AppLock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppLock.swift; path = Pocket/AppLock.swift; sourceTree = "<group>"; };
+		A1C0AB10F11C4B5E9D0A7E04 /* AppLock.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = AppLock.m; path = Pocket/AppLock.m; sourceTree = "<group>"; };
 		C1C50FA82AFC3890174460E7 /* AudioModule.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; name = AudioModule.m; path = Pocket/AudioModule.m; sourceTree = "<group>"; };
 		EC180F4D809971834C87FF17 /* Caveat-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Caveat-Bold.ttf"; path = "../assets/fonts/Caveat-Bold.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
@@ -69,6 +73,8 @@
 				C1C50FA82AFC3890174460E7 /* AudioModule.m */,
 				BFBEC1021EE34433D15B27EB /* NotificationTrayModule.swift */,
 				4AAFB61E05DA1B1D62E47C65 /* NotificationTrayModule.m */,
+				A1C0AB10F11C4B5E9D0A7E02 /* AppLock.swift */,
+				A1C0AB10F11C4B5E9D0A7E04 /* AppLock.m */,
 				7FCCA86BDA403BA6562D3A4E /* Nunito-Regular.ttf */,
 				37EE0D7CFF6764D9E8D19D69 /* Nunito-SemiBold.ttf */,
 				49CD29D2A0E7338E40380BF8 /* Nunito-Bold.ttf */,
@@ -297,6 +303,8 @@
 				3D4EAB75396A35FBA6E7EB61 /* AudioModule.m in Sources */,
 				8CCC5816E732A5611D56B0AF /* NotificationTrayModule.swift in Sources */,
 				F70469F5007418FDB31372C6 /* NotificationTrayModule.m in Sources */,
+				A1C0AB10F11C4B5E9D0A7E01 /* AppLock.swift in Sources */,
+				A1C0AB10F11C4B5E9D0A7E03 /* AppLock.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
