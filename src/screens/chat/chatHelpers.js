@@ -70,7 +70,6 @@ export const accents = (t) => ({
   noticeText: t.warning,
   noticeBg: t.warningSoft,
   green: t.dark ? t.success : '#047857',
-  greenDeep: t.dark ? t.success : '#065F46',
   link: t.dark ? t.info : '#2563EB',
   dangerBorder: t.dark ? t.danger : '#FECACA',
   quoteBg: t.dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)',
@@ -527,7 +526,6 @@ export const isPlainTextMessage = (m) =>
   !!m &&
   !m.metadata?.type &&
   !m.metadata?.is_flash &&
-  !m.metadata?.is_split &&
   !m.metadata?.meeting &&
   !m.metadata?.meetings &&
   !String(m.text || '').startsWith('📷') &&
@@ -665,10 +663,10 @@ export function canForward(m) {
   if (!m || m.sender === 'system' || UNSENT.has(m.status) || String(m.id || '').startsWith('temp')) return false;
   const meta = m.metadata || {};
   // Text, photos, videos, voice notes and documents (like WhatsApp); not view-once media (meant
-  // to be seen once), flash drops, split bills, meeting cards, which belong to their chat
+  // to be seen once), flash drops, meeting cards, which belong to their chat
   const kind = meta.type || (meta.media_url ? 'image' : null);
   if (kind && !['image', 'video', 'audio', 'document'].includes(kind)) return false;
-  if (meta.view_once || meta.is_flash || meta.is_split || meta.meeting || meta.meetings) return false;
+  if (meta.view_once || meta.is_flash || meta.meeting || meta.meetings) return false;
   const url = String(meta.media_url || '');
   if (kind && !/^https?:\/\//.test(url) && !url.startsWith('/uploads/')) return false; // not on the server yet
   return !!(m.text || url);

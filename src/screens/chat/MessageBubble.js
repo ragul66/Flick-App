@@ -458,7 +458,6 @@ export function MessageRow({
   onNextVoiceSpeed,
   onOpenImage,
   onRevealFlash,
-  onToggleSplit,
   onJumpToReply,
   onOpenDocument,
   onOpenVideo,
@@ -546,7 +545,6 @@ export function MessageRow({
   // Couple themes tint my bubbles (rose / peach); every other vibe keeps the app's colour
   const meTint = isMe && !isLove && !isSticker ? vibeBubbleMe(vibe, theme) : null;
   const isFlash = item.metadata?.is_flash;
-  const isSplit = item.metadata?.is_split;
   const isDocument = item.metadata?.type === 'document';
   const isVideo = item.metadata?.type === 'video';
   const isAudio =
@@ -569,7 +567,7 @@ export function MessageRow({
   const polaroidTilt = `${(String(item.localKey || item.id || '').length + (isMe ? 1 : 0)) % 2 ? 2.5 : -2.5}deg`;
   // Plain text: the time tucks into the end of the last line instead of taking a line of its own
   const isPlainText =
-    !!item.text && !isLetter && !isSticker && !isLove && !isDocument && !isAudio && !isImage && !isVideo && !isFlash && !isSplit && !hasMeetingCards;
+    !!item.text && !isLetter && !isSticker && !isLove && !isDocument && !isAudio && !isImage && !isVideo && !isFlash && !hasMeetingCards;
   // Cards with their own shape (stickers, love cards, polaroids) keep their corners
   const shaped = !isSticker && !isLove && !isPolaroid;
 
@@ -774,27 +772,6 @@ export function MessageRow({
       );
     }
 
-    if (isSplit) {
-      return (
-        <View>
-          <View style={[styles.rowCenter, styles.cardHeadingTight]}>
-            <CustomIcon name="file-text" size={18} color={a.green} style={styles.iconGap} />
-            <Text style={styles.splitTitle}>{item.metadata.title}</Text>
-          </View>
-          <Text style={styles.splitAmount}>₹{item.metadata.total_amount}</Text>
-          <Text style={styles.splitSub}>Your share: ₹{item.metadata.per_person}</Text>
-          <TouchableOpacity
-            style={[styles.splitBtn, item.metadata.settled && styles.splitBtnSettled]}
-            onPress={() => onToggleSplit(item.id)}
-            accessibilityRole="button"
-          >
-            <CustomIcon name={item.metadata.settled ? 'check-circle' : 'check'} size={15} color={item.metadata.settled ? theme.success : theme.brandText} style={styles.iconGap} />
-            <Text style={[styles.splitBtnText, item.metadata.settled && styles.splitBtnSettledText]}>{item.metadata.settled ? 'Settled' : 'Mark as paid'}</Text>
-          </TouchableOpacity>
-        </View>
-      );
-    }
-
     return (
       <View>
         {!!item.text && (
@@ -861,7 +838,6 @@ export function MessageRow({
               shaped && (isMe ? styles.tailMe : styles.tailThem),
               shaped && !lastInGroup && (isMe ? styles.joinMe : styles.joinThem),
               isFlash && styles.bubbleFlash,
-              isSplit && styles.bubbleSplit,
               (isImage || isVideo) && !isViewOnce && styles.bubbleImage,
               isPolaroid && styles.bubblePolaroid,
               isSticker && styles.bubbleSticker,

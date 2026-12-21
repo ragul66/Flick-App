@@ -72,11 +72,10 @@ test('what can be forwarded, and what a copy carries', () => {
   expect(canForward({ id: 's2', sender: 'me', status: 'read', text: 'plain' })).toBe(true);
   expect(forwardPayload({ text: 'plain' })).toEqual({ text: 'plain', metadata: { forwarded: true } });
 
-  // Not yet sent / still a file on this phone / view-once / split bill / system
+  // Not yet sent / still a file on this phone / view-once / flash / system
   expect(canForward({ id: 'temp_1', sender: 'me', status: 'queued', text: 'x' })).toBe(false);
   expect(canForward({ id: 's3', sender: 'me', status: 'sent', text: '📄 a', metadata: { type: 'document', media_url: 'file:///cache/a.pdf' } })).toBe(false);
   expect(canForward({ id: 's4', sender: 'them', status: 'read', text: '⚡', metadata: { is_flash: true } })).toBe(false);
-  expect(canForward({ id: 's5', sender: 'them', status: 'read', text: 'bill', metadata: { is_split: true } })).toBe(false);
   expect(canForward({ id: 's6', sender: 'system', text: 'Amma joined' })).toBe(false);
 });
 

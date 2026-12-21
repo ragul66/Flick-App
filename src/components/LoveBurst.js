@@ -232,7 +232,7 @@ export default function LoveBurstHost() {
 
 const styles = StyleSheet.create({
   particle: { position: 'absolute' },
-  cardWrap: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  cardWrap: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   card: {
     alignItems: 'center',
     maxWidth: '80%',

@@ -24,7 +24,6 @@ export const makeStyles = (t) => {
     flexOne: { flex: 1 },
     iconGap: { marginRight: SPACE.xs + SPACE.xxs },
     cardHeading: { marginBottom: SPACE.xs + SPACE.xxs },
-    cardHeadingTight: { marginBottom: SPACE.xs },
 
     /* header */
     header: {
@@ -195,7 +194,6 @@ export const makeStyles = (t) => {
     bubbleMe: { backgroundColor: t.bubbleMe },
     bubbleThem: { backgroundColor: t.bubbleThem },
     bubbleFlash: { backgroundColor: t.brandSoft, borderWidth: 1.5, borderColor: t.brand },
-    bubbleSplit: { backgroundColor: t.successSoft, borderWidth: 1.5, borderColor: t.success },
     // "Thinking of you": soft rose card on either side
     bubbleLove: { backgroundColor: t.loveBg, borderWidth: 1.5, borderColor: t.loveBorder },
     loveCard: { alignItems: 'center', paddingHorizontal: SPACE.md, paddingTop: SPACE.xs, minWidth: 150 },
@@ -393,21 +391,6 @@ export const makeStyles = (t) => {
       borderRadius: RADIUS.lg,
     },
     flashRevealText: { ...TYPE.footnote, ...FW.heavy, color: t.brandText },
-    splitTitle: { ...TYPE.body, ...FW.heavy, color: a.greenDeep },
-    splitAmount: { ...TYPE.title, color: a.green },
-    splitSub: { ...TYPE.footnote, color: a.greenDeep, marginBottom: SPACE.sm },
-    splitBtn: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: t.success,
-      minHeight: SIZE.hit - SPACE.sm,
-      paddingHorizontal: SPACE.md,
-      borderRadius: RADIUS.md,
-    },
-    splitBtnSettled: { backgroundColor: t.surface },
-    splitBtnSettledText: { color: t.success },
-    splitBtnText: { ...TYPE.caption, ...FW.heavy, color: t.brandText },
 
     /* meeting cards */
     meetingBox: {
@@ -633,15 +616,6 @@ export const makeStyles = (t) => {
       color: t.text,
       marginBottom: SPACE.lg,
       textAlignVertical: 'top',
-    },
-    modalSingleInput: {
-      ...TYPE.body,
-      backgroundColor: t.surfaceAlt,
-      borderRadius: RADIUS.lg,
-      paddingHorizontal: SPACE.md,
-      height: SIZE.button,
-      color: t.text,
-      marginBottom: SPACE.md,
     },
     primaryBtn: { backgroundColor: t.brand, height: SIZE.button, borderRadius: RADIUS.pill, alignItems: 'center', justifyContent: 'center' },
     primaryBtnText: { ...TYPE.body, ...FW.heavy, color: t.brandText },

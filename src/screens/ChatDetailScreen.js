@@ -202,9 +202,6 @@ export default function ChatDetailScreen({ route, navigation }) {
   const [flashModalVisible, setFlashModalVisible] = useState(false);
   const [flashType, setFlashType] = useState('peek');
   const [flashInput, setFlashInput] = useState('');
-  const [splitModalVisible, setSplitModalVisible] = useState(false);
-  const [splitTitle, setSplitTitle] = useState('');
-  const [splitAmount, setSplitAmount] = useState('');
   const [vaultVisible, setVaultVisible] = useState(false);
   const [vaultTasks, setVaultTasks] = useState([]);
   const [newTaskInput, setNewTaskInput] = useState('');
@@ -1062,7 +1059,6 @@ export default function ChatDetailScreen({ route, navigation }) {
       if (metadata?.type === 'image') displayText = metadata.caption || '📷 Photo';
       else if (metadata?.type === 'video') displayText = metadata.caption || '🎥 Video';
       else if (metadata?.type === 'audio') displayText = `🎙️ Voice message (${metadata.duration || '0:05'})`;
-      else if (metadata?.is_split) displayText = `🧾 Split: ${metadata.title}`;
       else if (metadata?.is_flash) displayText = '⚡ Flash Capsule';
     }
 
@@ -1577,25 +1573,6 @@ export default function ChatDetailScreen({ route, navigation }) {
     setFlashModalVisible(false);
   };
 
-  const handleSendSplitBill = () => {
-    const amt = parseFloat(splitAmount);
-    if (!splitTitle.trim() || isNaN(amt) || amt <= 0) {
-      appAlert('Check the bill', 'Enter what it was for and a valid amount.');
-      return;
-    }
-    sendMessage(`🧾 Split Bill: ${splitTitle.trim()}`, {
-      is_split: true,
-      title: splitTitle.trim(),
-      total_amount: amt,
-      per_person: (amt / 2).toFixed(2),
-      paid_by_me: true,
-      settled: false,
-    });
-    setSplitTitle('');
-    setSplitAmount('');
-    setSplitModalVisible(false);
-  };
-
   const patchMetadata = (msgId, test, patch, extra = {}) => {
     setMessages((prev) => {
       const updated = prev.map((m) => (m.id === msgId && test(m) ? { ...m, ...extra, metadata: { ...m.metadata, ...patch(m) } } : m));
@@ -1603,9 +1580,6 @@ export default function ChatDetailScreen({ route, navigation }) {
       return updated;
     });
   };
-
-  const handleToggleSplitPaid = (msgId) =>
-    patchMetadata(msgId, (m) => m.metadata?.is_split, (m) => ({ settled: !m.metadata.settled }));
 
   const handleRevealFlash = (item) => {
     patchMetadata(item.id, (m) => m.metadata?.is_flash, () => ({ revealed: true }));
@@ -1770,7 +1744,6 @@ export default function ChatDetailScreen({ route, navigation }) {
     { key: 'stickers', label: 'Stickers', icon: 'smile', onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setStickerTrayVisible(true), 300); } },
     { key: 'document', label: 'Document', icon: 'file', onPress: handlePickDocument },
     { key: 'flash', label: 'Flash drop', icon: 'zap', onPress: () => { setAttachmentSheetVisible(false); setFlashModalVisible(true); } },
-    { key: 'split', label: 'Split bill', icon: 'file-text', onPress: () => { setAttachmentSheetVisible(false); setSplitModalVisible(true); } },
     { key: 'vault', label: 'Chat vault', icon: 'lock', onPress: () => { setAttachmentSheetVisible(false); setVaultVisible(true); } },
     { key: 'vibe', label: 'Chat vibe', icon: 'moon', onPress: () => { setAttachmentSheetVisible(false); setVibeModalVisible(true); } },
     canShareVibe && { key: 'love', label: 'Love signals', icon: 'heart', onPress: () => { setAttachmentSheetVisible(false); setTimeout(() => setLoveSheetVisible(true), 300); } },
@@ -1808,7 +1781,6 @@ export default function ChatDetailScreen({ route, navigation }) {
     onPlayAudio: handleTogglePlayAudio,
     onNextVoiceSpeed: handleNextVoiceSpeed,
     onRevealFlash: handleRevealFlash,
-    onToggleSplit: handleToggleSplitPaid,
     onJumpToReply: (ref) => jumpToMessage(ref),
     // A starred or pinned message can be far back
     onOpenFar: (id) => jumpToMessage(id, MAX_FAR_JUMP_PAGES),
@@ -1828,7 +1800,6 @@ export default function ChatDetailScreen({ route, navigation }) {
       onPlayAudio: call('onPlayAudio'),
       onNextVoiceSpeed: call('onNextVoiceSpeed'),
       onRevealFlash: call('onRevealFlash'),
-      onToggleSplit: call('onToggleSplit'),
       onJumpToReply: call('onJumpToReply'),
       onOpenDocument: call('onOpenDocument'),
       onOpenVideo: call('onOpenVideo'),
@@ -2385,32 +2356,6 @@ export default function ChatDetailScreen({ route, navigation }) {
         />
         <TouchableOpacity style={styles.primaryBtn} onPress={handleSendFlashCapsule}>
           <Text style={styles.primaryBtnText}>Send flash drop</Text>
-        </TouchableOpacity>
-      </Sheet>
-
-      {/* ============ split bill ============ */}
-      <Sheet visible={splitModalVisible} onClose={() => setSplitModalVisible(false)} avoidKeyboard>
-        <View style={styles.rowCenter}>
-          <CustomIcon name="file-text" size={22} color={theme.success} style={{ marginRight: 8 }} />
-          <Text style={styles.sheetTitle}>Split an expense</Text>
-        </View>
-        <TextInput
-          style={[styles.modalSingleInput, { marginTop: 14 }]}
-          placeholder="What was it for? (Dinner, movie…)"
-          placeholderTextColor={theme.placeholder}
-          value={splitTitle}
-          onChangeText={setSplitTitle}
-        />
-        <TextInput
-          style={styles.modalSingleInput}
-          placeholder="Total amount (₹)"
-          placeholderTextColor={theme.placeholder}
-          keyboardType="numeric"
-          value={splitAmount}
-          onChangeText={setSplitAmount}
-        />
-        <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: theme.success }]} onPress={handleSendSplitBill}>
-          <Text style={[styles.primaryBtnText, styles.primaryBtnTextOnColor]}>Send split card</Text>
         </TouchableOpacity>
       </Sheet>
 
