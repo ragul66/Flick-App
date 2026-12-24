@@ -168,6 +168,35 @@ export function daysTogether(anniversary, now = new Date()) {
   return Math.max(1, Math.round((startOfDay(now) - start) / DAY) + 1);
 }
 
+/**
+ * The day we paired on Flick, as 'YYYY-MM-DD' in local time (null if unknown). The server's time is
+ * in UTC, so just cutting off its date would show the day before for a pairing after midnight in India.
+ */
+export function pairedDay(pair) {
+  const at = new Date(String(pair?.paired_at || '').replace(/\.\d+/, ''));
+  return Number.isNaN(at.getTime()) ? null : isoDay(at);
+}
+
+/**
+ * The numbers on our card. The anniversary counts first; without one, the days since we paired do.
+ * { days, label, paired }: `paired` is the small extra line under an anniversary (null when there's
+ * nothing more to say). Null when neither date is known.
+ */
+export function coupleDays(pair, now = new Date()) {
+  const since = pairedDay(pair);
+  const pairedFor = daysTogether(since, now);
+  const together = daysTogether(pair?.anniversary, now);
+  if (together) {
+    const extra = pairedFor && since !== pair.anniversary;
+    return {
+      days: together,
+      label: `together since ${formatDay(pair.anniversary)}`,
+      paired: extra ? `paired on Flick for ${pairedFor} ${pairedFor === 1 ? 'day' : 'days'}` : null,
+    };
+  }
+  return pairedFor ? { days: pairedFor, label: `paired since ${formatDay(since)}`, paired: null } : null;
+}
+
 /** The next anniversary: { days, date, years } (days 0 = today). */
 export function nextAnniversary(anniversary, now = new Date()) {
   const start = parseDay(anniversary);

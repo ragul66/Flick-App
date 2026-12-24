@@ -40,6 +40,7 @@ jest.mock('@react-navigation/native', () => {
 });
 
 const UsScreen = require('../UsScreen').default;
+const KeyboardAvoider = require('../../components/KeyboardAvoider').default;
 const { couple } = require('../../services/couple');
 const { PreferencesProvider } = require('../../theme/ThemeProvider');
 
@@ -170,4 +171,29 @@ it('paired: shows our days and sends today’s answer', async () => {
   expect(sent.metadata).toMatchObject({ type: 'daily_answer', day: iso(new Date()) });
   expect(sent.text).toContain('Your morning texts');
   expect(texts(tree)).toContain('Arjun hasn\'t answered yet');
+});
+
+it('paired without a date: counts from the day we paired, and "+ Add your anniversary" saves above the keyboard', async () => {
+  const pairedAt = new Date();
+  pairedAt.setDate(pairedAt.getDate() - 2);
+  const paired = { status: 'paired', code: 'FLK-8Q2M', anniversary: null, paired_at: pairedAt.toISOString(), partner: { id: PEER, name: 'Arjun' } };
+  mockServer = { 'GET /api/couple': paired, 'PATCH /api/couple': { ...paired, anniversary: '2025-02-14' } };
+  const tree = await render();
+  expect(texts(tree)).toMatch(/3 days \| paired since/);
+  const add = tree.root.findAll((n) => n.type === 'Text' && n.props.children === '+ Add your anniversary')[0];
+  let button = add;
+  while (typeof button.props.onPress !== 'function') button = button.parent;
+  await act(async () => button.props.onPress());
+
+  // The sheet sits inside KeyboardAvoider: without it the keyboard hid the date and Save (Android 15+)
+  const sheet = tree.root.findAllByType(KeyboardAvoider)[0];
+  const input = sheet.findAll((n) => n.props?.accessibilityLabel === 'Anniversary date' && n.props.onChangeText)[0];
+  await act(async () => input.props.onChangeText('14022025'));
+  const saveText = sheet.findAll((n) => n.type === 'Text' && n.props.children === 'Save')[0];
+  let save = saveText;
+  while (typeof save.props.onPress !== 'function') save = save.parent;
+  await act(async () => save.props.onPress());
+  expect(mockApi).toHaveBeenCalledWith('/api/couple', { method: 'PATCH', body: { anniversary: '2025-02-14' } });
+  expect(texts(tree)).toContain('together since 14 Feb 2025 | paired on Flick for 3 days');
+  expect(texts(tree)).not.toContain('+ Add your anniversary');
 });

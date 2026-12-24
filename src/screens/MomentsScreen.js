@@ -18,8 +18,9 @@ import { tabBarClearance } from '../components/tabBarLayout';
 import { FadeIn, PressScale } from '../components/motion';
 import { DateField, LoveSheet } from '../components/LoveBits';
 import CustomIcon from '../components/CustomIcon';
+import Teddy from '../components/Teddy';
 import HeaderBack from '../components/HeaderBack';
-import { couple as coupleStore, formatDay, partnerChat, partnerFirstName, useCouple } from '../services/couple';
+import { couple as coupleStore, formatDay, pairedDay, partnerChat, partnerFirstName, useCouple } from '../services/couple';
 import { localStorageService } from '../services/localStorage';
 import { fillChatHistorySometimes } from '../services/historyFill';
 import { resolveImageUrl } from './chat/chatHelpers';
@@ -98,12 +99,13 @@ export default function MomentsScreen({ navigation }) {
     return photos[0] ? { ...photos[0], label: 'Our latest photo' } : null;
   }, [photos]);
 
+  const pairedOn = pairedDay(couple);
   const story = useMemo(() => {
     const items = (couple.milestones || []).map((m) => ({ ...m, editable: true }));
     if (couple.anniversary) items.push({ id: '_first', title: 'Our first day', date: couple.anniversary });
-    if (couple.paired_at) items.push({ id: '_paired', title: 'Paired on Flick', date: couple.paired_at.slice(0, 10) });
+    if (pairedOn) items.push({ id: '_paired', title: 'Paired on Flick', date: pairedOn });
     return items.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
-  }, [couple.milestones, couple.anniversary, couple.paired_at]);
+  }, [couple.milestones, couple.anniversary, pairedOn]);
 
   const shown = showAll ? photos : photos.slice(0, 9);
 
@@ -137,7 +139,7 @@ export default function MomentsScreen({ navigation }) {
 
         {!paired ? (
           <View style={[us.card, us.cardRaised, { alignItems: 'center' }]}>
-            <View style={styles.cameraTile}><Text style={styles.emptyEmoji}>📸</Text></View>
+            <Teddy id="love_only_you" size={132} play />
             <Text style={styles.emptyTitle}>Your story starts here</Text>
             <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person on the Us tab. Your photos and milestones will gather here.</Text>
             <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('MainTabs', { screen: 'Us' })} accessibilityRole="button">
@@ -158,7 +160,7 @@ export default function MomentsScreen({ navigation }) {
                   </Pressable>
                 ) : (
                   <View style={[styles.memoryImg, styles.memoryEmpty]}>
-                    <Text style={styles.emptyEmoji}>💌</Text>
+                    <Teddy id="love_letter" size={104} play />
                     <Text style={[us.hint, { textAlign: 'center', marginTop: 4 }]}>
                       Share a photo in your chat and it will live here.
                     </Text>
@@ -339,8 +341,6 @@ const makeStyles = (t) =>
     heartBtn: { width: SIZE.hit, height: SIZE.hit, borderRadius: RADIUS.pill, backgroundColor: t.brandSoft, alignItems: 'center', justifyContent: 'center' },
     heartBtnText: { fontSize: 18, fontFamily: FONTS.regular, color: t.brand },
 
-    cameraTile: { minWidth: SIZE.fab, minHeight: SIZE.fab, borderRadius: RADIUS.card, alignItems: 'center', justifyContent: 'center', backgroundColor: t.brandSoft },
-    emptyEmoji: { fontSize: 34, fontFamily: FONTS.regular },
     emptyTitle: { ...t.type.headline, color: t.text, marginTop: SPACE.sm },
 
     timeline: { marginTop: 2 },

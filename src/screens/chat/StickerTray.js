@@ -1,7 +1,7 @@
-// Chat screen: the sticker tray. Tabs for Recent, my own stickers and each built-in category;
-// tap a sticker to send it. "Mine" has an Add tile (pick a picture, a GIF or a short video) and
+// Chat screen: the sticker tray. Tabs for Recent, my own stickers and each built-in category (the
+// teddies first, then the same tags as emojis); tap a sticker to send it. "Mine" has an Add tile (pick a picture, a GIF or a short video) and
 // long-press removes one.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Dimensions, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 
@@ -10,7 +10,7 @@ import StickerArt from '../../components/StickerArt';
 import { PressScale } from '../../components/motion';
 import { useTheme } from '../../theme/ThemeProvider';
 import { appAlert } from '../../services/dialog';
-import { STICKER_CATEGORIES, stickersIn } from '../../data/stickers';
+import { STICKER_CATEGORIES, stickersIn, teddiesIn } from '../../data/stickers';
 import {
   MAX_STICKER_VIDEO_SECONDS,
   STICKER_MAX_PX,
@@ -22,11 +22,16 @@ import {
 } from '../../services/stickers';
 import { Sheet } from './ChatControls';
 import { FONTS } from '../../theme/fonts';
+import { SECTION_LABEL } from '../../theme/theme';
 
 const COLUMNS = 4;
 // The sheet has 20 px padding on each side
-const TILE = Math.floor((Math.min(Dimensions.get('window').width, 520) - 40) / COLUMNS);
+const GRID = Math.min(Dimensions.get('window').width, 520) - 40;
+const TILE = Math.floor(GRID / COLUMNS);
 const ART = TILE - 14;
+// Teddies are drawings with small details: three in a row, so they can be bigger
+const TEDDY_TILE = Math.floor(GRID / 3);
+const TEDDY_ART = TEDDY_TILE - 14;
 
 let lastTab = null; // the tab I used last, kept while the app runs
 const FIRST_TAB = STICKER_CATEGORIES[0].key; // Reactions
@@ -54,7 +59,13 @@ export default function StickerTray({ visible, onClose, onSend }) {
     ...STICKER_CATEGORIES,
   ];
   const current = tab === 'recent' && !recent.length ? FIRST_TAB : tab;
+  const teddies = current === 'recent' || current === 'mine' ? [] : teddiesIn(current);
   const list = current === 'recent' ? recent : current === 'mine' ? mine : stickersIn(current);
+  const gridRef = useRef(null);
+  // Another tab starts at its first teddies, not where the last one was scrolled to
+  useEffect(() => {
+    gridRef.current?.scrollTo?.({ y: 0, animated: false });
+  }, [current]);
 
   const handleAdd = () => {
     if (adding) return;
@@ -106,7 +117,25 @@ export default function StickerTray({ visible, onClose, onSend }) {
         })}
       </ScrollView>
 
-      <ScrollView style={styles.gridScroll} contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={gridRef} style={styles.gridScroll} contentContainerStyle={styles.grid} showsVerticalScrollIndicator={false}>
+        {teddies.length > 0 && (
+          <>
+            <Text style={[styles.section, { color: theme.muted }]} accessibilityRole="header">Teddies</Text>
+            {teddies.map((s) => (
+              <PressScale
+                key={s.id}
+                style={styles.teddyTile}
+                scaleTo={0.9}
+                onPress={() => onSend(s)}
+                accessibilityRole="button"
+                accessibilityLabel={`Send teddy sticker: ${s.caption}`}
+              >
+                <StickerArt sticker={s} size={TEDDY_ART} />
+              </PressScale>
+            ))}
+            <Text style={[styles.section, { color: theme.muted }]} accessibilityRole="header">Emojis</Text>
+          </>
+        )}
         {current === 'mine' && (
           <TouchableOpacity
             style={styles.tile}
@@ -174,6 +203,8 @@ const styles = StyleSheet.create({
   gridScroll: { maxHeight: 360, marginHorizontal: -4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', paddingVertical: 6 },
   tile: { width: TILE, height: TILE + 6, alignItems: 'center', justifyContent: 'center' },
+  teddyTile: { width: TEDDY_TILE, height: TEDDY_TILE + 8, alignItems: 'center', justifyContent: 'center' },
+  section: { ...SECTION_LABEL, width: '100%', paddingHorizontal: 6, paddingTop: 6, paddingBottom: 4 },
   addTile: {
     width: ART,
     height: ART,

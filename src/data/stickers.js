@@ -1,9 +1,13 @@
 /**
  * Stickers: the built-in pack (Reactions, Love, Funny, Criminal, Mood, Cute, Hello, Party) and the message shape.
+ * Every built-in one comes two ways: a big emoji, and Flick's teddies acting it out (one teddy, or
+ * two when the tag is about us: "Hugs", "Cheers").
  *
  * A sticker is a message whose metadata is { type: 'sticker', sticker_id, ... }:
  *  - built-in: also `emoji`, `caption`, `color`, `ink` — everything needed to draw it, so a phone or
  *    Flick Web that doesn't know this sticker id yet still draws it the same way;
+ *  - built-in with teddies: the same, plus `teddy`, the drawing's id (data/teddyArt.js). An app from
+ *    before the teddies shows the emoji and caption instead;
  *  - my own (a picture I added): `media_url`, the picture on the server.
  * The message text is "🥰 Sticker" / "✨ Sticker": what the chat list, notifications and apps
  * from before stickers show.
@@ -159,9 +163,13 @@ export const BUILT_IN_STICKERS = [
   ]),
 ];
 
-const BY_ID = new Map(BUILT_IN_STICKERS.map((s) => [s.id, s]));
+// The same tags with the teddies: `teddy` is the drawing, which has the emoji sticker's id
+export const TEDDY_STICKERS = BUILT_IN_STICKERS.map((s) => ({ ...s, id: `teddy_${s.id}`, teddy: s.id }));
+
+const BY_ID = new Map([...BUILT_IN_STICKERS, ...TEDDY_STICKERS].map((s) => [s.id, s]));
 export const builtInSticker = (id) => BY_ID.get(id) || null;
 export const stickersIn = (category) => BUILT_IN_STICKERS.filter((s) => s.category === category);
+export const teddiesIn = (category) => TEDDY_STICKERS.filter((s) => s.category === category);
 
 /** A message's sticker metadata, or null if it isn't a sticker. */
 export const stickerOf = (metadata) => (metadata?.type === STICKER ? metadata : null);
@@ -185,6 +193,7 @@ export function stickerMetadata(sticker) {
     color: s.color,
     ink: s.ink,
     ...(s.tape ? { tape: true } : {}),
+    ...(s.teddy ? { teddy: s.teddy } : {}),
   };
 }
 

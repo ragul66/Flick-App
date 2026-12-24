@@ -4,8 +4,9 @@
  * Not paired yet: "Find your person": my invite code to share, or their code to join, plus our
  * anniversary and what I call them (backend couple_routes.py).
  *
- * Paired: days together, my person's presence, mood and local time, the anniversary countdown,
- * today's question, and "open when" letters. Answers and letters are normal chat messages
+ * Paired: days together (since our anniversary; until we add one, since we paired), my person's
+ * presence, mood and local time, the anniversary countdown, today's question, and "open when"
+ * letters. Answers and letters are normal chat messages
  * (services/couple.js sendToPartner), so they work offline, by push and on Flick Web, and show in
  * the chat too.
  */
@@ -34,12 +35,13 @@ import { FONTS } from '../theme/fonts';
 import { RADIUS, SHADOW, SIZE, SPACE, TYPE } from '../theme/theme';
 import { tabBarClearance } from '../components/tabBarLayout';
 import CustomIcon from '../components/CustomIcon';
+import Teddy from '../components/Teddy';
 import { PressScale, FadeIn } from '../components/motion';
 import { CoupleAvatars, DateField, HEART_PATH, HeartbeatDot, LoveSheet } from '../components/LoveBits';
 import {
   anniversaryProgress,
   couple as coupleStore,
-  daysTogether,
+  coupleDays,
   formatDay,
   isoDay,
   nextAnniversary,
@@ -379,7 +381,7 @@ function PairedHome({ couple, navigation }) {
     };
   }, [messages, today]);
 
-  const days = daysTogether(couple.anniversary, now);
+  const count = coupleDays(couple, now);
   const next = nextAnniversary(couple.anniversary, now);
   const theirTime = partnerTime(couple.partner_tz, now);
   const theirMood = moodText(couple.partner_mood);
@@ -401,14 +403,16 @@ function PairedHome({ couple, navigation }) {
               <Text style={styles.names} numberOfLines={1}>
                 {(me.username || 'You').split(' ')[0]} & {first}
               </Text>
-              {days ? (
+              {count && (
                 <>
-                  <Text style={styles.days} accessibilityLabel={`${days} days together`}>
-                    {days} {days === 1 ? 'day' : 'days'}
+                  <Text style={styles.days}>
+                    {count.days} {count.days === 1 ? 'day' : 'days'}
                   </Text>
-                  <Text style={styles.since}>together since {formatDay(couple.anniversary)}</Text>
+                  <Text style={styles.since}>{count.label}</Text>
+                  {!!count.paired && <Text style={styles.since}>{count.paired}</Text>}
                 </>
-              ) : (
+              )}
+              {!couple.anniversary && (
                 <Pressable onPress={() => setDateOpen(true)} accessibilityRole="button" hitSlop={8}>
                   <Text style={styles.addDate}>+ Add your anniversary</Text>
                 </Pressable>
@@ -644,8 +648,8 @@ function MoodSheet({ visible, current, onClose }) {
             accessibilityRole="button"
             accessibilityState={{ selected: current === m.label }}
           >
-            <Text style={styles.moodEmoji}>{m.emoji}</Text>
-            <Text style={styles.moodLabel}>{m.label}</Text>
+            <Teddy id={m.teddy} size={58} />
+            <Text style={styles.moodLabel}>{m.emoji} {m.label}</Text>
           </PressScale>
         ))}
       </View>
@@ -934,6 +938,5 @@ export const makeStyles = (t) =>
       backgroundColor: t.surfaceAlt,
     },
     moodOptionOn: { backgroundColor: t.brandSoft, borderWidth: 1.5, borderColor: t.brand },
-    moodEmoji: { fontSize: 26, fontFamily: FONTS.regular },
     moodLabel: { fontFamily: FONTS.bold, fontSize: 12, color: t.text, marginTop: 4, textAlign: 'center' },
   });

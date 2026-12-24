@@ -15,7 +15,8 @@ import { tabBarClearance } from '../components/tabBarLayout';
 import { PressScale } from '../components/motion';
 import { CoupleAvatars, DateField, LoveSheet } from '../components/LoveBits';
 import CustomIcon from '../components/CustomIcon';
-import { couple as coupleStore, formatDay, partnerFirstName, useCouple } from '../services/couple';
+import Teddy from '../components/Teddy';
+import { couple as coupleStore, formatDay, pairedDay, partnerFirstName, useCouple } from '../services/couple';
 import { getAuthSession, syncPreferencesApi } from '../services/api';
 import { appAlert } from '../services/dialog';
 import { makeStyles as makeUsStyles } from './UsScreen';
@@ -68,7 +69,7 @@ export default function MeScreen({ navigation }) {
                     {(me.username || 'You').split(' ')[0]} & {partnerFirstName(couple)}
                   </Text>
                   <Text style={us.statusSub}>
-                    {couple.paired_at ? `Paired since ${formatDay(couple.paired_at.slice(0, 10))}` : 'Paired'}
+                    {pairedDay(couple) ? `Paired since ${formatDay(pairedDay(couple))}` : 'Paired'}
                   </Text>
                 </View>
                 <PressScale style={us.smallOutline} onPress={() => setEditOpen(true)} accessibilityRole="button" accessibilityLabel="Edit our details">
@@ -82,7 +83,7 @@ export default function MeScreen({ navigation }) {
             </>
           ) : (
             <View style={styles.centered}>
-              <Text style={styles.emptyEmoji}>💞</Text>
+              <Teddy id="love_hugs" size={120} play />
               <Text style={styles.coupleNames}>Not paired yet</Text>
               <Text style={[us.hint, styles.centerText]}>Pair with your person to share your days, story and letters.</Text>
               <PressScale style={[us.primaryBtn, styles.stretch]} onPress={() => navigation.navigate('Us')} accessibilityRole="button">
@@ -276,7 +277,6 @@ function EditCoupleSheet({ visible, couple, onClose }) {
 const makeStyles = (t) =>
   StyleSheet.create({
     title: { ...TYPE.largeTitle, color: t.text },
-    emptyEmoji: { fontSize: 34, lineHeight: 42, ...FW.regular },
     centered: { alignItems: 'center' },
     centerText: { textAlign: 'center' },
     stretch: { alignSelf: 'stretch' },

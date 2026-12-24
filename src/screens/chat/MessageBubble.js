@@ -40,13 +40,17 @@ import { makeStyles } from './chatStyles';
 import LetterTick from '../../components/LetterTick';
 import LetterBubble from './LetterBubble';
 import StickerArt from '../../components/StickerArt';
+import Teddy from '../../components/Teddy';
 import { stickerOf } from '../../data/stickers';
+import { teddyArt } from '../../data/teddyArt';
 import { OPEN_WHEN } from '../../services/loveContent';
 import { openLink, splitLinks } from '../../services/links';
 import { fileTypeColor, fileTypeLabel, formatBytes } from './chatHelpers';
 import { ViewOnceMark } from './MediaViewers';
 
 const STICKER_SIZE = 140;
+const TEDDY_SIZE = 164; // the teddies have small details: a little bigger than an emoji sticker
+const LOVE_TEDDY_SIZE = 124; // on a love card
 
 
 
@@ -630,15 +634,27 @@ export function MessageRow({
     if (isSticker) {
       return (
         <View accessibilityLabel={isMe ? 'You sent a sticker' : 'Sticker'}>
-          <StickerArt sticker={item.metadata} size={STICKER_SIZE} tilt={isMe ? -6 : 6} placeholderColor={theme.placeholder} />
+          <StickerArt
+            sticker={item.metadata}
+            size={teddyArt(item.metadata.teddy) ? TEDDY_SIZE : STICKER_SIZE}
+            tilt={isMe ? -6 : 6}
+            placeholderColor={theme.placeholder}
+            play
+            playKey={item.localKey || item.id}
+          />
         </View>
       );
     }
     if (isLove) {
       return (
         <View style={styles.loveCard} accessibilityLabel={isMe ? `You sent: ${loveTitle}` : loveTitle}>
-          <Text style={styles.loveEmoji}>{love.emoji}</Text>
-          <Text style={styles.loveTitle}>{loveTitle}</Text>
+          <Teddy id={love.teddy} size={LOVE_TEDDY_SIZE} play playKey={item.localKey || item.id} style={styles.loveTeddy} />
+          {/* The space at the end is spare width: when the card is laid out again (the time moves to the next
+              bubble), Android can make this a hair too narrow, and the last word, their name, was cut off */}
+          <Text style={styles.loveTitle} textBreakStrategy="simple">
+            {loveTitle}
+            <Text>{' '}</Text>
+          </Text>
           {!isMe && !!onSendLove && (
             <TouchableOpacity
               style={styles.loveBackBtn}

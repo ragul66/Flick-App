@@ -15,6 +15,7 @@ import { getAuthSession } from '../services/api';
 import { loveSignals } from '../services/loveSignals';
 import { isChatMuted } from '../services/chatMute';
 import { LOVE_SIGNALS, isLoveReaction, isSameUser, loveSignalOf, reactionParticles } from '../screens/chat/chatHelpers';
+import Teddy from './Teddy';
 import { prefersReducedMotion } from './motion';
 import { FONTS } from '../theme/fonts';
 
@@ -219,7 +220,7 @@ export default function LoveBurstHost() {
       {burst.kind === 'received' && (
         <View style={styles.cardWrap}>
           <Animated.View style={[styles.card, def.motion === 'down' && styles.cardNight, cardStyle]} accessibilityRole="text">
-            <Text style={styles.cardEmoji}>{def.emoji}</Text>
+            <Teddy id={def.teddy} size={132} play playKey={burst.id} style={styles.cardTeddy} />
             <Text style={[styles.cardText, def.motion === 'down' && styles.cardTextNight]}>
               {burst.name ? def.from(burst.name) : def.title}
             </Text>
@@ -247,7 +248,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   cardNight: { backgroundColor: 'rgba(30,27,75,0.94)', shadowColor: '#6366F1' },
-  cardEmoji: { fontSize: 40, fontFamily: FONTS.regular, marginBottom: 6 },
+  cardTeddy: { marginBottom: 6 },
   cardText: { fontSize: 17, fontFamily: FONTS.bold, color: '#BE123C', textAlign: 'center' },
   cardTextNight: { color: '#E0E7FF' },
 });

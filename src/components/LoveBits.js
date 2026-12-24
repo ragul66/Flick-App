@@ -4,10 +4,11 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Animated, Easing, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MiniAvatar } from './GroupBits';
+import KeyboardAvoider from './KeyboardAvoider';
 import { prefersReducedMotion, useSheetMotion } from './motion';
 import { getResolvedAvatarUrl } from '../services/api';
 import { useTheme } from '../theme/ThemeProvider';
@@ -138,7 +139,7 @@ export function DateField({ value, onChange, style, placeholder = 'DD/MM/YYYY', 
 
 /* ------------------------------ bottom sheet ------------------------------ */
 
-/** A simple bottom sheet with a title; closes on the backdrop or Android back. */
+/** A simple bottom sheet with a title, kept above the keyboard; closes on the backdrop or Android back. */
 export function LoveSheet({ visible, title, onClose, children }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -146,7 +147,7 @@ export function LoveSheet({ visible, title, onClose, children }) {
   if (!motion.mounted) return null;
   return (
     <Modal transparent visible onShow={motion.onShow} onRequestClose={onClose} statusBarTranslucent animationType="none">
-      <KeyboardAvoidingView style={sheetStyles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoider style={sheetStyles.fill} bottomInset={insets.bottom}>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: theme.overlay }, motion.backdrop]}>
           <Pressable style={sheetStyles.fill} onPress={onClose} accessibilityLabel="Close" />
         </Animated.View>
@@ -161,7 +162,7 @@ export function LoveSheet({ visible, title, onClose, children }) {
           {!!title && <Text style={[sheetStyles.title, { color: theme.text }]}>{title}</Text>}
           {children}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal>
   );
 }

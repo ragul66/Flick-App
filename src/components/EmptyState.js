@@ -1,5 +1,5 @@
 /**
- * Empty, error and "nothing here yet" states: an icon (or emoji), a title, a line of text and an
+ * Empty, error and "nothing here yet" states: an icon (or a teddy, or an emoji), a title, a line of text and an
  * optional button. Fades in once.
  *
  *   <EmptyState icon="message-square" title="No chats yet" text="…" actionLabel="Start a chat" onAction={…} />
@@ -12,6 +12,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import CustomIcon from './CustomIcon';
+import Teddy from './Teddy';
 import { FadeIn, PressScale } from './motion';
 import { useThemedStyles, useTheme } from '../theme/ThemeProvider';
 import { FW, RADIUS, SIZE, SPACE, TYPE } from '../theme/theme';
@@ -19,6 +20,7 @@ import { FW, RADIUS, SIZE, SPACE, TYPE } from '../theme/theme';
 export default function EmptyState({
   icon,
   emoji,
+  teddy, // a teddy's id (data/teddyArt.js)
   title,
   text,
   actionLabel,
@@ -35,7 +37,9 @@ export default function EmptyState({
   const danger = tone === 'danger';
   return (
     <FadeIn style={[styles.wrap, compact && styles.wrapCompact, style]}>
-      {emoji ? (
+      {teddy ? (
+        <Teddy id={teddy} size={132} play style={styles.teddy} />
+      ) : emoji ? (
         <Text style={styles.emoji} accessibilityElementsHidden importantForAccessibility="no">
           {emoji}
         </Text>
@@ -65,6 +69,7 @@ const makeStyles = (t) =>
   StyleSheet.create({
     wrap: { alignItems: 'center', paddingHorizontal: SPACE.xxl, paddingTop: SPACE.xxl + SPACE.lg },
     wrapCompact: { paddingTop: SPACE.xl },
+    teddy: { marginBottom: SPACE.md },
     emoji: { fontSize: 44, lineHeight: 54, marginBottom: SPACE.md },
     iconCircle: {
       width: 76,

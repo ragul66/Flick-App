@@ -19,6 +19,7 @@ jest.mock('../localStorage', () => ({ localStorageService: { appendMessageLocal:
 
 const {
   couple,
+  coupleDays,
   daysTogether,
   nextAnniversary,
   formatDay,
@@ -53,6 +54,23 @@ describe('dates', () => {
     expect(daysTogether('2025-10-10', new Date(2025, 9, 11, 8))).toBe(2);
     expect(daysTogether('2025-10-10', new Date(2026, 10, 25))).toBe(412);
     expect(daysTogether(null)).toBeNull();
+  });
+
+  it('counts from the day we paired until there is an anniversary, then shows both', () => {
+    // Paired at a local time, so the test holds in every time zone
+    const paired_at = new Date(2026, 11, 20, 0, 30).toISOString().replace('Z', '123+00:00');
+    const now = new Date(2026, 11, 23, 9);
+    expect(coupleDays({ paired_at }, now)).toEqual({ days: 4, label: 'paired since 20 Dec 2026', paired: null });
+    expect(coupleDays({ paired_at }, new Date(2026, 11, 20, 1)).days).toBe(1);
+    expect(coupleDays({ paired_at, anniversary: '2026-12-01' }, now)).toEqual({
+      days: 23,
+      label: 'together since 1 Dec 2026',
+      paired: 'paired on Flick for 4 days',
+    });
+    // The same day twice says nothing new, and an unknown pairing day is left out
+    expect(coupleDays({ paired_at, anniversary: '2026-12-20' }, now).paired).toBeNull();
+    expect(coupleDays({ paired_at: null, anniversary: '2026-12-20' }, now).paired).toBeNull();
+    expect(coupleDays({ status: 'none' }, now)).toBeNull();
   });
 
   it('finds the next anniversary, today included', () => {

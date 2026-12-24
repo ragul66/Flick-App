@@ -122,6 +122,12 @@ dependencies {
     // App lock: the phone's own fingerprint / face / PIN prompt (AppLock.kt)
     implementation("androidx.biometric:biometric:1.1.0")
 
+    // ChatMessagingService.kt builds on Firebase's own notification code. The version is read from
+    // React Native Firebase, so both always use the same one.
+    def firebaseBom = new groovy.json.JsonSlurper().parse(file("../../node_modules/@react-native-firebase/app/package.json")).sdkVersions.android.firebase
+    implementation(platform("com.google.firebase:firebase-bom:${firebaseBom}"))
+    implementation("com.google.firebase:firebase-messaging")
+
     // Moving pictures: GIF and animated WebP stickers play, instead of standing still on their first
     // frame. These Fresco add-ons must match the Fresco inside React Native, so the version is read
     // from React Native's own version list (it changes when React Native is upgraded).

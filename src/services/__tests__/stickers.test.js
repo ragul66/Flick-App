@@ -20,7 +20,11 @@ const {
   stickerMetadata,
   stickerText,
   stickersIn,
+  teddiesIn,
+  TEDDY_STICKERS,
+  builtInSticker,
 } = require('../../data/stickers');
+const { teddyArt, TEDDY_IDS } = require('../../data/teddyArt');
 const { formatServerMessage, canForward, isPlainTextMessage } = require('../../screens/chat/chatHelpers');
 
 beforeEach(async () => {
@@ -66,6 +70,29 @@ describe('the built-in pack', () => {
     expect(stickerText(meta)).toBe('🥰 Sticker');
     expect(stickerMetadata({ id: 'criminal_busted' }).tape).toBe(true);
     expect(stickerMetadata({ id: 'nope' })).toBeNull();
+  });
+
+  test('every tag also comes with a teddy, which has its own drawing', () => {
+    expect(TEDDY_STICKERS).toHaveLength(BUILT_IN_STICKERS.length);
+    STICKER_CATEGORIES.forEach((c) => expect(teddiesIn(c.key).map((s) => s.caption)).toEqual(stickersIn(c.key).map((s) => s.caption)));
+    TEDDY_STICKERS.forEach((s) => expect(teddyArt(s.teddy)).toBeTruthy());
+    // moods and love messages point at drawings that exist
+    const { MOODS } = require('../loveContent');
+    const { LOVE_SIGNALS } = require('../../screens/chat/chatHelpers');
+    [...MOODS, ...Object.values(LOVE_SIGNALS)].forEach((x) => expect(TEDDY_IDS).toContain(x.teddy));
+  });
+
+  test('a teddy sticker still carries its emoji and caption, for apps from before the teddies', () => {
+    const meta = stickerMetadata({ id: 'teddy_love_hugs' });
+    expect(meta).toMatchObject({ type: 'sticker', sticker_id: 'teddy_love_hugs', teddy: 'love_hugs', emoji: '🤗', caption: 'Hugs' });
+    expect(stickerText(meta)).toBe('🤗 Sticker');
+    expect(stickerFromMetadata(meta)).toEqual({ id: 'teddy_love_hugs' });
+    expect(builtInSticker('teddy_love_hugs').caption).toBe('Hugs');
+    expect(stickerMetadata({ id: 'love_hugs' }).teddy).toBeUndefined(); // the emoji one stays an emoji
+  });
+
+  test('only our own drawing names are looked up (a message can carry anything)', () => {
+    ['constructor', '__proto__', 'nope', '', null, 5, {}].forEach((id) => expect(teddyArt(id)).toBeNull());
   });
 
   test('a picture sticker is just its URL', () => {

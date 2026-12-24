@@ -58,15 +58,16 @@ export function answerOf(message) {
   return nl >= 0 ? text.slice(nl + 1).trim() : text.replace(/^💬\s*/, '').trim();
 }
 
+// `teddy`: the mood's drawing (data/teddyArt.js)
 export const MOODS = [
-  { id: 'happy', emoji: '😊', label: 'Happy' },
-  { id: 'missing', emoji: '🥺', label: 'Missing you' },
-  { id: 'love', emoji: '😍', label: 'In love' },
-  { id: 'excited', emoji: '🤩', label: 'Excited' },
-  { id: 'tired', emoji: '😴', label: 'Tired' },
-  { id: 'busy', emoji: '💼', label: 'Busy' },
-  { id: 'sad', emoji: '🥲', label: 'A bit low' },
-  { id: 'calm', emoji: '😌', label: 'Calm' },
+  { id: 'happy', emoji: '😊', teddy: 'x_happy', label: 'Happy' },
+  { id: 'missing', emoji: '🥺', teddy: 'love_miss_you', label: 'Missing you' },
+  { id: 'love', emoji: '😍', teddy: 'love_cutie', label: 'In love' },
+  { id: 'excited', emoji: '🤩', teddy: 'react_amazing', label: 'Excited' },
+  { id: 'tired', emoji: '😴', teddy: 'mood_sleepy', label: 'Tired' },
+  { id: 'busy', emoji: '💼', teddy: 'x_busy', label: 'Busy' },
+  { id: 'sad', emoji: '🥲', teddy: 'x_low', label: 'A bit low' },
+  { id: 'calm', emoji: '😌', teddy: 'mood_chill', label: 'Calm' },
 ];
 
 /** "🥺 Missing you" for a stored mood (the label is what the server keeps). */

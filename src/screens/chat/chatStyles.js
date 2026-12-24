@@ -197,7 +197,7 @@ export const makeStyles = (t) => {
     // "Thinking of you": soft rose card on either side
     bubbleLove: { backgroundColor: t.loveBg, borderWidth: 1.5, borderColor: t.loveBorder },
     loveCard: { alignItems: 'center', paddingHorizontal: SPACE.md, paddingTop: SPACE.xs, minWidth: 150 },
-    loveEmoji: { fontSize: 34, fontFamily: FONTS.regular, marginBottom: SPACE.xs },
+    loveTeddy: { marginBottom: SPACE.xs },
     loveTitle: { ...type.callout, ...FW.heavy, color: t.loveInk },
     loveBackBtn: {
       marginTop: SPACE.md,
@@ -668,7 +668,7 @@ export const makeStyles = (t) => {
     vibeShareHint: { ...TYPE.caption, ...FW.regular, color: t.muted, marginTop: SPACE.xxs },
     vibeList: { maxHeight: 430 },
     loveOption: { flexDirection: 'row', alignItems: 'center', padding: SPACE.md, borderRadius: RADIUS.lg, backgroundColor: t.brandPale, marginBottom: SPACE.sm },
-    loveOptionEmoji: { fontSize: 26, fontFamily: FONTS.regular, width: 52, textAlign: 'center', marginRight: SPACE.xs },
+    loveOptionTeddy: { marginRight: SPACE.md },
     polaroidToggle: {
       paddingHorizontal: SPACE.md,
       paddingVertical: SPACE.xs + SPACE.xxs,

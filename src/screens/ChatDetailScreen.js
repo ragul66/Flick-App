@@ -80,6 +80,7 @@ import { MemoMessageRow } from './chat/MessageBubble';
 import { Composer, ReplyBar } from './chat/Composer';
 import StickerTray from './chat/StickerTray';
 import StickerArt from '../components/StickerArt';
+import Teddy from '../components/Teddy';
 import { stickerFromMetadata, stickerMetadata, stickerOf, stickerText } from '../data/stickers';
 import { isInMyStickers, noteRecentSticker, saveStickerFromChat } from '../services/stickers';
 import PinnedBar from './chat/PinnedBar';
@@ -2046,7 +2047,7 @@ export default function ChatDetailScreen({ route, navigation }) {
             ListFooterComponent={footer}
             ListEmptyComponent={
               <EmptyState
-                emoji="👋"
+                teddy={isGroup ? 'react_same' : 'hello_hi'}
                 title="No messages yet"
                 text={isGroup ? 'Say hi to the group to get things going.' : `Say hi to ${contactName} to start the conversation.`}
                 actionLabel="Say hi 👋"
@@ -2433,7 +2434,7 @@ export default function ChatDetailScreen({ route, navigation }) {
               accessibilityRole="button"
               accessibilityLabel={signal.menu}
             >
-              <Text style={styles.loveOptionEmoji}>{id === 'thinking' ? '💭' : signal.emoji}</Text>
+              <Teddy id={signal.teddy} size={56} style={styles.loveOptionTeddy} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.vibeTitle}>{signal.menu}</Text>
                 {/* exactly what they will get, e.g. "☀️ Good morning, Kutty" or "☀️ Good morning" */}

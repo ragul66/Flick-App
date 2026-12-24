@@ -153,7 +153,7 @@ export const vibeBubbleMe = (vibe, t) => (vibe?.bubbleMe ? (t.dark ? vibe.bubble
  *   thinking_of_you  one tap "💭 Thinking of you" (the first love signal; kept as its own type)
  *   love_signal      { signal: 'hug' | 'kiss' | 'morning' | 'night' | 'angry' | 'sorry' }: the others
  *   chat_theme       "set the chat theme for both of us": the other phone switches to it too
- * Each signal has its own card, "send one back" button (`backId`: answers with another signal, e.g.
+ * Each signal has its own card with the teddies (`teddy`, data/teddyArt.js), "send one back" button (`backId`: answers with another signal, e.g.
  * angry → sorry) and animation (components/LoveBurst.js; `shake`: the card shakes):
  *   motion 'up' = floats up, 'down' = falls from the top, 'hug' = a squeeze, then bursts outwards
  */
@@ -164,6 +164,7 @@ export const LOVE_SIGNAL = 'love_signal';
 export const LOVE_SIGNALS = {
   thinking: {
     id: 'thinking',
+    teddy: 'x_thinking',
     lead: '💭',
     // With the name I call them (nickname, else their first name)
     named: (n) => `You’re always on my mind, ${n}`,
@@ -178,6 +179,7 @@ export const LOVE_SIGNALS = {
   },
   hug: {
     id: 'hug',
+    teddy: 'love_hugs',
     lead: '🤗',
     // With the name I call them (nickname, else their first name)
     named: (n) => `Wish I could hold you right now, ${n}`,
@@ -192,6 +194,7 @@ export const LOVE_SIGNALS = {
   },
   kiss: {
     id: 'kiss',
+    teddy: 'love_mwah',
     lead: '😘',
     // With the name I call them (nickname, else their first name)
     named: (n) => `A little kiss for you, ${n}`,
@@ -206,6 +209,7 @@ export const LOVE_SIGNALS = {
   },
   morning: {
     id: 'morning',
+    teddy: 'hello_gm',
     lead: '☀️',
     // With the name I call them (nickname, else their first name)
     named: (n) => `Good morning ${n}, have a lovely day`,
@@ -220,6 +224,7 @@ export const LOVE_SIGNALS = {
   },
   night: {
     id: 'night',
+    teddy: 'hello_gn',
     lead: '🌙',
     // With the name I call them (nickname, else their first name)
     named: (n) => `Sleep well ${n}, sweet dreams`,
@@ -235,6 +240,7 @@ export const LOVE_SIGNALS = {
   // A playful sulk: the card shakes, and the "back" button sends a sorry instead of anger back
   angry: {
     id: 'angry',
+    teddy: 'mood_hmph',
     lead: '😤',
     // With the name I call them (nickname, else their first name)
     named: (n) => `I’m a little upset with you, ${n}`,
@@ -251,6 +257,7 @@ export const LOVE_SIGNALS = {
   },
   sorry: {
     id: 'sorry',
+    teddy: 'hello_sorry',
     lead: '🥺',
     // With the name I call them (nickname, else their first name)
     named: (n) => `I’m sorry ${n}, forgive me?`,
