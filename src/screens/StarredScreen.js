@@ -13,6 +13,7 @@ import EmptyState from '../components/EmptyState';
 import GlassBackdrop from '../components/GlassBackdrop';
 import HeaderBack from '../components/HeaderBack';
 import { getAuthSession, listStarredApi } from '../services/api';
+import { nameFor, useCouple } from '../services/couple';
 import { appAlert } from '../services/dialog';
 import { stars, useStarredIds } from '../services/stars';
 import { formatListTime } from '../services/time';
@@ -24,20 +25,25 @@ import { formatServerMessage, messageLabel, resolveImageUrl } from './chat/chatH
 const toRow = (item, myId) => {
   const { chat } = item;
   const message = formatServerMessage(item.message, { currentUserId: myId, isGroup: chat.is_group });
-  const from = item.is_me ? 'You' : item.message.sender_name || chat.name || 'Flick user';
   return {
     id: message.id,
     chat,
-    from,
-    // "Asha", "You › Asha", "Asha › Trip"
-    title: chat.is_group || item.is_me ? `${from} › ${chat.name || chat.phone_number || 'Chat'}` : from,
+    isMe: item.is_me,
+    from: item.is_me ? 'You' : item.message.sender_name || chat.name || 'Flick user',
     text: messageLabel(message),
     photo: message.metadata?.type === 'image' ? message.metadata.media_url : null,
     time: formatListTime(item.message.timestamp),
   };
 };
 
-function StarredRow({ row, onOpen, onUnstar }) {
+/** "Asha", "You › Asha", "Asha › Trip" (my person by my nickname for them) */
+const titleOf = (row, couple) => {
+  const chatName = nameFor(couple, row.chat, row.chat.name || row.chat.phone_number || 'Chat');
+  if (row.chat.is_group || row.isMe) return `${row.from} › ${chatName}`;
+  return nameFor(couple, row.chat, row.from);
+};
+
+function StarredRow({ row, title, onOpen, onUnstar }) {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -47,14 +53,14 @@ function StarredRow({ row, onOpen, onUnstar }) {
         activeOpacity={0.7}
         onPress={() => onOpen(row)}
         accessibilityRole="button"
-        accessibilityLabel={`${row.title}, ${row.time}. ${row.text}`}
+        accessibilityLabel={`${title}, ${row.time}. ${row.text}`}
         accessibilityHint="Opens the chat at this message"
       >
         <Avatar name={row.chat.name} color={row.chat.avatar_color} url={resolveImageUrl(row.chat.avatar_url)} size={SIZE.avatarMd} />
         <View style={styles.words}>
           <View style={styles.titleLine}>
             <Text style={styles.title} numberOfLines={1}>
-              {row.title}
+              {title}
             </Text>
             <Text style={styles.time}>{row.time}</Text>
           </View>
@@ -76,6 +82,7 @@ export default function StarredScreen({ navigation }) {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const starredIds = useStarredIds();
+  const { couple } = useCouple({ refresh: false });
   const [items, setItems] = useState(null); // null = not loaded yet
   const [nextOffset, setNextOffset] = useState(null);
   const [error, setError] = useState('');
@@ -173,7 +180,7 @@ export default function StarredScreen({ navigation }) {
         style={styles.list}
         data={shown}
         keyExtractor={(row) => row.id}
-        renderItem={({ item }) => <StarredRow row={item} onOpen={open} onUnstar={unstar} />}
+        renderItem={({ item }) => <StarredRow row={item} title={titleOf(item, couple)} onOpen={open} onUnstar={unstar} />}
         ItemSeparatorComponent={Separator}
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, SPACE.lg) + SPACE.xl }}
         ListEmptyComponent={empty}

@@ -33,6 +33,7 @@ import {
   BASE_URL,
 } from '../services/api';
 import { chatSocket } from '../services/chatSocket';
+import { nameFor, useCouple } from '../services/couple';
 import { localStorageService } from '../services/localStorage';
 import { useTheme, useThemedStyles, BRAND, avatarTint } from '../theme/ThemeProvider';
 import { serverDate } from '../services/time';
@@ -173,7 +174,7 @@ function ActionTile({ icon, label, tint, onPress }) {
   );
 }
 
-function GroupRow({ group, viewed, onPress }) {
+function GroupRow({ group, name, viewed, onPress }) {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const count = group.stories?.length || 0;
@@ -188,7 +189,7 @@ function GroupRow({ group, viewed, onPress }) {
       />
       <View style={styles.statusInfo}>
         <Text style={styles.statusName} numberOfLines={1}>
-          {group.userName}
+          {name}
         </Text>
         <Text style={styles.statusSubtitle} numberOfLines={1}>
           {formatStatusTime(group.latestTime || group.stories?.[0]?.created_at || group.stories?.[0]?.timestamp)}
@@ -233,6 +234,9 @@ export default function StatusScreen({ navigation, route }) {
   // story viewer
   const [viewerVisible, setViewerVisible] = useState(false);
   const [activeStoryGroup, setActiveStoryGroup] = useState(null);
+  const { couple } = useCouple({ refresh: false });
+  const posterName = (g) =>
+    g?.isOwner ? g.userName : nameFor(couple, { id: g?.contactId, phone_number: g?.phone_number }, g?.userName);
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [restartTick, setRestartTick] = useState(0);
@@ -798,6 +802,7 @@ export default function StatusScreen({ navigation, route }) {
             <GroupRow
               key={String(group.contactId)}
               group={group}
+              name={posterName(group)}
               viewed={false}
               onPress={() => handleOpenContactStories(group)}
             />
@@ -810,6 +815,7 @@ export default function StatusScreen({ navigation, route }) {
                 <GroupRow
                   key={String(group.contactId)}
                   group={group}
+                  name={posterName(group)}
                   viewed
                   onPress={() => handleOpenContactStories(group)}
                 />
@@ -1028,7 +1034,7 @@ export default function StatusScreen({ navigation, route }) {
                 </View>
 
                 <View style={styles.storyHeaderInfo}>
-                  <Text style={styles.storyAuthorName}>{activeStoryGroup?.userName}</Text>
+                  <Text style={styles.storyAuthorName}>{posterName(activeStoryGroup)}</Text>
                   <Text style={styles.storyTimestamp}>
                     {formatStatusTime(activeStorySlide?.created_at || activeStorySlide?.timestamp || activeStorySlide?.time)}
                   </Text>

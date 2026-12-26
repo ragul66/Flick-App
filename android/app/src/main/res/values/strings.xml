@@ -1,3 +1,13 @@
 <resources>
     <string name="app_name">Flick</string>
+
+    <!-- Screen sharing in a video call (ScreenShareService.kt). %1$s: the other person -->
+    <string name="screen_share_call_title">Video call with %1$s</string>
+    <string name="screen_share_title">You’re sharing your screen with %1$s</string>
+    <string name="screen_share_text">Tap to go back to the call</string>
+    <string name="screen_share_stop">Stop sharing</string>
+    <!-- The WebRTC library's own notification: seen for a moment, until ours takes its place -->
+    <string name="media_projection_notification_title">You’re sharing your screen</string>
+    <string name="media_projection_notification_text">Your screen is part of the video call</string>
+    <string name="ongoing_notification_channel_name">Screen sharing</string>
 </resources>

@@ -46,6 +46,7 @@ jest.mock('../../services/syncEngine', () => {
 
 let mockCouple = { status: 'none' };
 jest.mock('../../services/couple', () => ({
+  ...jest.requireActual('../../services/couple'),
   useCouple: () => ({ couple: mockCouple, loading: false, refresh: jest.fn() }),
   partnerChat: () => null,
   partnerName: (c) => c.nickname || 'Your person',
@@ -249,4 +250,24 @@ test('a muted chat shows the bell-off icon; muting works for selected chats and 
   await act(async () => rowOf().props.onLongPress());
   await press('Unmute');
   expect(mutedIcons(tree)).toBe(0);
+});
+
+test('my person has my nickname in every list and in search, and everyone else keeps their name', async () => {
+  mockCouple = { status: 'paired', nickname: 'Kutty', partner: { id: ARUN, phone_number: ARUN, name: 'Arun' } };
+  try {
+    const tree = await renderList({
+      chats: [row(ARUN, 'Arun', { last_message: 'ok da', unread: 2 }), row(PRIYA, 'Priya', { last_message: 'hi', unread: 1 })],
+    });
+    const chip = tree.root.findAll((n) => n.props?.accessibilityLabel === 'Unread' && typeof n.props.onPress === 'function')[0];
+    await act(async () => chip.props.onPress()); // no pinned card here: their ordinary row
+    expect(lines(tree)).toEqual(expect.arrayContaining(['Kutty', 'Priya']));
+    expect(lines(tree)).not.toContain('Arun');
+
+    const search = tree.root.findAll((n) => typeof n.props?.onChangeText === 'function')[0];
+    await act(async () => search.props.onChangeText('kutt'));
+    expect(lines(tree)).toContain('Kutty');
+    expect(lines(tree)).not.toContain('Priya');
+  } finally {
+    mockCouple = { status: 'none' };
+  }
 });

@@ -2,6 +2,7 @@ import AVFoundation
 import AudioToolbox
 import Foundation
 import React
+import UIKit
 
 /// Voice messages, playback, call tones and call audio routing on iOS. Same JS API as the
 /// Android AudioModule.kt (see src/services/audioService.js).
@@ -27,7 +28,7 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
   // AVFoundation objects and the timer are all used from the main queue
   override var methodQueue: DispatchQueue { DispatchQueue.main }
   override static func requiresMainQueueSetup() -> Bool { false }
-  override func supportedEvents() -> [String]! { ["onAudioPlaybackComplete", "onAudioPlaybackError", "onCallAudioChunk"] }
+  override func supportedEvents() -> [String]! { ["onAudioPlaybackComplete", "onAudioPlaybackError"] }
   override func startObserving() { hasListeners = true }
   override func stopObserving() { hasListeners = false }
 
@@ -335,6 +336,12 @@ class AudioModule: RCTEventEmitter, AVAudioPlayerDelegate {
   @objc(setMicrophoneMute:resolver:rejecter:)
   func setMicrophoneMute(_ muted: Bool, resolver resolve: RCTPromiseResolveBlock, rejecter reject: RCTPromiseRejectBlock) {
     resolve(true)
+  }
+
+  /// The screen stays on during a video call: nobody touches it while they talk or watch.
+  @objc(keepAwake:)
+  func keepAwake(_ on: Bool) {
+    DispatchQueue.main.async { UIApplication.shared.isIdleTimerDisabled = on }
   }
 
   /// Call over: tones off and the phone back to normal audio (other apps' audio may resume).

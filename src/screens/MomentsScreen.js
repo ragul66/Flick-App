@@ -2,12 +2,13 @@
  * Moments: our shared scrapbook.
  *   On this day   a photo from our chat sent on this date in an earlier year (else our latest one)
  *   Our story     milestones we add together (kept on the server, so both phones show the same)
- *   Photos        everything we've shared in our chat, newest first
+ *   Photos        everything we've shared in our chat, newest first: small previews, loaded as they
+ *                 come near the screen; a photo opens in full
  * Opens from Us. Status updates open from the header.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
-import { FlatList, Image, Modal, Pressable, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { FlatList, Image, Modal, Pressable, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -20,12 +21,20 @@ import { DateField, LoveSheet } from '../components/LoveBits';
 import CustomIcon from '../components/CustomIcon';
 import Teddy from '../components/Teddy';
 import HeaderBack from '../components/HeaderBack';
+import PhotoTile from '../components/PhotoTile';
 import { couple as coupleStore, formatDay, pairedDay, partnerChat, partnerFirstName, useCouple } from '../services/couple';
 import { localStorageService } from '../services/localStorage';
 import { fillChatHistorySometimes } from '../services/historyFill';
+import { photoSources } from '../services/mediaUrl';
 import { resolveImageUrl } from './chat/chatHelpers';
 import { makeStyles as makeUsStyles } from './UsScreen';
 
+const FEW_PHOTOS = 9; // shown until "See all"
+const NO_PHOTOS = [];
+// The next previews are fetched ahead (about 30 KB each, once: the phone keeps them)
+const AHEAD_PHOTOS = 45;
+const AHEAD_AFTER_MS = 1500;
+const AHEAD_AT_ONCE = 3;
 const STORY_TONES = ['brandStrong', 'warning', 'info', 'success', 'accentRose'];
 
 const parseMeta = (meta) => {
@@ -86,6 +95,27 @@ export default function MomentsScreen({ navigation }) {
     }, [partnerId])
   );
 
+  // While the first photos are looked at, the next ones get ready, so "See all" isn't a page of
+  // empty squares on a slow connection. A few at a time, after the ones on screen; leaving stops it.
+  useEffect(() => {
+    const next = photos
+      .slice(FEW_PHOTOS, FEW_PHOTOS + AHEAD_PHOTOS)
+      .map((p) => photoSources(p.uri, { thumb: true })[0])
+      .filter((uri) => /^https?:/.test(uri));
+    if (!next.length) return undefined;
+    let stopped = false;
+    const work = async () => {
+      while (!stopped && next.length) await Image.prefetch(next.shift()).catch(() => {});
+    };
+    const t = setTimeout(() => {
+      for (let i = 0; i < AHEAD_AT_ONCE; i++) work();
+    }, AHEAD_AFTER_MS);
+    return () => {
+      stopped = true;
+      clearTimeout(t);
+    };
+  }, [photos]);
+
   const memory = useMemo(() => {
     const now = new Date();
     const sameDay = photos.find((p) => {
@@ -107,141 +137,151 @@ export default function MomentsScreen({ navigation }) {
     return items.sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
   }, [couple.milestones, couple.anniversary, pairedOn]);
 
-  const shown = showAll ? photos : photos.slice(0, 9);
+  const shown = useMemo(() => {
+    if (!paired) return NO_PHOTOS;
+    return showAll ? photos : photos.slice(0, FEW_PHOTOS);
+  }, [paired, showAll, photos]);
+
+  const renderPhoto = useCallback(
+    ({ item, index }) => (
+      <Pressable style={[styles.gridCell, index % 3 !== 2 && styles.gridGap]} onPress={() => setViewer(item)} accessibilityRole="imagebutton" accessibilityLabel={item.caption || 'Photo'}>
+        <PhotoTile uri={item.uri} style={styles.gridImg} thumb />
+      </Pressable>
+    ),
+    [styles]
+  );
 
   return (
     <SafeAreaView style={us.container} edges={['top']}>
       <StatusBar backgroundColor={theme.canvas} barStyle={theme.statusBar} />
-      <ScrollView contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + 24 }]} showsVerticalScrollIndicator={false}>
-        <View style={us.topBar}>
-          <View style={styles.titleRow}>
-            <HeaderBack navigation={navigation} color={theme.text} />
-            <Text style={styles.title} accessibilityRole="header">
-              Moments
-            </Text>
-          </View>
-          <View style={styles.actions}>
-            <PressScale style={us.roundBtn} onPress={() => navigation.navigate('Updates')} accessibilityRole="button" accessibilityLabel="Status updates">
-              <CustomIcon name="status" size={20} color={theme.text} />
-            </PressScale>
-            {paired && (
-              <PressScale
-                style={styles.addBtn}
-                onPress={() => setEditing({ id: null, title: '', date: null, note: '' })}
-                accessibilityRole="button"
-                accessibilityLabel="Add a moment to our story"
-              >
-                <Text style={styles.addBtnText}>+ Add</Text>
-              </PressScale>
-            )}
-          </View>
-        </View>
-
-        {!paired ? (
-          <View style={[us.card, us.cardRaised, { alignItems: 'center' }]}>
-            <Teddy id="love_only_you" size={132} play />
-            <Text style={styles.emptyTitle}>Your story starts here</Text>
-            <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person on the Us tab. Your photos and milestones will gather here.</Text>
-            <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('MainTabs', { screen: 'Us' })} accessibilityRole="button">
-              <Text style={us.primaryBtnText}>Go to Us</Text>
-            </PressScale>
-          </View>
-        ) : (
+      <FlatList
+        data={shown}
+        renderItem={renderPhoto}
+        keyExtractor={(p) => p.id}
+        numColumns={3}
+        columnWrapperStyle={styles.gridRow}
+        contentContainerStyle={[us.scroll, { paddingBottom: tabBarClearance(insets) + 24 }]}
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={FEW_PHOTOS}
+        windowSize={5}
+        ListHeaderComponent={
           <>
-            {/* ---- on this day ---- */}
-            <FadeIn>
-              <View style={[us.card, us.cardRaised, styles.memoryCard]}>
-                {memory ? (
-                  <Pressable onPress={() => setViewer(memory)} accessibilityRole="imagebutton" accessibilityLabel={memory.label}>
-                    <Image source={{ uri: memory.uri }} style={styles.memoryImg} resizeMode="cover" />
-                    <View style={styles.memoryBadge}>
-                      <Text style={styles.memoryBadgeText}>{memory.label}</Text>
+            <View style={us.topBar}>
+              <View style={styles.titleRow}>
+                <HeaderBack navigation={navigation} color={theme.text} />
+                <Text style={styles.title} accessibilityRole="header">
+                  Moments
+                </Text>
+              </View>
+              <View style={styles.actions}>
+                <PressScale style={us.roundBtn} onPress={() => navigation.navigate('Updates')} accessibilityRole="button" accessibilityLabel="Status updates">
+                  <CustomIcon name="status" size={20} color={theme.text} />
+                </PressScale>
+                {paired && (
+                  <PressScale
+                    style={styles.addBtn}
+                    onPress={() => setEditing({ id: null, title: '', date: null, note: '' })}
+                    accessibilityRole="button"
+                    accessibilityLabel="Add a moment to our story"
+                  >
+                    <Text style={styles.addBtnText}>+ Add</Text>
+                  </PressScale>
+                )}
+              </View>
+            </View>
+
+            {!paired ? (
+              <View style={[us.card, us.cardRaised, { alignItems: 'center' }]}>
+                <Teddy id="love_only_you" size={132} play />
+                <Text style={styles.emptyTitle}>Your story starts here</Text>
+                <Text style={[us.hint, { textAlign: 'center' }]}>Pair with your person on the Us tab. Your photos and milestones will gather here.</Text>
+                <PressScale style={[us.primaryBtn, { alignSelf: 'stretch' }]} onPress={() => navigation.navigate('MainTabs', { screen: 'Us' })} accessibilityRole="button">
+                  <Text style={us.primaryBtnText}>Go to Us</Text>
+                </PressScale>
+              </View>
+            ) : (
+              <>
+                {/* ---- on this day ---- */}
+                <FadeIn>
+                  <View style={[us.card, us.cardRaised, styles.memoryCard]}>
+                    {memory ? (
+                      <Pressable onPress={() => setViewer(memory)} accessibilityRole="imagebutton" accessibilityLabel={memory.label}>
+                        <PhotoTile uri={memory.uri} style={styles.memoryImg} />
+                        <View style={styles.memoryBadge}>
+                          <Text style={styles.memoryBadgeText}>{memory.label}</Text>
+                        </View>
+                      </Pressable>
+                    ) : (
+                      <View style={[styles.memoryImg, styles.memoryEmpty]}>
+                        <Teddy id="love_letter" size={104} play />
+                        <Text style={[us.hint, { textAlign: 'center', marginTop: 4 }]}>
+                          Share a photo in your chat and it will live here.
+                        </Text>
+                      </View>
+                    )}
+                    <View style={styles.memoryFoot}>
+                      <Text style={styles.memoryCaption} numberOfLines={1}>
+                        {memory?.caption || (memory ? formatDay(new Date(memory.ts).toISOString().slice(0, 10)) : 'Our memories')}
+                      </Text>
+                      <PressScale
+                        style={styles.heartBtn}
+                        onPress={() => navigation.navigate('ChatDetail', { chat: partnerChat(couple) })}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Open chat with ${partnerFirstName(couple)}`}
+                      >
+                        <Text style={styles.heartBtnText}>♥</Text>
+                      </PressScale>
                     </View>
-                  </Pressable>
+                  </View>
+                </FadeIn>
+
+                {/* ---- our story ---- */}
+                <Text style={us.sectionTitle}>Our story</Text>
+                {story.length === 0 ? (
+                  <Text style={us.hint}>Add your first date, first trip or the day you said “I love you”.</Text>
                 ) : (
-                  <View style={[styles.memoryImg, styles.memoryEmpty]}>
-                    <Teddy id="love_letter" size={104} play />
-                    <Text style={[us.hint, { textAlign: 'center', marginTop: 4 }]}>
-                      Share a photo in your chat and it will live here.
-                    </Text>
+                  <View style={styles.timeline}>
+                    {story.map((m, i) => (
+                      <Pressable
+                        key={m.id}
+                        style={({ pressed }) => [styles.storyItem, pressed && styles.storyPressed]}
+                        onPress={m.editable ? () => setEditing(m) : undefined}
+                        disabled={!m.editable}
+                        accessibilityRole={m.editable ? 'button' : 'text'}
+                        accessibilityLabel={`${m.title}${m.date ? `, ${formatDay(m.date)}` : ''}`}
+                      >
+                        <View style={styles.rail}>
+                          <View style={[styles.dot, { backgroundColor: theme[STORY_TONES[i % STORY_TONES.length]] }]} />
+                          {i < story.length - 1 && <View style={styles.line} />}
+                        </View>
+                        <View style={styles.storyText}>
+                          <Text style={styles.storyTitle}>{m.title}</Text>
+                          <Text style={us.statusSub}>{[m.date ? formatDay(m.date) : null, m.note].filter(Boolean).join(' · ')}</Text>
+                        </View>
+                      </Pressable>
+                    ))}
                   </View>
                 )}
-                <View style={styles.memoryFoot}>
-                  <Text style={styles.memoryCaption} numberOfLines={1}>
-                    {memory?.caption || (memory ? formatDay(new Date(memory.ts).toISOString().slice(0, 10)) : 'Our memories')}
-                  </Text>
-                  <PressScale
-                    style={styles.heartBtn}
-                    onPress={() => navigation.navigate('ChatDetail', { chat: partnerChat(couple) })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open chat with ${partnerFirstName(couple)}`}
-                  >
-                    <Text style={styles.heartBtnText}>♥</Text>
-                  </PressScale>
+
+                {/* ---- photos ---- */}
+                <View style={styles.photosHead}>
+                  <Text style={[us.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>Shared photos</Text>
+                  {photos.length > FEW_PHOTOS && (
+                    <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={10} accessibilityRole="button">
+                      <Text style={styles.seeAll}>{showAll ? 'Show less' : `See all ${photos.length}`}</Text>
+                    </Pressable>
+                  )}
                 </View>
-              </View>
-            </FadeIn>
-
-            {/* ---- our story ---- */}
-            <Text style={us.sectionTitle}>Our story</Text>
-            {story.length === 0 ? (
-              <Text style={us.hint}>Add your first date, first trip or the day you said “I love you”.</Text>
-            ) : (
-              <View style={styles.timeline}>
-                {story.map((m, i) => (
-                  <Pressable
-                    key={m.id}
-                    style={({ pressed }) => [styles.storyItem, pressed && styles.storyPressed]}
-                    onPress={m.editable ? () => setEditing(m) : undefined}
-                    disabled={!m.editable}
-                    accessibilityRole={m.editable ? 'button' : 'text'}
-                    accessibilityLabel={`${m.title}${m.date ? `, ${formatDay(m.date)}` : ''}`}
-                  >
-                    <View style={styles.rail}>
-                      <View style={[styles.dot, { backgroundColor: theme[STORY_TONES[i % STORY_TONES.length]] }]} />
-                      {i < story.length - 1 && <View style={styles.line} />}
-                    </View>
-                    <View style={styles.storyText}>
-                      <Text style={styles.storyTitle}>{m.title}</Text>
-                      <Text style={us.statusSub}>{[m.date ? formatDay(m.date) : null, m.note].filter(Boolean).join(' · ')}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-
-            {/* ---- photos ---- */}
-            <View style={styles.photosHead}>
-              <Text style={[us.sectionTitle, { marginTop: 0, marginBottom: 0 }]}>Shared photos</Text>
-              {photos.length > 9 && (
-                <Pressable onPress={() => setShowAll((v) => !v)} hitSlop={10} accessibilityRole="button">
-                  <Text style={styles.seeAll}>{showAll ? 'Show less' : `See all ${photos.length}`}</Text>
-                </Pressable>
-              )}
-            </View>
-            {photos.length === 0 ? (
-              <Text style={us.hint}>Photos you send each other show up here.</Text>
-            ) : (
-              <FlatList
-                data={shown}
-                numColumns={3}
-                scrollEnabled={false}
-                keyExtractor={(p) => p.id}
-                columnWrapperStyle={styles.gridRow}
-                renderItem={({ item, index }) => (
-                  <Pressable style={[styles.gridCell, index % 3 !== 2 && styles.gridGap]} onPress={() => setViewer(item)} accessibilityRole="imagebutton" accessibilityLabel={item.caption || 'Photo'}>
-                    <Image source={{ uri: item.uri }} style={styles.gridImg} resizeMode="cover" />
-                  </Pressable>
-                )}
-              />
+                {photos.length === 0 && <Text style={us.hint}>Photos you send each other show up here.</Text>}
+              </>
             )}
           </>
-        )}
-      </ScrollView>
+        }
+      />
 
       <Modal visible={!!viewer} transparent animationType="fade" onRequestClose={() => setViewer(null)} statusBarTranslucent>
         <Pressable style={styles.viewer} onPress={() => setViewer(null)} accessibilityLabel="Close photo">
-          {viewer && <Image source={{ uri: viewer.uri }} style={styles.viewerImg} resizeMode="contain" />}
+          {viewer && <PhotoTile uri={viewer.uri} style={styles.viewerImg} resizeMode="contain" iconColor="#FFFFFF" />}
           {!!viewer?.caption && <Text style={styles.viewerCaption}>{viewer.caption}</Text>}
         </Pressable>
       </Modal>

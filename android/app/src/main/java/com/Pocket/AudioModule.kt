@@ -3,10 +3,7 @@ package com.Pocket
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioRecord
-import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.media.Ringtone
@@ -15,9 +12,6 @@ import android.net.Uri
 import android.os.Build
 import android.util.Base64
 import android.util.Log
-import android.Manifest
-import android.content.pm.PackageManager
-import androidx.core.content.ContextCompat
 import com.facebook.react.bridge.*
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.File
@@ -33,13 +27,6 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     private var outgoingToneGenerator: android.media.ToneGenerator? = null
     private var recordingStartTime: Long = 0
     @Volatile private var playbackSpeed: Float = 1.0f
-
-    // Full-Duplex Live Voice Call Audio Engine
-    private var callAudioRecord: AudioRecord? = null
-    private var callAudioTrack: AudioTrack? = null
-    private var callRecordThread: Thread? = null
-    @Volatile private var isCallAudioActive: Boolean = false
-    @Volatile private var isCallAudioMuted: Boolean = false
 
     override fun getName(): String = "AudioModule"
 
@@ -415,7 +402,6 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     @ReactMethod
     fun setMicrophoneMute(muted: Boolean, promise: Promise) {
         try {
-            isCallAudioMuted = muted
             val audioManager = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             audioManager.isMicrophoneMute = muted
             promise.resolve(true)
@@ -424,150 +410,17 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
         }
     }
 
-    // -------------------------------------------------------------------------
-    // 5. REAL-TIME FULL-DUPLEX CALL AUDIO ENGINE (16kHz PCM Voice Streaming)
-    // -------------------------------------------------------------------------
+    /** The screen stays on during a video call: nobody touches it while they talk or watch. */
     @ReactMethod
-    fun startCallAudio(promise: Promise) {
-        try {
-            stopCallAudioInternal()
-            stopRingtoneInternal()
-
-            val audioManager = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
-
-            // Default to speakerphone on call start so users clearly hear voice
-            applySpeakerRouting(true)
-
-            // Ensure audible volume for voice communication
-            try {
-                val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_VOICE_CALL)
-                val curVol = audioManager.getStreamVolume(AudioManager.STREAM_VOICE_CALL)
-                if (curVol < (maxVol * 0.75).toInt()) {
-                    audioManager.setStreamVolume(AudioManager.STREAM_VOICE_CALL, (maxVol * 0.85).toInt(), 0)
-                }
-            } catch (_: Exception) {}
-
-            val sampleRate = 16000
-            val channelIn = AudioFormat.CHANNEL_IN_MONO
-            val channelOut = AudioFormat.CHANNEL_OUT_MONO
-            val encoding = AudioFormat.ENCODING_PCM_16BIT
-
-            // 1. Setup AudioTrack for real-time incoming voice playback (16000 bytes ~ 500ms buffer)
-            val minTrackBuf = AudioTrack.getMinBufferSize(sampleRate, channelOut, encoding)
-            val trackBufSize = Math.max(minTrackBuf, 16000)
-            val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-            val trackFormat = AudioFormat.Builder()
-                .setSampleRate(sampleRate)
-                .setChannelMask(channelOut)
-                .setEncoding(encoding)
-                .build()
-
-            callAudioTrack = AudioTrack(
-                audioAttributes,
-                trackFormat,
-                trackBufSize,
-                AudioTrack.MODE_STREAM,
-                AudioManager.AUDIO_SESSION_ID_GENERATE
-            ).apply {
-                play()
-            }
-
-            // 2. Setup AudioRecord with fallback from VOICE_COMMUNICATION to MIC
-            val minRecBuf = AudioRecord.getMinBufferSize(sampleRate, channelIn, encoding)
-            val recBufSize = Math.max(minRecBuf, 6400)
-
-            var record: AudioRecord? = null
-            if (ContextCompat.checkSelfPermission(reactContext, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                try {
-                    record = AudioRecord(
-                        MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                        sampleRate,
-                        channelIn,
-                        encoding,
-                        recBufSize
-                    )
-                } catch (_: Exception) {}
-
-                if (record == null || record.state != AudioRecord.STATE_INITIALIZED) {
-                    try {
-                        record?.release()
-                    } catch (_: Exception) {}
-                    try {
-                        record = AudioRecord(
-                            MediaRecorder.AudioSource.MIC,
-                            sampleRate,
-                            channelIn,
-                            encoding,
-                            recBufSize
-                        )
-                    } catch (_: Exception) {}
-                }
-
-                if (record != null && record.state == AudioRecord.STATE_INITIALIZED) {
-                    record.startRecording()
-                    callAudioRecord = record
-                }
-            }
-
-            isCallAudioActive = true
-            isCallAudioMuted = false
-
-            // 3. Dedicated background capture thread: reads ~50ms PCM chunks (1600 bytes)
-            callRecordThread = Thread {
-                val buffer = ByteArray(1600)
-                while (isCallAudioActive && !Thread.currentThread().isInterrupted) {
-                    try {
-                        val activeRecord = callAudioRecord ?: break
-                        val read = activeRecord.read(buffer, 0, buffer.size)
-                        if (read > 0 && !isCallAudioMuted && isCallAudioActive) {
-                            val chunk = if (read == buffer.size) buffer else buffer.copyOf(read)
-                            val base64 = Base64.encodeToString(chunk, Base64.NO_WRAP)
-                            val params = Arguments.createMap().apply {
-                                putString("chunk", base64)
-                            }
-                            sendEvent("onCallAudioChunk", params)
-                        }
-                    } catch (_: Exception) {
-                        break
-                    }
-                }
-            }.apply {
-                priority = Thread.MAX_PRIORITY
-                isDaemon = true
-                start()
-            }
-
-            promise.resolve(true)
-        } catch (e: Exception) {
-            stopCallAudioInternal()
-            promise.reject("CALL_AUDIO_START_ERROR", e.message, e)
+    fun keepAwake(on: Boolean) {
+        val activity = reactContext.currentActivity ?: return
+        activity.runOnUiThread {
+            val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
         }
     }
 
-    @ReactMethod
-    fun playCallAudioChunk(base64Chunk: String, promise: Promise) {
-        try {
-            val track = callAudioTrack
-            if (track != null) {
-                if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
-                    try { track.play() } catch (_: Exception) {}
-                }
-                val clean = if (base64Chunk.contains(",")) base64Chunk.substringAfter(",") else base64Chunk
-                val pcmBytes = Base64.decode(clean, Base64.NO_WRAP)
-                if (pcmBytes != null && pcmBytes.isNotEmpty()) {
-                    track.write(pcmBytes, 0, pcmBytes.size)
-                }
-            }
-            promise.resolve(true)
-        } catch (e: Exception) {
-            promise.reject("CALL_AUDIO_WRITE_ERROR", e.message, e)
-        }
-    }
-
+    /** Call over: speaker off and the phone back to normal audio. The call's own sound is WebRTC's. */
     @ReactMethod
     fun stopCallAudio(promise: Promise) {
         stopCallAudioInternal()
@@ -575,31 +428,6 @@ class AudioModule(private val reactContext: ReactApplicationContext) :
     }
 
     private fun stopCallAudioInternal() {
-        isCallAudioActive = false
-        try {
-            callRecordThread?.interrupt()
-        } catch (_: Exception) {}
-        callRecordThread = null
-
-        try {
-            callAudioRecord?.stop()
-        } catch (_: Exception) {}
-        try {
-            callAudioRecord?.release()
-        } catch (_: Exception) {}
-        callAudioRecord = null
-
-        try {
-            callAudioTrack?.stop()
-        } catch (_: Exception) {}
-        try {
-            callAudioTrack?.flush()
-        } catch (_: Exception) {}
-        try {
-            callAudioTrack?.release()
-        } catch (_: Exception) {}
-        callAudioTrack = null
-
         try {
             val audioManager = reactContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

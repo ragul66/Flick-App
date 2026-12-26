@@ -9,6 +9,7 @@ import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import com.oney.WebRTCModule.WebRTCModuleOptions
 
 class MainApplication : Application(), ReactApplication {
 
@@ -27,6 +28,9 @@ class MainApplication : Application(), ReactApplication {
     super.onCreate()
     createNotificationChannels()
     AppLock.start(this)
+    // Screen sharing: the library films the screen only from a service of its own (ScreenShareModule.kt)
+    WebRTCModuleOptions.getInstance().enableMediaProjectionService = true
+    CallVideoFormats.use()
     loadReactNative(this)
   }
 

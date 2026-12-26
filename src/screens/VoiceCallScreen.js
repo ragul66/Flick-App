@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Image, StatusBar, Animated, Vibration, BackHandler } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TouchableOpacity,
+  Image,
+  StatusBar,
+  Animated,
+  Vibration,
+  BackHandler,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RTCView } from 'react-native-webrtc';
+import { RTCView } from '@stream-io/react-native-webrtc';
 import CustomIcon from '../components/CustomIcon';
 import { chatSocket } from '../services/chatSocket';
 import {
@@ -18,15 +29,21 @@ import { localStorageService } from '../services/localStorage';
 import { requestCameraPermission, requestMicrophonePermission } from '../services/permissions';
 import { audioService } from '../services/audioService';
 import { CallConnection } from '../services/callEngine';
+import { screenShare } from '../services/screenShare';
 import { appAlert } from '../services/dialog';
 import { getCachedContactsOnFlick } from '../services/contactSync';
+import { isMyPerson, nameFor, useCouple } from '../services/couple';
 import { initialsOf } from '../components/GroupBits';
+import ShareSheet from './call/ShareSheet';
+import SharedScreen from './call/SharedScreen';
 import { BRAND, onColor, useTheme } from '../theme/ThemeProvider';
-import { DARK, FIXED, LIGHT, SHADOW, TYPE } from '../theme/theme';
+import { DARK, FIXED, LIGHT, SHADOW, SPACE, TYPE } from '../theme/theme';
 import { FONTS } from '../theme/fonts';
 
 const NO_ANSWER_MS = 45000;
 const STATUS_POLL_MS = 1500;
+// The other phone's news about its camera and screen is answered with this one's, unless it was sent just now
+const MEDIA_STATE_REPLY_MS = 5000;
 
 const newCallId = () => `call_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -48,6 +65,24 @@ const formatTimer = (secs) => {
 };
 
 const asBool = (v) => v === true || v === 'true' || v === '1' || v === 1;
+
+function Control({ icon, label, active, onPress, styles, palette }) {
+  return (
+    <TouchableOpacity
+      style={styles.controlItem}
+      onPress={onPress}
+      activeOpacity={0.7}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ selected: !!active }}
+    >
+      <View style={[styles.controlBtn, active && styles.controlBtnActive]}>
+        <CustomIcon name={icon} size={22} color={active ? palette.inkText : palette.text} />
+      </View>
+      <Text style={styles.controlLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
 
 /**
  * Voice and video calls over WebRTC: audio/video go straight between the two phones,
@@ -75,6 +110,13 @@ export default function VoiceCallScreen({ route, navigation }) {
   // render, which would otherwise save the placeholder profile instead of the looked-up one
   const profileRef = useRef(profile);
   profileRef.current = profile;
+  // My person shows by my nickname for them; the call log keeps their own name (profile.name)
+  const { couple } = useCouple({ refresh: false });
+  const other = { id: otherUserId, phone_number: contact?.phone_number };
+  const shownName = nameFor(couple, other, profile.name);
+  const firstName = isMyPerson(couple, other) && couple.nickname ? couple.nickname : shownName.split(' ')[0];
+  const firstNameRef = useRef(firstName);
+  firstNameRef.current = firstName;
 
   const [callStatus, setCallStatus] = useState(
     isOutgoing ? 'Calling…' : isVideo ? 'Incoming video call' : 'Incoming voice call'
@@ -88,6 +130,14 @@ export default function VoiceCallScreen({ route, navigation }) {
   const [remoteCameraOff, setRemoteCameraOff] = useState(false);
   const [localStream, setLocalStream] = useState(null);
   const [remoteStream, setRemoteStream] = useState(null);
+  const [sharing, setSharing] = useState(false); // this phone's screen
+  const [remoteSharing, setRemoteSharing] = useState(false); // theirs
+  const [shareSheet, setShareSheet] = useState(false);
+  const [turned, setTurned] = useState(false); // the movie was turned sideways with its button
+  const { width, height } = useWindowDimensions();
+  const sideways = width > height;
+  // What the other phone is told about this one (read from callbacks made on the first render)
+  const mediaRef = useRef({ muted: false, cameraOff: false, sharing: false, sentAt: 0 });
 
   const callIdRef = useRef(incomingOffer?.call_id || newCallId());
   const offerSdpRef = useRef(incomingOffer?.sdp || null);
@@ -173,6 +223,43 @@ export default function VoiceCallScreen({ route, navigation }) {
     }, 900);
   };
 
+  // While the screen is shared, "video" is the screen and "camera" the small face next to it.
+  // Older versions of Flick only know "video", and would hide the movie while your camera is off
+  const sendMediaState = () => {
+    const mine = mediaRef.current;
+    const sent = chatSocket.sendCallSignal('call_media_state', {
+      call_id: callIdRef.current,
+      audio_enabled: !mine.muted,
+      video_enabled: mine.sharing || !mine.cameraOff,
+      camera_enabled: !mine.cameraOff,
+      screen_sharing: mine.sharing,
+    });
+    if (sent) mine.sentAt = Date.now();
+  };
+
+  const onMediaState = (data) => {
+    const theirsOn = data?.screen_sharing === true;
+    setRemoteCameraOff((data?.camera_enabled ?? data?.video_enabled) === false);
+    const conn = connRef.current;
+    if (theirsOn && (mediaRef.current.sharing || conn?.startingShare)) {
+      // Both started at the same moment: the one who made the call goes first, on both phones
+      if (isOutgoing) return;
+      conn.stopScreenShare();
+      appAlert(`${firstNameRef.current} started sharing first`, 'You can share your screen when they stop.');
+    }
+    if (theirsOn) setShareSheet(false);
+    setRemoteSharing(theirsOn);
+    // One of the two may have missed news while its connection was away
+    if (Date.now() - mediaRef.current.sentAt > MEDIA_STATE_REPLY_MS) sendMediaState();
+  };
+
+  const onScreenShare = (on) => {
+    mediaRef.current.sharing = on;
+    if (hasExitedRef.current) return;
+    setSharing(on);
+    sendMediaState();
+  };
+
   const onConnectionState = (state) => {
     if (hasExitedRef.current) return;
     if (state === 'connected') {
@@ -199,6 +286,7 @@ export default function VoiceCallScreen({ route, navigation }) {
       onLocalStream: setLocalStream,
       onRemoteStream: setRemoteStream,
       onState: onConnectionState,
+      onScreenShare,
       signalingReady: !isOutgoing, // the callee's call already exists on the server
     });
     conn.pendingCandidates.push(...earlyCandidatesRef.current.splice(0));
@@ -294,6 +382,23 @@ export default function VoiceCallScreen({ route, navigation }) {
     };
   }, [pulseAnim1, pulseAnim2]);
 
+  // The screen stays on while you talk or watch
+  useEffect(() => {
+    if (!isVideo) return undefined;
+    audioService.keepAwake(true);
+    return () => audioService.keepAwake(false);
+  }, [isVideo]);
+
+  // The movie is over: the phone turns back by itself
+  const theirMovieOn = isConnected && remoteSharing;
+  useEffect(() => {
+    if (!theirMovieOn) return undefined;
+    return () => {
+      setTurned(false);
+      screenShare.setSideways(false);
+    };
+  }, [theirMovieOn]);
+
   /* ----------------------------- signaling ----------------------------- */
 
   useEffect(() => {
@@ -301,14 +406,16 @@ export default function VoiceCallScreen({ route, navigation }) {
     const sameCall = (data) => data?.call_id && String(data.call_id) === String(callIdRef.current);
 
     const off = chatSocket.addListener(({ type, data } = {}) => {
-      if (hasExitedRef.current || !sameCall(data)) return;
+      if (hasExitedRef.current) return;
+      if (type === 'connection_status' && data?.connected && connectedRef.current) sendMediaState();
+      if (!sameCall(data)) return;
       if (type === 'call_answer' || type === 'call_answered') {
         if (data?.sdp) applyAnswer(data.sdp);
       } else if (type === 'call_ice_candidate') {
         if (connRef.current) connRef.current.addRemoteCandidate(data.candidate);
         else earlyCandidatesRef.current.push(data.candidate);
       } else if (type === 'call_media_state') {
-        setRemoteCameraOff(data?.video_enabled === false);
+        onMediaState(data);
       } else if (type === 'call_reject' || type === 'call_rejected') {
         finish('declined', data?.reason === 'busy' ? 'User busy' : 'Call declined');
       } else if (type === 'call_end' || type === 'call_ended') {
@@ -486,6 +593,7 @@ export default function VoiceCallScreen({ route, navigation }) {
   const toggleMute = () => {
     const next = !isMuted;
     setIsMuted(next);
+    mediaRef.current.muted = next;
     connRef.current?.setMuted(next);
   };
 
@@ -498,11 +606,31 @@ export default function VoiceCallScreen({ route, navigation }) {
   const toggleCamera = () => {
     const next = !cameraOff;
     setCameraOff(next);
+    mediaRef.current.cameraOff = next;
     connRef.current?.setCameraOff(next);
-    chatSocket.sendCallSignal('call_media_state', { call_id: callIdRef.current, video_enabled: !next, audio_enabled: !isMuted });
+    sendMediaState();
   };
 
   const flipCamera = () => connRef.current?.switchCamera();
+
+  const toggleShare = () => {
+    if (sharing) connRef.current?.stopScreenShare();
+    else if (remoteSharing) appAlert(`${firstName} is sharing`, 'You can share your screen when they stop.');
+    else setShareSheet(true);
+  };
+
+  const startSharing = async ({ wholeScreen, sound }) => {
+    setShareSheet(false);
+    const result = await connRef.current?.startScreenShare({ wholeScreen, sound, name: firstName });
+    if (result === 'failed' && !hasExitedRef.current) {
+      appAlert('Couldn’t share your screen', 'Your phone didn’t allow it. Try again.');
+    }
+  };
+
+  const turnMovie = (on) => {
+    setTurned(on);
+    screenShare.setSideways(on);
+  };
 
   /* ------------------------------- render ------------------------------- */
 
@@ -510,7 +638,8 @@ export default function VoiceCallScreen({ route, navigation }) {
   const showLocalFull = isVideo && !showRemoteVideo && localStream && !cameraOff; // while ringing
   const showLocalPip = isVideo && showRemoteVideo && localStream && !cameraOff;
   const ringing = !isConnected;
-  const statusText = isConnected ? formatTimer(duration) : callStatus;
+  const statusText = isConnected ? (callStatus === 'Reconnecting…' ? callStatus : formatTimer(duration)) : callStatus;
+  const watching = isVideo && isConnected && remoteSharing && !!remoteStream;
 
   const Avatar = (
     <View style={styles.avatarWrapper}>
@@ -539,21 +668,69 @@ export default function VoiceCallScreen({ route, navigation }) {
     </View>
   );
 
-  const Control = ({ icon, label, active, onPress }) => (
-    <TouchableOpacity
-      style={styles.controlItem}
-      onPress={onPress}
-      activeOpacity={0.7}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected: !!active }}
-    >
-      <View style={[styles.controlBtn, active && styles.controlBtnActive]}>
-        <CustomIcon name={icon} size={22} color={active ? palette.inkText : palette.text} />
+  const actions = [
+    { key: 'mute', icon: isMuted ? 'mic-off' : 'mic', label: isMuted ? 'Muted' : 'Mute', active: isMuted, onPress: toggleMute },
+    isVideo && {
+      key: 'camera',
+      icon: cameraOff ? 'video-off' : 'video',
+      label: cameraOff ? 'Camera off' : 'Camera',
+      active: cameraOff,
+      onPress: toggleCamera,
+    },
+    isVideo && { key: 'flip', icon: 'refresh-cw', label: 'Flip', onPress: flipCamera },
+    { key: 'speaker', icon: isSpeaker ? 'volume-2' : 'volume-1', label: 'Speaker', active: isSpeaker, onPress: toggleSpeaker },
+    isVideo &&
+      isConnected &&
+      screenShare.supported && {
+        key: 'share',
+        icon: 'monitor',
+        label: sharing ? 'Stop sharing' : 'Share',
+        active: sharing,
+        onPress: toggleShare,
+      },
+  ].filter(Boolean);
+
+  const callButtons = (
+    <>
+      <View style={styles.activeToolbar}>
+        {actions.map(({ key, ...action }) => (
+          <Control key={key} {...action} styles={styles} palette={palette} />
+        ))}
       </View>
-      <Text style={styles.controlLabel}>{label}</Text>
-    </TouchableOpacity>
+      <TouchableOpacity
+        style={[styles.callBtn, styles.endCallBtn]}
+        onPress={handleEndCall}
+        activeOpacity={0.8}
+        accessibilityLabel="End call"
+      >
+        <CustomIcon name="phone-off" size={28} color={palette.brandText} />
+      </TouchableOpacity>
+    </>
   );
+
+  if (watching) {
+    const me = getAuthSession()?.user;
+    return (
+      <View style={styles.root}>
+        <StatusBar backgroundColor="transparent" translucent barStyle={palette.statusBar} hidden={sideways} />
+        <SharedScreen
+          sideways={sideways}
+          movie={remoteStream}
+          status={`Encrypted · ${firstName} is sharing · ${statusText}`}
+          person={{ ...profile, name: shownName, first: firstName }}
+          me={{ name: me?.username, avatar: me?.avatar, color: me?.avatar_color, avatarUrl: getResolvedAvatarUrl(me?.avatar_url) }}
+          personStream={remoteCameraOff ? null : connRef.current?.getRemoteFace()}
+          myStream={cameraOff ? null : localStream}
+          actions={actions.filter((a) => ['mute', 'speaker', 'camera'].includes(a.key))}
+          onEnd={handleEndCall}
+          onTurn={screenShare.sidewaysSupported ? turnMovie : null}
+          turned={turned}
+        >
+          <View style={styles.controlsContainer}>{callButtons}</View>
+        </SharedScreen>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.root}>
@@ -573,28 +750,32 @@ export default function VoiceCallScreen({ route, navigation }) {
         <View style={styles.header}>
           <View style={styles.encryptionBadge}>
             <CustomIcon name="lock" size={13} color={palette.textSecondary} style={{ marginRight: 5 }} />
-            <Text style={styles.encryptionText}>
-              {isVideo ? 'Encrypted video call' : 'Encrypted voice call'} · direct between phones
-            </Text>
+            <Text style={styles.encryptionText}>{isVideo ? 'Encrypted video call' : 'Encrypted voice call'}</Text>
           </View>
         </View>
 
         {/* Name + status (big avatar unless the other person's video is showing) */}
         <View style={styles.centerSection}>
           {!showRemoteVideo && !showLocalFull && Avatar}
-          <Text style={[styles.callerName, showRemoteVideo && styles.callerNameOnVideo]}>{profile.name}</Text>
+          <Text style={[styles.callerName, showRemoteVideo && styles.callerNameOnVideo]}>{shownName}</Text>
           <Text style={[styles.callStatus, isConnected && styles.callStatusConnected]}>{statusText}</Text>
           {isVideo && isConnected && remoteCameraOff && (
             <View style={styles.cameraOffPill}>
               <CustomIcon name="video-off" size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text style={styles.cameraOffText}>{profile.name.split(' ')[0]} turned off their camera</Text>
+              <Text style={styles.cameraOffText}>{firstName} turned off their camera</Text>
+            </View>
+          )}
+          {sharing && (
+            <View style={styles.cameraOffPill}>
+              <CustomIcon name="monitor" size={14} color={FIXED.white} style={{ marginRight: 6 }} />
+              <Text style={styles.cameraOffText}>You’re sharing with {firstName}</Text>
             </View>
           )}
         </View>
 
         {/* Self view */}
         {showLocalPip && (
-          <View style={styles.pip}>
+          <View style={[styles.pip, { top: insets.top + 72 }]}>
             <RTCView streamURL={localStream.toURL()} style={styles.pipVideo} objectFit="cover" mirror zOrder={1} />
           </View>
         )}
@@ -626,32 +807,20 @@ export default function VoiceCallScreen({ route, navigation }) {
               </View>
             </View>
           ) : (
-            <>
-              <View style={styles.activeToolbar}>
-                <Control icon={isMuted ? 'mic-off' : 'mic'} label={isMuted ? 'Muted' : 'Mute'} active={isMuted} onPress={toggleMute} />
-                {isVideo && (
-                  <Control
-                    icon={cameraOff ? 'video-off' : 'video'}
-                    label={cameraOff ? 'Camera off' : 'Camera'}
-                    active={cameraOff}
-                    onPress={toggleCamera}
-                  />
-                )}
-                {isVideo && <Control icon="refresh-cw" label="Flip" onPress={flipCamera} />}
-                <Control icon={isSpeaker ? 'volume-2' : 'volume-1'} label="Speaker" active={isSpeaker} onPress={toggleSpeaker} />
-              </View>
-              <TouchableOpacity
-                style={[styles.callBtn, styles.endCallBtn]}
-                onPress={handleEndCall}
-                activeOpacity={0.8}
-                accessibilityLabel="End call"
-              >
-                <CustomIcon name="phone-off" size={28} color={palette.brandText} />
-              </TouchableOpacity>
-            </>
+            callButtons
           )}
         </View>
       </View>
+
+      {isVideo && (
+        <ShareSheet
+          visible={shareSheet}
+          name={firstName}
+          facesToo={!!connRef.current?.facesWithMovie}
+          onClose={() => setShareSheet(false)}
+          onStart={startSharing}
+        />
+      )}
     </View>
   );
 }
@@ -713,7 +882,6 @@ const makeStyles = (t) => StyleSheet.create({
   cameraOffText: { color: '#FFFFFF', fontSize: 13, fontFamily: FONTS.semibold },
   pip: {
     position: 'absolute',
-    top: 96,
     right: 16,
     width: 108,
     height: 160,
@@ -725,7 +893,7 @@ const makeStyles = (t) => StyleSheet.create({
     elevation: 6,
   },
   pipVideo: { width: '100%', height: '100%' },
-  controlsContainer: { paddingHorizontal: 24, paddingBottom: 28, alignItems: 'center' },
+  controlsContainer: { paddingHorizontal: SPACE.md, paddingBottom: 28, alignItems: 'center' },
   incomingActionRow: { flexDirection: 'row', justifyContent: 'space-around', alignItems: 'center', alignSelf: 'stretch' },
   actionCol: { alignItems: 'center' },
   actionLabel: { color: t.text, fontSize: 13, fontFamily: FONTS.semibold, marginTop: 8 },
@@ -736,7 +904,7 @@ const makeStyles = (t) => StyleSheet.create({
     alignSelf: 'stretch',
     marginBottom: 22,
   },
-  controlItem: { alignItems: 'center', minWidth: 64 },
+  controlItem: { alignItems: 'center', flex: 1, maxWidth: 96 },
   callBtn: {
     width: 68,
     height: 68,
@@ -757,7 +925,7 @@ const makeStyles = (t) => StyleSheet.create({
     alignItems: 'center',
   },
   controlBtnActive: { backgroundColor: t.ink },
-  controlLabel: { ...TYPE.micro, color: t.text, marginTop: 6 },
+  controlLabel: { ...TYPE.micro, color: t.text, marginTop: 6, textAlign: 'center' },
 });
 
 const lightStyles = makeStyles(LIGHT);

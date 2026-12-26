@@ -472,6 +472,8 @@ export function MessageRow({
   navigation,
   isGroup = false,
   myId,
+  flickName, // their own name, as quotes carry it
+  shownName, // what I see them as (my nickname for my person)
   onReact,
   onShowReactions,
   onSendLove,
@@ -491,7 +493,7 @@ export function MessageRow({
   const isUnsent = isFailed || s === 'queued';
   const showDay = !!item.ts && (!prev || !prev.ts || dayKey(prev.ts) !== dayKey(item.ts));
   // A run: one person's messages a few minutes apart (chatHelpers sameRun). Runs sit close
-  // together, share one straight edge and show the time once, on their last bubble.
+  // together and share one straight edge.
   const firstInGroup = showDay || !sameRun(prev, item, isGroup);
   const lastInGroup = !sameRun(item, next, isGroup);
   // Group chats label incoming bubbles with the member's name and avatar, like WhatsApp
@@ -575,10 +577,9 @@ export function MessageRow({
   // Cards with their own shape (stickers, love cards, polaroids) keep their corners
   const shaped = !isSticker && !isLove && !isPolaroid;
 
-  // Time: once per run (on its last bubble), and always on edited or not-yet-sent messages.
-  // Ticks (the post box): on every message I sent, so each one shows its own status.
-  const showTime = lastInGroup || isUnsent || s === 'sending' || !!item.is_edited;
-  const showMeta = showTime || isMe || starred;
+  // Time: on every message, sent and received. Ticks (the post box): on every message I sent.
+  const showTime = !!item.time;
+  const showMeta = showTime || isMe || starred || !!item.is_edited;
   const letterTick = isMe && prefs.letterTicks !== false && (s === 'sent' || s === 'delivered' || s === 'read');
 
   const tickStyle = isFailed
@@ -649,8 +650,8 @@ export function MessageRow({
       return (
         <View style={styles.loveCard} accessibilityLabel={isMe ? `You sent: ${loveTitle}` : loveTitle}>
           <Teddy id={love.teddy} size={LOVE_TEDDY_SIZE} play playKey={item.localKey || item.id} style={styles.loveTeddy} />
-          {/* The space at the end is spare width: when the card is laid out again (the time moves to the next
-              bubble), Android can make this a hair too narrow, and the last word, their name, was cut off */}
+          {/* The space at the end is spare width: when the card is laid out again (its time or ticks change),
+              Android can make this a hair too narrow, and the last word, their name, was cut off */}
           <Text style={styles.loveTitle} textBreakStrategy="simple">
             {loveTitle}
             <Text>{' '}</Text>
@@ -828,7 +829,7 @@ export function MessageRow({
         <View style={[styles.messageRow, isMe ? styles.rowRight : styles.rowLeft]}>
           {showSender &&
             (lastInGroup ? (
-              // The member's avatar sits next to the last bubble of their run, like the time
+              // The member's avatar sits next to the last bubble of their run
               <MiniAvatar
                 name={item.senderName}
                 color={senderColor}
@@ -884,7 +885,7 @@ export function MessageRow({
                 <View style={[styles.replyBar, { backgroundColor: isMe ? theme.brand : theme.success }]} />
                 <View style={styles.flexOne}>
                   <Text style={[styles.replyAuthor, { color: isMe ? a.amber : a.green }]} numberOfLines={1}>
-                    {item.reply_to.sender || 'Replied message'}
+                    {(item.reply_to.sender === flickName ? shownName : item.reply_to.sender) || 'Replied message'}
                   </Text>
                   <Text style={styles.replyText} numberOfLines={2}>
                     {stripMd(item.reply_to.text)}

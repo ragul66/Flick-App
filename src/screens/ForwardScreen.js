@@ -23,6 +23,7 @@ import {
   matchesQuery,
   targetKey,
 } from '../services/forward';
+import { nameFor, useCouple } from '../services/couple';
 import { localStorageService } from '../services/localStorage';
 import { useTheme, useThemedStyles } from '../theme/ThemeProvider';
 import { FONTS } from '../theme/fonts';
@@ -82,8 +83,11 @@ export default function ForwardScreen({ route, navigation }) {
     () => buildForwardTargets({ chats, contacts: found ? [...contacts, found] : contacts }),
     [chats, contacts, found]
   );
-  const shownRecent = recent.filter((t) => matchesQuery(t, query));
-  const shownOthers = others.filter((t) => matchesQuery(t, query));
+  const { couple } = useCouple({ refresh: false });
+  const nameOf = (t) => nameFor(couple, t, t.name);
+  const matches = (t) => matchesQuery(t, query) || matchesQuery({ ...t, name: nameOf(t) }, query);
+  const shownRecent = recent.filter(matches);
+  const shownOthers = others.filter(matches);
   const selectedKeys = new Set(selected.map((t) => t.key));
 
   // A number typed that matches nobody listed: offer to look it up on Flick
@@ -155,7 +159,7 @@ export default function ForwardScreen({ route, navigation }) {
         onPress={() => toggle(t)}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: on }}
-        accessibilityLabel={t.name}
+        accessibilityLabel={nameOf(t)}
       >
         <View>
           <MiniAvatar name={t.name} color={t.avatar_color} url={t.avatar_url} size={46} />
@@ -167,7 +171,7 @@ export default function ForwardScreen({ route, navigation }) {
         </View>
         <View style={styles.rowText}>
           <Text style={styles.rowTitle} numberOfLines={1}>
-            {t.name}
+            {nameOf(t)}
           </Text>
           <Text style={styles.rowSub} numberOfLines={1}>
             {group ? 'Group' : t.phone_number || ''}
@@ -249,7 +253,7 @@ export default function ForwardScreen({ route, navigation }) {
         {selected.length > 0 && (
           <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
             <Text style={styles.barNames} numberOfLines={2}>
-              {selected.map((t) => t.name).join(', ')}
+              {selected.map(nameOf).join(', ')}
             </Text>
             <TouchableOpacity
               style={styles.sendBtn}

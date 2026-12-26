@@ -3,6 +3,7 @@
 import { Dimensions } from 'react-native';
 
 import { BASE_URL } from '../../services/api';
+import { liveMediaUrl } from '../../services/mediaUrl';
 
 import { BRAND, LIGHT } from '../../theme/ThemeProvider';
 
@@ -29,7 +30,7 @@ export const resolveImageUrl = (url) => {
     s.startsWith('file://') ||
     s.startsWith('content://')
   ) {
-    return s;
+    return liveMediaUrl(s);
   }
   if (s.startsWith('/')) return `${BASE_URL}${s}`;
   // base64 payload without a data: prefix
@@ -50,7 +51,7 @@ export const resolveAudioUrl = (url) => {
     s.startsWith('file://') ||
     s.startsWith('content://')
   ) {
-    return s;
+    return liveMediaUrl(s);
   }
   if (s.startsWith('/')) return `${BASE_URL}${s}`;
   if (s.length > 120 && !s.includes(' ') && !s.includes('\n') && !s.includes('/')) {
@@ -479,7 +480,7 @@ const isNotice = (m) => !m || m.sender === 'system' || m.metadata?.type === CHAT
 
 /**
  * Whether `b` continues `a`'s run of bubbles: same person (in groups, the same member), same day,
- * at most RUN_GAP_MS apart. Runs sit close together and show the time once, on their last bubble.
+ * at most RUN_GAP_MS apart. Runs sit close together.
  */
 export const sameRun = (a, b, isGroup = false) => {
   if (!a || !b || isNotice(a) || isNotice(b)) return false;

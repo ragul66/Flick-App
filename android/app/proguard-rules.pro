@@ -9,6 +9,9 @@
 
 # Add any project specific keep options here:
 
-# WebRTC (react-native-webrtc) is called from native code: keep its classes in release builds
+# WebRTC (@stream-io/react-native-webrtc) is called from native code: keep its classes in release builds
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+# Looked up by name for the shared screen's sound (ScreenShareModule.kt)
+-keep class com.oney.WebRTCModule.GetUserMediaImpl { *; }
+-keep class com.oney.WebRTCModule.GetUserMediaImpl$TrackPrivate { *; }

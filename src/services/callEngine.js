@@ -15,10 +15,22 @@
  *   await call.applyAnswer(answerSdp);         // caller, when the answer arrives
  *   call.addRemoteCandidate(candidate);        // both, as candidates arrive
  *   call.close();
+ *
+ * Sharing the screen (startScreenShare) changes nothing about the encryption or the connection:
+ * the screen takes the camera's place in the picture that's already being sent, so it stays in
+ * step with the sound, and the movie's sound is mixed into the call's own. The camera moves to a
+ * second, small picture (the "face slot") that every video call sets up when it starts.
  */
 
-import { mediaDevices, RTCIceCandidate, RTCPeerConnection, RTCSessionDescription } from 'react-native-webrtc';
+import {
+  mediaDevices,
+  MediaStream,
+  RTCIceCandidate,
+  RTCPeerConnection,
+  RTCSessionDescription,
+} from '@stream-io/react-native-webrtc';
 import { getIceServersApi } from './api';
+import { screenShare } from './screenShare';
 
 const FALLBACK_ICE_SERVERS = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
 
@@ -30,6 +42,16 @@ const VIDEO_CONSTRAINTS = {
   height: { ideal: 720 },
   frameRate: { ideal: 30, max: 30 },
 };
+
+// The noise filter takes music for noise, and the volume control makes a movie swell and fade
+const MOVIE_AUDIO_CONSTRAINTS = { ...AUDIO_CONSTRAINTS, noiseSuppression: false, autoGainControl: false };
+
+// What each picture and the sound may use. {}: whatever the network allows, as in any call
+const CAMERA = {};
+const SHARED_SCREEN = { maxBitrate: 3000000, maxFramerate: 30 };
+const SMALL_FACE = { maxBitrate: 300000, maxFramerate: 15, scaleResolutionDownBy: 3 };
+const VOICE = {};
+const VOICE_AND_MOVIE = { maxBitrate: 96000 };
 
 let iceCache = { servers: null, expiresAt: 0 };
 
@@ -44,6 +66,19 @@ function releaseStream(stream) {
   } catch (_) {}
 }
 
+async function limitSender(sender, limits) {
+  try {
+    const params = sender.getParameters();
+    if (!params?.encodings?.length) return;
+    Object.assign(params.encodings[0], { maxBitrate: null, maxFramerate: null, scaleResolutionDownBy: null, ...limits });
+    // On a weak network a movie gets softer, it doesn't stutter
+    if (sender.track?.kind === 'video') params.degradationPreference = 'maintain-framerate';
+    await sender.setParameters(params);
+  } catch (e) {
+    console.warn('[Call] setting limits failed:', e?.message);
+  }
+}
+
 /** STUN/TURN servers from our backend (TURN credentials are short-lived), cached for the session. */
 export async function getIceServers() {
   if (iceCache.servers && Date.now() < iceCache.expiresAt) return iceCache.servers;
@@ -56,7 +91,7 @@ export async function getIceServers() {
 }
 
 export class CallConnection {
-  constructor({ callId, peerId, video, sendSignal, onLocalStream, onRemoteStream, onState, signalingReady = false }) {
+  constructor({ callId, peerId, video, sendSignal, onLocalStream, onRemoteStream, onState, onScreenShare, signalingReady = false }) {
     this.callId = callId;
     this.peerId = peerId;
     this.video = !!video;
@@ -64,6 +99,7 @@ export class CallConnection {
     this.onLocalStream = onLocalStream;
     this.onRemoteStream = onRemoteStream;
     this.onState = onState; // 'connecting' | 'connected' | 'reconnecting' | 'failed' | 'closed'
+    this.onScreenShare = onScreenShare; // (true | false): this phone's screen is being shared, or no longer
     this.pc = null;
     this.localStream = null;
     this.remoteStream = null;
@@ -73,6 +109,15 @@ export class CallConnection {
     this.signalingReady = !!signalingReady;
     this.outgoingCandidates = [];
     this.closed = false;
+    this.muted = false;
+    this.audioSender = null;
+    this.videoSender = null; // your camera, or the shared screen
+    this.faceSlot = null; // your camera while the screen is shared
+    this.remoteFace = null;
+    this.screenStream = null;
+    this.startingShare = false;
+    this.movieSound = false;
+    this.shareWork = Promise.resolve();
   }
 
   /** The server has the call now: send the candidates found so far, and the rest as they come. */
@@ -112,7 +157,11 @@ export class CallConnection {
     const pc = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle', iceCandidatePoolSize: 2 });
     this.pc = pc;
 
-    (await this.openMedia()).getTracks().forEach((track) => pc.addTrack(track, this.localStream));
+    (await this.openMedia()).getTracks().forEach((track) => {
+      const sender = pc.addTrack(track, this.localStream);
+      if (track.kind === 'audio') this.audioSender = sender;
+      else this.videoSender = sender;
+    });
 
     pc.addEventListener('icecandidate', (e) => {
       // Trickle ICE: send each network path as soon as it's found, for the fastest connect
@@ -153,6 +202,9 @@ export class CallConnection {
   /** Caller: creates the WebRTC offer to send with the call. */
   async createOffer() {
     const pc = await this.createPeer();
+    // Empty until someone shares their screen. Without a stream of its own, so that older versions
+    // of Flick, which don't know it, leave it alone
+    if (this.video) this.faceSlot = pc.addTransceiver('video', { direction: 'sendrecv', streams: [] });
     const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: this.video });
     await pc.setLocalDescription(offer);
     return offer.sdp;
@@ -163,6 +215,11 @@ export class CallConnection {
     const pc = await this.createPeer();
     await pc.setRemoteDescription(new RTCSessionDescription({ type: 'offer', sdp: offerSdp }));
     await this.flushCandidates();
+    if (this.video) {
+      this.faceSlot =
+        pc.getTransceivers().find((t) => t.receiver?.track?.kind === 'video' && t.sender?.id !== this.videoSender?.id) || null;
+      if (this.faceSlot) this.faceSlot.direction = 'sendrecv';
+    }
     const answer = await pc.createAnswer();
     await pc.setLocalDescription(answer);
     return answer.sdp;
@@ -194,10 +251,20 @@ export class CallConnection {
     for (const c of queued) await this.addRemoteCandidate(c);
   }
 
-  setMuted(muted) {
-    this.localStream?.getAudioTracks().forEach((t) => {
-      t.enabled = !muted;
-    });
+  async setMuted(muted) {
+    this.muted = !!muted;
+    await this.applyMute();
+  }
+
+  async applyMute() {
+    const setTrack = (on) =>
+      this.localStream?.getAudioTracks().forEach((t) => {
+        t.enabled = on;
+      });
+    // While a movie's sound is shared, only the microphone goes silent. Always the microphone
+    // first: nobody may hear a word between the two steps
+    if (this.movieSound && (await screenShare.setMicMuted(this.muted))) setTrack(true);
+    else setTrack(!this.muted);
   }
 
   setCameraOff(off) {
@@ -215,10 +282,131 @@ export class CallConnection {
     }
   }
 
+  /* -------------------------- sharing the screen -------------------------- */
+
+  /** Both phones know the face slot, so faces stay in view next to the movie. */
+  get facesWithMovie() {
+    return this.faceSlot?.currentDirection === 'sendrecv';
+  }
+
+  /** The other person's face while they share their screen (null: their Flick doesn't send one). */
+  getRemoteFace() {
+    const track = this.facesWithMovie ? this.faceSlot.receiver?.track : null;
+    if (track && !this.remoteFace) this.remoteFace = new MediaStream([track]);
+    return this.remoteFace;
+  }
+
+  /** Starting and stopping never overlap, whoever asks for it. */
+  inShareOrder(work) {
+    this.shareWork = this.shareWork.then(work).catch((e) => console.warn('[Call] screen sharing:', e?.message));
+    return this.shareWork;
+  }
+
+  /**
+   * Shares this phone's screen: `wholeScreen`, or one app. The phone asks for a confirmation first,
+   * every time. Resolves 'on', 'cancelled' (the person said no) or 'failed'.
+   */
+  async startScreenShare({ sound, wholeScreen, name }) {
+    if (this.closed || !this.videoSender || this.screenStream || this.startingShare) return 'cancelled';
+    this.startingShare = true;
+    let stream = null;
+    let result = 'failed';
+    try {
+      if (await screenShare.prepare(name)) stream = await mediaDevices.getDisplayMedia(screenShare.constraints({ wholeScreen }));
+    } catch (e) {
+      if (/NotAllowed/.test(`${e?.name} ${e?.message}`)) result = 'cancelled';
+      else console.warn('[Call] screen sharing failed:', e?.message);
+    }
+    if (stream && (this.closed || !this.startingShare)) {
+      // Hung up, or the other person started sharing, while the phone was asking
+      releaseStream(stream);
+      stream = null;
+      result = 'cancelled';
+    }
+    this.startingShare = false;
+    if (!stream) {
+      await screenShare.stop();
+      return result;
+    }
+
+    const [track] = stream.getVideoTracks();
+    this.screenStream = stream;
+    // Ended by the notification's Stop button, by Android's own, or by locking the phone
+    track.addEventListener('ended', () => this.stopScreenShare());
+    await this.inShareOrder(async () => {
+      if (this.screenStream !== stream) return;
+      this.movieSound = await screenShare.attach(track.id, sound);
+      if (this.movieSound) {
+        await this.applyMute();
+        await this.useMicrophone(MOVIE_AUDIO_CONSTRAINTS, VOICE_AND_MOVIE);
+      }
+      if (this.closed) return;
+      await this.videoSender.replaceTrack(track);
+      await limitSender(this.videoSender, SHARED_SCREEN);
+      if (this.facesWithMovie) {
+        await this.faceSlot.sender.replaceTrack(this.localStream?.getVideoTracks()[0] || null);
+        await limitSender(this.faceSlot.sender, SMALL_FACE);
+      }
+      this.onScreenShare?.(true);
+    });
+    return this.screenStream === stream ? 'on' : 'cancelled';
+  }
+
+  /** The phone may still be asking for the confirmation: then nothing is shared once it's given. */
+  stopScreenShare() {
+    this.startingShare = false;
+    return this.inShareOrder(async () => {
+      const stream = this.screenStream;
+      if (!stream || this.closed) return;
+      this.screenStream = null;
+      await this.videoSender.replaceTrack(this.localStream?.getVideoTracks()[0] || null);
+      await this.faceSlot?.sender.replaceTrack(null);
+      releaseStream(stream);
+      await limitSender(this.videoSender, CAMERA);
+      if (this.movieSound) {
+        this.movieSound = false;
+        await this.applyMute(); // muted as in any call, before the microphone itself is switched on again
+        await this.useMicrophone(AUDIO_CONSTRAINTS, VOICE);
+      }
+      await screenShare.stop();
+      this.onScreenShare?.(false);
+    });
+  }
+
+  /** The same microphone with other filters: they can only be chosen when it's opened. */
+  async useMicrophone(constraints, limits) {
+    try {
+      const fresh = await mediaDevices.getUserMedia({ audio: constraints, video: false });
+      const [track] = fresh.getAudioTracks();
+      fresh.release(false); // only the wrapper: the track joins the call's own stream
+      const [old] = this.localStream?.getAudioTracks() || [];
+      if (this.closed || !old) {
+        track.stop();
+        track.release();
+        return;
+      }
+      track.enabled = old.enabled;
+      await this.audioSender.replaceTrack(track);
+      this.localStream?.removeTrack(old);
+      this.localStream?.addTrack(track);
+      old.stop();
+      old.release();
+    } catch (e) {
+      console.warn('[Call] microphone settings not changed:', e?.message);
+    }
+    await limitSender(this.audioSender, limits);
+  }
+
   close() {
     if (this.closed) return;
     this.closed = true;
     this.onState?.('closed');
+    if (this.screenStream || this.startingShare) screenShare.stop();
+    this.startingShare = false;
+    releaseStream(this.screenStream);
+    this.screenStream = null;
+    this.remoteFace?.release(false);
+    this.remoteFace = null;
     releaseStream(this.localStream);
     try {
       this.pc?.close();

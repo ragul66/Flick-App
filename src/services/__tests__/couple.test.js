@@ -26,6 +26,7 @@ const {
   partnerTime,
   partnerChat,
   partnerName,
+  nameFor,
   sendToPartner,
 } = require('../couple');
 const { questionOfDay, moodText, answerOf, dailyAnswerText } = require('../loveContent');
@@ -144,6 +145,28 @@ describe('sending to my person', () => {
     expect(partnerChat(PAIRED)).toMatchObject({ id: '+919800000002', name: 'Arjun Kumar' });
     expect(partnerName(PAIRED)).toBe('Kutty');
     expect(partnerName({ partner: { name: 'Arjun' } })).toBe('Arjun');
+  });
+});
+
+describe('the name shown for someone', () => {
+  const chat = { id: '+919800000002', phone_number: '+919800000002', name: 'Arjun Kumar' };
+  const friend = { id: '+919800000009', phone_number: '+919800000009', name: 'Asha' };
+
+  it('is my nickname for my person, by account id or by phone number', () => {
+    expect(nameFor(PAIRED, chat, chat.name)).toBe('Kutty');
+    expect(nameFor(PAIRED, { id: 'usr_x', phone_number: '9800000002' }, 'Arjun Kumar')).toBe('Kutty');
+  });
+
+  it('is their Flick name while I have not named them', () => {
+    expect(nameFor({ ...PAIRED, nickname: null }, chat, 'Something else')).toBe('Arjun Kumar');
+  });
+
+  it('stays the normal name for everyone else, for groups, and when we are not a pair', () => {
+    expect(nameFor(PAIRED, friend, friend.name)).toBe('Asha');
+    expect(nameFor(PAIRED, { id: 'grp_9800000002', name: 'Trip' }, 'Trip')).toBe('Trip');
+    expect(nameFor({ ...PAIRED, status: 'waiting' }, chat, chat.name)).toBe('Arjun Kumar');
+    expect(nameFor({ status: 'none' }, chat, chat.name)).toBe('Arjun Kumar');
+    expect(nameFor(null, chat, chat.name)).toBe('Arjun Kumar');
   });
 });
 

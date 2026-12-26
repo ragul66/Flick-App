@@ -36,7 +36,7 @@ import { appAlert } from '../services/dialog';
 import { isGroupChat, typingLabel } from '../components/GroupBits';
 import KeyboardAvoider from '../components/KeyboardAvoider';
 import useConnection from '../components/useConnection';
-import { partnerChat, partnerName, useCouple } from '../services/couple';
+import { nameFor, partnerChat, partnerName, useCouple } from '../services/couple';
 import { notes, useNotes } from '../services/notes';
 import { useDrafts } from '../services/drafts';
 import { isMuted, syncMutes, toggleMute } from '../services/chatMute';
@@ -78,6 +78,9 @@ const isSameUser = (u1, u2) => {
   }
   return false;
 };
+
+/** A chat's name in the list: my nickname for my person, else the name it has. */
+const chatTitle = (couple, chat) => nameFor(couple, chat, chat.name || chat.username || chat.phone_number);
 
 const sameChat = (a, b) =>
   Boolean(a && b) &&
@@ -372,7 +375,7 @@ function ArchivedRow({ count, unread, onOpen }) {
   );
 }
 
-const ChatRow = React.memo(function ChatRow({ item, note, draft, muted, onReplyNote, onOpen, onPeek, onSelect, selecting, selected, typers, introDelay }) {
+const ChatRow = React.memo(function ChatRow({ item, title, note, draft, muted, onReplyNote, onOpen, onPeek, onSelect, selecting, selected, typers, introDelay }) {
   const styles = useThemedStyles(makeStyles);
   const theme = useTheme();
   const isGroup = isGroupChat(item);
@@ -411,7 +414,7 @@ const ChatRow = React.memo(function ChatRow({ item, note, draft, muted, onReplyN
         <View style={styles.topLine}>
           <View style={styles.nameWithBadgeRow}>
             <Text style={styles.contactName} numberOfLines={1}>
-              {item.name || item.username || item.phone_number}
+              {title}
             </Text>
           </View>
           <Text style={[styles.timeText, unread && styles.timeTextUnread]}>{formatChatTime(item.time)}</Text>
@@ -435,7 +438,7 @@ const ChatRow = React.memo(function ChatRow({ item, note, draft, muted, onReplyN
         {!!note && (
           <NoteBubble
             note={note}
-            name={item.name || item.username || item.phone_number}
+            name={title}
             onPress={() => (selecting ? onSelect(item) : onReplyNote(note))}
             onLongPress={() => onSelect(item)}
           />
@@ -939,13 +942,14 @@ export default function ChatListScreen({ navigation }) {
       if (filter === 'online' && !chat.online) return false;
       if (!query) return true;
       return (
+        String(chatTitle(couple, chat) || '').toLowerCase().includes(query) ||
         (chat.name || '').toLowerCase().includes(query) ||
         (chat.username || '').toLowerCase().includes(query) ||
         (chat.lastMessage || chat.last_message || '').toLowerCase().includes(query) ||
         (chat.phone_number || '').includes(searchQuery.trim())
       );
     }).sort((a, b) => lastActivity(b) - lastActivity(a));
-  }, [chats, filter, query, searchQuery, showHero, showArchived, isPartnerChat]);
+  }, [chats, filter, query, searchQuery, showHero, showArchived, isPartnerChat, couple]);
 
   /* ---- Selecting and archiving ---- */
 
@@ -1002,6 +1006,7 @@ export default function ChatListScreen({ navigation }) {
         // The first screenful glides in once, the first time the list appears
         introDelay={introRef.current && index < 10 ? 60 + index * 35 : undefined}
         item={item}
+        title={chatTitle(couple, item)}
         note={isGroupChat(item) ? undefined : noteByUser.get(String(item.id)) || noteByUser.get(item.phone_number)}
         draft={allDrafts[item.id]}
         muted={isMuted(item)}
@@ -1014,7 +1019,7 @@ export default function ChatListScreen({ navigation }) {
         typers={groupTyping[item.id]}
       />
     ),
-    [openChat, replyToNote, noteByUser, groupTyping, toggleSelect, selectedIds, allDrafts]
+    [openChat, replyToNote, noteByUser, groupTyping, toggleSelect, selectedIds, allDrafts, couple]
   );
 
   // Rows only glide in the first time the list appears, never on later updates
@@ -1283,13 +1288,13 @@ export default function ChatListScreen({ navigation }) {
                 activeOpacity={0.8}
                 onPress={() => setPeekPhotoOpen(true)}
                 accessibilityRole="imagebutton"
-                accessibilityLabel={`View ${peekChat.name || peekChat.username || peekChat.phone_number}’s photo`}
+                accessibilityLabel={`View ${chatTitle(couple, peekChat)}’s photo`}
               >
                 <ChatAvatar chat={peekChat} size={SIZE.avatarXl} />
                 {peekOnline && <View style={[styles.onlineBadge, styles.peekOnline]} />}
               </TouchableOpacity>
               <Text style={styles.peekName} numberOfLines={1}>
-                {peekChat.name || peekChat.username || peekChat.phone_number}
+                {chatTitle(couple, peekChat)}
               </Text>
               {!isGroupChat(peekChat) && !!peekChat.phone_number && (
                 <Text style={styles.peekPhone}>{peekChat.phone_number}</Text>
@@ -1332,7 +1337,7 @@ export default function ChatListScreen({ navigation }) {
         {peekChat && (
           <ProfilePhotoViewer
             visible={peekPhotoOpen}
-            name={peekChat.name || peekChat.username || peekChat.phone_number}
+            name={chatTitle(couple, peekChat)}
             url={peekChat.avatar_url || peekChat.avatarUrl}
             color={peekChat.avatarColor || peekChat.avatar_color || BRAND}
             initials={peekChat.avatar || undefined}

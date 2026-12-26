@@ -37,7 +37,7 @@ jest.mock('@react-native-firebase/messaging', () => {
   return { __esModule: true, default: messaging, ...api };
 });
 
-jest.mock('react-native-webrtc', () => ({
+jest.mock('@stream-io/react-native-webrtc', () => ({
   RTCPeerConnection: jest.fn(),
   RTCIceCandidate: jest.fn(),
   RTCSessionDescription: jest.fn(),

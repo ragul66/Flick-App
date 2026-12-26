@@ -22,6 +22,7 @@ import GlassBackdrop from '../components/GlassBackdrop';
 import KeyboardAvoider from '../components/KeyboardAvoider';
 import { MiniAvatar, initialsOf } from '../components/GroupBits';
 import { checkNumbersOnFlickApi, getAuthSession } from '../services/api';
+import { nameFor, useCouple } from '../services/couple';
 import {
   INVITE_MESSAGE,
   displayName,
@@ -60,6 +61,8 @@ export default function NewChatScreen({ navigation }) {
   const [notOnFlick, setNotOnFlick] = useState(null); // the typed number, when it has no Flick account
   const [checkingNumber, setCheckingNumber] = useState(false);
   const permissionRef = useRef(null);
+  const { couple } = useCouple({ refresh: false });
+  const nameOf = useCallback((u) => nameFor(couple, u, displayName(u)), [couple]); // as I see them
 
   const sync = useCallback(async () => {
     setSyncing(true);
@@ -211,7 +214,7 @@ export default function NewChatScreen({ navigation }) {
   const sections = useMemo(() => {
     const matches = (name, phones) =>
       !q || name.toLowerCase().includes(q) || (digits.length >= 3 && phones.some((p) => p.includes(digits)));
-    const flickRows = onFlick.filter((u) => matches(displayName(u), [String(u.phone_number || '')]));
+    const flickRows = onFlick.filter((u) => [displayName(u), nameOf(u)].some((n) => matches(n, [String(u.phone_number || '')])));
     const inviteRows = others.filter((c) => matches(c.name, c.numbers));
     const list = [];
     if (flickRows.length || (!q && permission === 'granted' && !syncing && !syncError)) {
@@ -219,7 +222,7 @@ export default function NewChatScreen({ navigation }) {
     }
     if (inviteRows.length) list.push({ key: 'invite', title: 'Invite to Flick', data: inviteRows });
     return list;
-  }, [onFlick, others, q, digits, permission, syncing, syncError]);
+  }, [onFlick, others, q, digits, permission, syncing, syncError, nameOf]);
 
   const renderItem = ({ item, section }) => {
     if (item.empty) {
@@ -235,12 +238,12 @@ export default function NewChatScreen({ navigation }) {
           style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           onPress={() => openChat(item)}
           accessibilityRole="button"
-          accessibilityLabel={`Chat with ${displayName(item)}`}
+          accessibilityLabel={`Chat with ${nameOf(item)}`}
         >
           <MiniAvatar name={displayName(item)} color={item.avatar_color} url={item.avatar_url} size={46} />
           <View style={styles.rowText}>
             <Text style={styles.rowTitle} numberOfLines={1}>
-              {displayName(item)}
+              {nameOf(item)}
             </Text>
             <Text style={styles.rowSub} numberOfLines={1}>
               {item.quote || item.phone_number}

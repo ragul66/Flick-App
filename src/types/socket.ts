@@ -30,7 +30,7 @@ export type ClientFrame =
   | Frame<'query_presence', { user_id: string }>
   | Frame<'query_online_snapshot' | 'presence_online' | 'presence_offline' | 'app_active', Record<string, unknown>>
   | { type: 'ping'; data?: Record<string, unknown> }
-  | Frame<'call_offer' | 'call_answer' | 'call_reject' | 'call_end' | 'call_ice_candidate' | 'call_audio_chunk', Record<string, unknown>>;
+  | Frame<'call_offer' | 'call_answer' | 'call_reject' | 'call_end' | 'call_ice_candidate', Record<string, unknown>>;
 
 /* ------------------------------ server -> app ------------------------------ */
 

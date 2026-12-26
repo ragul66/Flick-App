@@ -568,30 +568,6 @@ class ChatSocketClient {
     }
   }
 
-  sendCallAudioChunk(receiverId, callId, chunk) {
-    if (!receiverId || !chunk) return false;
-    // Send directly over open socket without buffering stale audio
-    if (this.socket && this.socket.readyState === WebSocket.OPEN) {
-      try {
-        this.socket.send(
-          JSON.stringify({
-            type: 'call_audio_chunk',
-            data: {
-              call_id: callId,
-              receiver_id: receiverId,
-              sender_id: this.userId,
-              chunk,
-            },
-          })
-        );
-        return true;
-      } catch (e) {
-        return false;
-      }
-    }
-    return false;
-  }
-
   startHeartbeat() {
     this.stopHeartbeat();
     // WebSocket keep-alive ping frame (the server keeps itself awake with its own self-ping)

@@ -10,6 +10,7 @@ import { clearAllNotifications } from './notificationTray';
 import { localStorageService } from './localStorage';
 import { resetBackupOnSignOut } from './backup';
 import { serverDate } from './time';
+import { liveMediaUrl } from './mediaUrl';
 
 // Unified Cloud Backend on Railway (https://flick-backend-production-5d72f9a1.up.railway.app)
 export const BASE_URL = 'https://flick-backend-production-5d72f9a1.up.railway.app';
@@ -892,7 +893,7 @@ export function getResolvedAvatarUrl(url) {
     trimmed.startsWith('data:') ||
     trimmed.startsWith('file:')
   ) {
-    return trimmed;
+    return liveMediaUrl(trimmed);
   }
   const cleanPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
   return `${BASE_URL}${cleanPath}`;

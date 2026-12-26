@@ -24,7 +24,7 @@ import { localStorageService } from '../services/localStorage';
 import { getContactsApi, getAuthSession } from '../services/api';
 import { useTheme, useThemedStyles, BRAND, avatarTint } from '../theme/ThemeProvider';
 import { serverDate } from '../services/time';
-import { partnerChat, useCouple } from '../services/couple';
+import { isMyPerson, nameFor, partnerChat, useCouple } from '../services/couple';
 import PartnerCallCard from '../components/PartnerCallCard';
 import { initialsOf } from '../components/GroupBits';
 import { appAlert } from '../services/dialog';
@@ -101,6 +101,9 @@ const getKind = (item) => {
 
 const getName = (c) =>
   c.name || c.username || `User ${String(c.id || c.phone_number || '').slice(-4)}`;
+
+/** The person of a call or contact (a call's own `id` is the call's, not theirs). */
+const personOf = (c) => ({ id: c.phone_number || c.id });
 
 const getAvatar = (c) => {
   const color = c.avatar_color || c.avatarColor || DEFAULT_AVATAR_COLOR;
@@ -206,6 +209,7 @@ export default function CallsScreen({ navigation }) {
   const styles = useThemedStyles(makeStyles);
   const [callLogs, setCallLogs] = useState([]);
   const { couple } = useCouple();
+  const nameOf = useCallback((c) => nameFor(couple, personOf(c), getName(c)), [couple]); // as I see them
   const [contacts, setContacts] = useState([]);
   const [filter, setFilter] = useState('all');
   const [searchOpen, setSearchOpen] = useState(false);
@@ -294,10 +298,11 @@ export default function CallsScreen({ navigation }) {
       if (!q) return true;
       return (
         String(item.name || '').toLowerCase().includes(q) ||
+        nameOf(item).toLowerCase().includes(q) ||
         String(item.phone_number || item.id || '').includes(q)
       );
     });
-  }, [callLogs, filter, logQuery]);
+  }, [callLogs, filter, logQuery, nameOf]);
 
   const sections = useMemo(() => {
     const groups = new Map();
@@ -326,9 +331,10 @@ export default function CallsScreen({ navigation }) {
     return contacts.filter(
       (c) =>
         String(c.name || c.username || '').toLowerCase().includes(q) ||
+        nameOf(c).toLowerCase().includes(q) ||
         String(c.phone_number || c.id || '').includes(q)
     );
-  }, [contacts, contactQuery]);
+  }, [contacts, contactQuery, nameOf]);
 
   const quickContacts = useMemo(() => contacts.slice(0, 10), [contacts]);
 
@@ -394,7 +400,7 @@ export default function CallsScreen({ navigation }) {
 
   // Long-press a call to remove just that entry
   const handleDeleteCall = (call) => {
-    appAlert('Delete this call?', `${call.name || 'This call'} will be removed from your call log on this phone.`, [
+    appAlert('Delete this call?', `${call.name ? nameOf(call) : 'This call'} will be removed from your call log on this phone.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -450,7 +456,7 @@ export default function CallsScreen({ navigation }) {
         <View style={[styles.callBody, !isLast && styles.callBodyDivider]}>
           <View style={styles.callTextWrap}>
             <Text style={[styles.contactName, missed && { color: theme.danger }]} numberOfLines={1}>
-              {item.name}
+              {nameOf(item)}
             </Text>
             <View style={styles.callMetaRow}>
               <CustomIcon
@@ -520,7 +526,7 @@ export default function CallsScreen({ navigation }) {
             >
               <Avatar person={item} size={58} />
               <Text style={styles.quickName} numberOfLines={1}>
-                {getName(item).split(' ')[0]}
+                {isMyPerson(couple, personOf(item)) ? nameOf(item) : getName(item).split(' ')[0]}
               </Text>
             </TouchableOpacity>
           )}
@@ -693,12 +699,12 @@ export default function CallsScreen({ navigation }) {
                   activeOpacity={0.8}
                   onPress={() => setCallPhotoOpen(true)}
                   accessibilityRole="imagebutton"
-                  accessibilityLabel={`View ${getName(selectedCall)}’s photo`}
+                  accessibilityLabel={`View ${nameOf(selectedCall)}’s photo`}
                 >
                   <Avatar person={selectedCall} size={72} />
                 </TouchableOpacity>
                 <Text style={styles.detailName} numberOfLines={1}>
-                  {selectedCall.name}
+                  {nameOf(selectedCall)}
                 </Text>
                 <Text style={styles.detailPhone}>{selectedCall.phone_number || selectedCall.id}</Text>
               </View>
@@ -758,7 +764,7 @@ export default function CallsScreen({ navigation }) {
         {selectedCall && (
           <ProfilePhotoViewer
             visible={callPhotoOpen}
-            name={getName(selectedCall)}
+            name={nameOf(selectedCall)}
             url={getAvatar(selectedCall).uri}
             color={getAvatar(selectedCall).color}
             initials={getAvatar(selectedCall).initials}
@@ -842,7 +848,7 @@ export default function CallsScreen({ navigation }) {
                   </View>
                   <View style={styles.contactInfo}>
                     <Text style={styles.contactInfoName} numberOfLines={1}>
-                      {getName(item)}
+                      {nameOf(item)}
                     </Text>
                     <Text style={styles.contactInfoPhone} numberOfLines={1}>
                       {item.phone_number || item.quote || 'Available on Flick'}
@@ -852,7 +858,7 @@ export default function CallsScreen({ navigation }) {
                     style={[styles.callIconBtn, { marginRight: 8 }]}
                     onPress={() => handleStartCallWithContact(item, true)}
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 4 }}
-                    accessibilityLabel={`Video call ${getName(item)}`}
+                    accessibilityLabel={`Video call ${nameOf(item)}`}
                   >
                     <CustomIcon name="video" size={18} color={theme.success} />
                   </TouchableOpacity>

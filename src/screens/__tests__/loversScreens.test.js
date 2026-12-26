@@ -1,5 +1,6 @@
 // Moments and Me & Us render paired and not paired, and Me & Us switches the look.
 import React from 'react';
+import { Image } from 'react-native';
 import ReactTestRenderer, { act } from 'react-test-renderer';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -22,7 +23,9 @@ jest.mock('../../services/localStorage', () => ({
     getMediaMessagesLocal: jest.fn(async () => mockSaved()),
   },
 }));
+let mockMore = []; // more photos in our chat
 const mockSaved = () => [
+  ...mockMore,
   { id: 'p1', sender: 'them', ts: Date.now() - 1000, metadata: { type: 'image', media_url: '/uploads/images/a.jpg', caption: 'chai' } },
   { id: 't1', sender: 'me', ts: Date.now(), text: 'hi', metadata: null },
 ];
@@ -97,6 +100,34 @@ it('Moments: our story and shared photos', async () => {
   expect(all).toContain('First trip');
   expect(all).toContain('Paired on Flick');
   expect(all).toContain('Our latest photo');
+});
+
+it('Moments: the grid shows small previews, nine until "See all"', async () => {
+  mockCouple = PAIRED;
+  mockMore = Array.from({ length: 60 }, (_, i) => ({
+    id: `m${i}`, sender: 'me', ts: i + 1, metadata: { type: 'image', media_url: `/uploads/images/m${i}.jpg` },
+  }));
+  const prefetch = jest.spyOn(Image, 'prefetch').mockResolvedValue(true);
+  try {
+    const tree = await render(MomentsScreen);
+    const grid = () =>
+      tree.root.findAll((n) => n.type === 'Image').map((n) => [].concat(n.props.source)[0].uri).filter((u) => /\/m\d+\.jpg/.test(u));
+    expect(grid()).toHaveLength(8); // and the newest one, a.jpg
+    expect(grid().every((u) => u.endsWith('?thumb=1'))).toBe(true);
+    // the next ones are fetched ahead, as previews, after the ones on screen
+    expect(prefetch).not.toHaveBeenCalled();
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 1600));
+    });
+    expect(prefetch).toHaveBeenCalledTimes(45);
+    expect(prefetch.mock.calls.every(([u]) => u.endsWith('?thumb=1') && !grid().includes(u))).toBe(true);
+    const seeAll = tree.root.findAll((n) => typeof n.props?.onPress === 'function' && texts({ root: n }) === 'See all 61')[0];
+    await act(async () => seeAll.props.onPress());
+    expect(texts(tree)).toContain('Show less');
+  } finally {
+    mockMore = [];
+    prefetch.mockRestore();
+  }
 });
 
 it('Me & Us: our details, and the look switches to Midnight love', async () => {

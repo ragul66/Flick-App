@@ -25,7 +25,6 @@ class AudioService {
     this.activePlayerListeners = [];
     this.playbackInterval = null;
     this.isNativeAvailable = !!AudioModule;
-    this.callAudioListener = null;
     // A voice note is being recorded (short sounds such as the love chime must not play then)
     this.recording = false;
   }
@@ -241,53 +240,13 @@ class AudioService {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Full-Duplex Real-Time Voice Call Audio Streaming
-  // ---------------------------------------------------------------------------
-  async startCallAudio(onAudioChunk = null) {
-    this.stopRingtone();
-    if (!this.isNativeAvailable || !AudioModule.startCallAudio) {
-      console.log('[AudioService] Call audio mock started (native module not available)');
-      return true;
-    }
-
-    try {
-      if (this.callAudioListener) {
-        this.callAudioListener.remove();
-        this.callAudioListener = null;
-      }
-
-      if (audioEmitter && typeof onAudioChunk === 'function') {
-        this.callAudioListener = audioEmitter.addListener('onCallAudioChunk', (event) => {
-          if (event?.chunk) {
-            onAudioChunk(event.chunk);
-          }
-        });
-      }
-
-      await AudioModule.startCallAudio();
-      return true;
-    } catch (e) {
-      console.warn('[AudioService] startCallAudio error:', e);
-      return false;
-    }
+  /** Keeps the screen on, for as long as a video call is open. */
+  keepAwake(on) {
+    if (this.isNativeAvailable) AudioModule.keepAwake?.(!!on);
   }
 
-  playCallAudioChunk(base64Chunk) {
-    if (!base64Chunk || !this.isNativeAvailable || !AudioModule.playCallAudioChunk) return;
-    try {
-      AudioModule.playCallAudioChunk(base64Chunk).catch(() => {});
-    } catch (_) {}
-  }
-
+  /** Call over: puts the phone back into normal (non-call) audio mode. */
   async stopCallAudio() {
-    if (this.callAudioListener) {
-      try {
-        this.callAudioListener.remove();
-      } catch (_) {}
-      this.callAudioListener = null;
-    }
-
     if (this.isNativeAvailable && AudioModule.stopCallAudio) {
       try {
         await AudioModule.stopCallAudio();

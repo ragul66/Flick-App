@@ -17,6 +17,7 @@ import { addAuthListener, apiRequest, getAuthSession } from './api';
 import { chatSocket } from './chatSocket';
 import { outbox, OUTBOX_STATUS } from './outbox';
 import { localStorageService } from './localStorage';
+import { isSameUser } from './syncEngine';
 
 const CACHE_KEY = '@flick_couple_v1';
 const NONE = { status: 'none' };
@@ -256,6 +257,20 @@ export function partnerChat(c) {
 
 /** The name to show for the partner: my nickname for them, else their name. */
 export const partnerName = (c) => c?.nickname || c?.partner?.name || 'Your person';
+
+/** Is this person ({ id, phone_number }: a chat, a contact…) the one I'm paired with? */
+export function isMyPerson(c, person) {
+  const partner = c?.status === 'paired' ? c.partner : null;
+  if (!partner || !person || person.is_group || person.isGroup || String(person.id).startsWith('grp_')) return false;
+  return [person.id, person.phone_number].some((id) => isSameUser(id, partner.id) || isSameUser(id, partner.phone_number));
+}
+
+/**
+ * The name to show for someone, the same on every screen: my person by my nickname for them (their
+ * own Flick name until I set one), anyone else by `name`. Only for showing: what is saved or sent
+ * to the other phone keeps their own name.
+ */
+export const nameFor = (c, person, name) => (isMyPerson(c, person) ? partnerName(c) : name);
 
 /**
  * The name my love signals use for them: my nickname for them, else their first name

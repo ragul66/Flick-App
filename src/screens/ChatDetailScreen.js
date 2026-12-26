@@ -51,7 +51,7 @@ import { TypingAvatars, isGroupChat, typingLabel } from '../components/GroupBits
 import { localStorageService } from '../services/localStorage';
 import { outbox, OUTBOX_STATUS } from '../services/outbox';
 import { loveSignals } from '../services/loveSignals';
-import { loveNameFor, useCouple } from '../services/couple';
+import { isMyPerson as isPairedWith, loveNameFor, nameFor, useCouple } from '../services/couple';
 import { latestThemeMessage, loadChatTheme, saveChatTheme, themeKeyOf } from '../services/chatThemes';
 import { unreadDividerAnchor } from '../services/historyReconcile';
 import { DARK, usePreferences, useThemedStyles } from '../theme/ThemeProvider';
@@ -141,7 +141,12 @@ export default function ChatDetailScreen({ route, navigation }) {
   const otherUserId = chat?.id || chat?.phone_number || '';
   const otherUserPhone = chat?.phone_number || '';
   const isGroup = isGroupChat(chat);
-  const contactName = chat?.name || chat?.username || (isGroup ? 'Group' : 'Flick Contact');
+  // `flickName` is their own name, for what is saved or sent; `contactName` is what I see (my
+  // nickname for my person, like in the chat list)
+  const { couple: myCouple } = useCouple({ refresh: false });
+  const isMyPerson = !isGroup && isPairedWith(myCouple, { id: otherUserId, phone_number: otherUserPhone });
+  const flickName = chat?.name || chat?.username || (isGroup ? 'Group' : 'Flick Contact');
+  const contactName = isGroup ? flickName : nameFor(myCouple, { id: otherUserId, phone_number: otherUserPhone }, flickName);
 
   const defaultInitialMessages = chat?.messages && chat.messages.length > 0 ? chat.messages : [];
 
@@ -770,7 +775,7 @@ export default function ChatDetailScreen({ route, navigation }) {
         // The server names the person by one id and lists their other ids (phone number…) in
         // `aliases`: a chat opened by phone number still gets "went offline / last seen" live
         const aliases = Array.isArray(data?.aliases) ? data.aliases : [];
-        if (fromOther(targetId) || aliases.some((a) => fromOther(a)) || isSameUser(targetId, contactName)) {
+        if (fromOther(targetId) || aliases.some((a) => fromOther(a)) || isSameUser(targetId, flickName)) {
           // The server is the source of truth: apply changes the moment they arrive
           if (data.is_online) {
             setIsOtherUserOnline(true);
@@ -811,7 +816,7 @@ export default function ChatDetailScreen({ route, navigation }) {
   const handleStartReply = (target) => {
     setReplyingTo({
       id: target.id,
-      sender: target.sender === 'me' ? 'You' : isGroup ? target.senderName || 'Member' : contactName,
+      sender: target.sender === 'me' ? 'You' : isGroup ? target.senderName || 'Member' : flickName,
       text: target.text,
     });
   };
@@ -1093,11 +1098,6 @@ export default function ChatDetailScreen({ route, navigation }) {
 
   /* ---- lovers: love signals (Thinking of you, hug, kiss, good morning / night) and the theme ---- */
   const loveSentAtRef = useRef(0);
-  const { couple: myCouple } = useCouple({ refresh: false });
-  const isMyPerson =
-    myCouple.status === 'paired' &&
-    !isGroup &&
-    (isSameUser(otherUserId, myCouple.partner?.id) || isSameUser(otherUserPhone, myCouple.partner?.phone_number));
   const sendLoveSignal = (id = 'thinking') => {
     const signal = LOVE_SIGNALS[id];
     if (!canShareVibe || !signal) return;
@@ -1242,7 +1242,7 @@ export default function ChatDetailScreen({ route, navigation }) {
   }, [route.params?.replyNote]);
 
   /* ---- block / report ---- */
-  const blockPerson = { id: otherUserId, phone_number: otherUserPhone, name: contactName, avatar_url: chat?.avatar_url, avatar_color: chat?.avatarColor || chat?.avatar_color };
+  const blockPerson = { id: otherUserId, phone_number: otherUserPhone, name: flickName, avatar_url: chat?.avatar_url, avatar_color: chat?.avatarColor || chat?.avatar_color };
   const changeBlock = async (nextBlocked) => {
     const res = await setBlocked(blockPerson, nextBlocked);
     if (!res.ok) {
@@ -1841,6 +1841,8 @@ export default function ChatDetailScreen({ route, navigation }) {
         navigation={navigation}
         isGroup={isGroup}
         myId={currentUserId}
+        flickName={flickName}
+        shownName={contactName}
         {...rowHandlers}
       />
       );
@@ -1860,6 +1862,8 @@ export default function ChatDetailScreen({ route, navigation }) {
       navigation,
       isGroup,
       currentUserId,
+      flickName,
+      contactName,
       rowHandlers,
     ]
   );
@@ -2084,7 +2088,12 @@ export default function ChatDetailScreen({ route, navigation }) {
         </View>
 
         {/* replying preview */}
-        <ReplyBar replyingTo={replyingTo} onCancel={() => setReplyingTo(null)} styles={styles} theme={theme} />
+        <ReplyBar
+          replyingTo={replyingTo && replyingTo.sender === flickName ? { ...replyingTo, sender: contactName } : replyingTo}
+          onCancel={() => setReplyingTo(null)}
+          styles={styles}
+          theme={theme}
+        />
 
         {/* input bar or recording bar */}
         <Composer
@@ -2282,7 +2291,7 @@ export default function ChatDetailScreen({ route, navigation }) {
       {!isGroup && (
         <ReportSheet
           visible={reportOpen}
-          person={blockPerson}
+          person={{ ...blockPerson, name: contactName }}
           onClose={() => setReportOpen(false)}
           onDone={({ blocked: nowBlocked }) =>
             showToast(nowBlocked ? `Reported and blocked ${contactName}` : `Thanks, ${contactName} was reported`)

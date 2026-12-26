@@ -161,6 +161,14 @@ export default function CustomIcon({ name, size = 22, color = '#ffffff', style =
       return <Feather name="log-out" size={size} color={color} style={style} />;
     case 'archive':
       return <Feather name="archive" size={size} color={color} style={style} />;
+    case 'maximize-2':
+      return <Feather name="maximize-2" size={size} color={color} style={style} />;
+    case 'minimize-2':
+      return <Feather name="minimize-2" size={size} color={color} style={style} />;
+    case 'smartphone':
+      return <Feather name="smartphone" size={size} color={color} style={style} />;
+    case 'headphones':
+      return <Feather name="headphones" size={size} color={color} style={style} />;
     case 'monitor':
     case 'laptop':
       return <Feather name="monitor" size={size} color={color} style={style} />;

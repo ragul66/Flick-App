@@ -573,13 +573,18 @@ test('letter icons: closed when sent, sealed with a heart when delivered, opened
   expect(draw('read').findAll((n) => n.props?.accessibilityLabel === 'Seen').length).toBeGreaterThan(0);
 });
 
-test('every message I send shows its own letter; the time shows once per run, on its last bubble', async () => {
+test('every message shows its own time, sent and received, and every message I send its own letter', async () => {
   const { MessageRow } = require('../chat/MessageBubble');
   const { AMBIENT_VIBES } = require('../chat/chatHelpers');
   const mine = (i, status) => ({
     id: `r${i}`, localKey: `r${i}`, sender: 'me', text: `run ${i}`, ts: BASE + i * 60000, time: `9:0${i} AM`, status,
   });
-  const run = [mine(1, 'read'), mine(2, 'delivered'), mine(3, 'sent')]; // one run: a minute apart
+  const theirs = (i, more) => ({ ...mine(i, 'read'), sender: 'them', ...more });
+  // two runs, each message a minute after the one before
+  const run = [
+    mine(1, 'read'), mine(2, 'delivered'), mine(3, 'sent'),
+    theirs(4), theirs(5, { text: '📷 Photo', metadata: { type: 'image', media_url: 'https://api.test/uploads/images/a.jpg' } }), theirs(6),
+  ];
   const AsyncStorage = require('@react-native-async-storage/async-storage');
   try {
     // Love letters on (an earlier test turns them off, and the setting is cached in memory)
@@ -603,9 +608,7 @@ test('every message I send shows its own letter; the time shows once per run, on
       .map((n) => n.props.accessibilityLabel);
     expect([...new Set(letters)]).toEqual(['Seen', 'Delivered', 'Sent']); // a letter on each bubble
     const shown = texts(tree);
-    expect(shown).toContain('9:03 AM');
-    expect(shown).not.toContain('9:01 AM');
-    expect(shown).not.toContain('9:02 AM');
+    for (const m of run) expect(shown.filter((t) => t === m.time)).toHaveLength(1);
   } finally {
     await AsyncStorage.removeItem('@flick_settings_v1');
   }
@@ -1122,5 +1125,55 @@ describe('star and pin', () => {
     expect(mockGetMessages.mock.calls.length).toBe(2); // the latest page, and the one before with s20 in it
     const row = tree.root.findAll((n) => n.props?.item?.id === 's20' && 'highlighted' in n.props)[0];
     if (row) expect(row.props.highlighted).toBe(true);
+  });
+});
+
+describe('the name of my person', () => {
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  const { couple } = require('../../services/couple');
+  const pairedAs = (nickname) =>
+    AsyncStorage.setItem(
+      '@flick_couple_v1:+919800000001',
+      JSON.stringify({ status: 'paired', nickname, partner: { id: PEER, phone_number: PEER, name: 'Priya Sharma' } })
+    );
+  beforeEach(async () => {
+    couple.reset(); // so the saved couple is read again
+    await localStorageService.saveMessagesLocal(PEER, []);
+  });
+  afterEach(async () => {
+    await AsyncStorage.removeItem('@flick_couple_v1:+919800000001');
+    couple.reset();
+  });
+
+  test('is my nickname for them, like in the chat list; they still get their own name in a reply', async () => {
+    const { outbox } = require('../../services/outbox');
+    const enqueue = jest.spyOn(outbox, 'enqueueMessage').mockResolvedValue(undefined);
+    try {
+      await pairedAs('Kutty');
+      const tree = await renderScreen();
+      await settle(2);
+      expect(texts(tree)).toContain('Kutty');
+      expect(texts(tree)).not.toContain('Priya');
+
+      await longPress(tree, 'message 74');
+      await pressByText(tree, 'Reply');
+      expect(texts(tree).filter((x) => x === 'Priya')).toEqual([]); // the bar above the keyboard
+      const input = tree.root.findAll((n) => n.props?.onChangeText && n.props.multiline)[0];
+      await act(async () => input.props.onChangeText('seri da'));
+      await act(async () => tree.root.find((n) => n.props?.accessibilityLabel === 'Send message' && n.props.onPress).props.onPress());
+      await settle(2);
+      // My nickname for them never leaves this phone in a quote; on my screen the quote uses it
+      expect(enqueue).toHaveBeenCalledWith(expect.objectContaining({ replyTo: expect.objectContaining({ id: 's74', sender: 'Priya' }) }));
+      expect(texts(tree)).not.toContain('Priya');
+    } finally {
+      enqueue.mockRestore();
+    }
+  });
+
+  test('is their Flick name until I name them', async () => {
+    await pairedAs(null);
+    const tree = await renderScreen();
+    await settle(2);
+    expect(texts(tree)).toContain('Priya Sharma');
   });
 });

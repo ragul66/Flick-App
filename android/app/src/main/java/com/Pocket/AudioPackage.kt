@@ -9,7 +9,7 @@ import com.facebook.react.uimanager.ViewManager
 
 class AudioPackage : ReactPackage {
     override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> {
-        return listOf(AudioModule(reactContext), NotificationTrayModule(reactContext), ShareIntentModule(reactContext), AppLockModule(reactContext))
+        return listOf(AudioModule(reactContext), NotificationTrayModule(reactContext), ShareIntentModule(reactContext), AppLockModule(reactContext), ScreenShareModule(reactContext))
     }
 
     override fun createViewManagers(
